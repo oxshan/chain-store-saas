@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest'
+import { MERCHANT_NAV, permissionOfRoute, visibleNav } from './merchantNav'
+import { resolveStoreId } from '@/utils/storeScope'
+import type { MeContext } from '@/types/merchantAuth'
+
+// 与后端 Permission 的角色映射一致（节选）
+const MANAGER = new Set(['dashboard:view', 'staff:view', 'staff:manage', 'member:view', 'marketing:view', 'shop-settings:view'])
+const CLERK = new Set(['dashboard:view', 'order:view', 'pickup:verify'])
+const OWNER = new Set([...MANAGER, 'product:edit', 'shop-settings:edit', 'member:adjust-points', 'marketing:edit'])
+
+const labels = (can: Set<string>) => visibleNav(MERCHANT_NAV, (p) => can.has(p)).map((g) => [g.label, g.items.map((i) => i.label)])
+
+describe('visibleNav', () => {
+  it('shows everything implemented to the owner', () => {
+    expect(labels(OWNER)).toEqual([
+      ['概况', ['经营概况']],
+      ['商品', ['商品列表', '商品分类']],
+      ['员工', ['员工管理']],
+      ['会员', ['会员列表']],
+      ['设置', ['运费模板', '修改密码']],
+    ])
+  })
+
+  it('hides shop settings from store managers but keeps staff and read-only members', () => {
+    expect(labels(MANAGER)).toEqual([
+      ['概况', ['经营概况']],
+      ['员工', ['员工管理']],
+      ['会员', ['会员列表']],
+      ['设置', ['修改密码']],
+    ])
+  })
+
+  it('drops whole groups a clerk cannot see', () => {
+    expect(labels(CLERK)).toEqual([
+      ['概况', ['经营概况']],
+      ['设置', ['修改密码']],
+    ])
+  })
+
+  it('maps routes to permissions', () => {
+    expect(permissionOfRoute(MERCHANT_NAV, 'merchant-staff')).toBe('staff:view')
+    expect(permissionOfRoute(MERCHANT_NAV, 'merchant-product-edit')).toBe('product:edit')
+    expect(permissionOfRoute(MERCHANT_NAV, 'merchant-password')).toBeUndefined()
+    expect(permissionOfRoute(MERCHANT_NAV, 'nope')).toBeUndefined()
+  })
+})
+
+function context(allLocations: boolean, storeIds: string[]): MeContext {
+  return {
+    merchant: { id: '1', shopCode: 's', name: 'm', businessMode: 'CHAIN', inventoryMode: null, status: 'ACTIVE', planExpireAt: null, planExpired: false },
+    staff: { id: '2', name: 'n', phone: '138****0000', role: allLocations ? 'OWNER' : 'STORE_MANAGER' },
+    passwordSet: true,
+    allLocations,
+    stores: storeIds.map((id) => ({ id, name: id, code: id, type: 'STORE', status: 'ACTIVE' })),
+    permissions: [],
+  }
+}
+
+describe('resolveStoreId', () => {
+  it('lets owners pick all stores and keeps a valid saved choice', () => {
+    expect(resolveStoreId(context(true, ['a', 'b']), null)).toBeNull()
+    expect(resolveStoreId(context(true, ['a', 'b']), 'b')).toBe('b')
+  })
+
+  it('forces managers onto an accessible store', () => {
+    expect(resolveStoreId(context(false, ['a', 'b']), null)).toBe('a')
+    expect(resolveStoreId(context(false, ['a', 'b']), 'x')).toBe('a')
+    expect(resolveStoreId(context(false, ['a', 'b']), 'b')).toBe('b')
+    expect(resolveStoreId(context(false, []), 'b')).toBeNull()
+  })
+})

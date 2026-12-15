@@ -13,7 +13,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.chainstore.app.support.IntegrationTest;
 import com.chainstore.common.error.BizException;
-import com.chainstore.common.security.LoginUser;
 import com.chainstore.common.tenant.MerchantContext;
 import com.chainstore.common.tenant.MissingMerchantContextException;
 import com.chainstore.fulfillment.api.FreightApi;
@@ -100,7 +99,7 @@ class FreightTemplateTest extends IntegrationTest {
     }
 
     private String withRole(long merchantId, String role) {
-        return "Bearer " + tokens.issue(LoginUser.merchant(merchantId * 10 + 1, merchantId, role));
+        return merchantToken(merchantId, role);
     }
 
     private ResultActions postJson(String url, String token, String body) throws Exception {

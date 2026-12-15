@@ -31,7 +31,7 @@
 - **模块之间只能依赖对方的 `api` 包**。`api` 不能引用本模块的 `internal`（不要把实体暴露出去）。
 - **模块只能读写自己前缀的表**（前缀见数据模型第 0 节，例如 order → `ord_`）。需要别的模块的数据就调用它的 `api`，不要联表、不要写别人的表。
 - `common` 不依赖任何业务模块；业务模块不依赖 `app`。`common` 和 `app` 只用 `sys_` 前缀的表。
-- Mapper 必须放在本模块的 `internal` 包里。
+- Mapper 必须放在本模块的 `mapper` 包里（CONVENTIONS 1.1）；已合并的旧代码在 `internal` 包里，重构 issue #33 完成前仍允许。
 - 以上由 `backend/app` 里的 `ModuleBoundaryTest`（ArchUnit）强制，违反会让 CI 失败。它检查包依赖、`@TableName`、Mapper 注解里的 SQL、`mapper/**/*.xml` 里的 SQL。**用 `JdbcClient` / `JdbcTemplate` 手写的 SQL 字符串检查不到**，靠自觉和代码审查——业务模块里请用 MyBatis-Plus，不要用 JdbcClient 访问表。
 - 新增模块时：建 Maven 模块 → 加进 `backend/pom.xml` 和 `app` 的依赖 → 在 `ModuleRules.MODULE_TABLE_PREFIX` 登记表前缀 → 更新数据模型文档。
 

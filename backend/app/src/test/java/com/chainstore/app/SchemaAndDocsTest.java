@@ -48,6 +48,7 @@ class SchemaAndDocsTest extends IntegrationTest {
                 "V202612151831__common_init_region_data.sql",
                 "V202612151832__common_create_sms_log.sql",
                 "V202612151833__auth_create_customer.sql",
+                "V202612152000__auth_create_staff_location_relation.sql",
                 "V202612152210__fulfillment_create_freight_template.sql",
                 "V202612152211__fulfillment_create_logistics_company.sql",
                 "V202612152330__member_create_member_points_ledger.sql",
@@ -172,6 +173,17 @@ class SchemaAndDocsTest extends IntegrationTest {
         assertThat(uniqueIndexColumns("ful_logistics_company")).contains("code");
     }
 
+    @Test
+    void staffLocationRelationMatchesTheDataModel() {
+        assertThat(columns("auth_staff_location_relation")).containsEntry("merchant_id", "bigint")
+                .containsEntry("staff_id", "bigint")
+                .containsEntry("location_id", "bigint")
+                .containsEntry("created_at", "datetime(3)");
+        assertThat(uniqueIndexColumns("auth_staff_location_relation")).containsSubsequence("merchant_id", "staff_id", "location_id");
+        // 商户业务表的索引以 merchant_id 开头
+        assertThat(indexColumns("auth_staff_location_relation")).startsWith("merchant_id");
+    }
+
     private List<String> indexColumns(String table) {
         return jdbc.sql("SELECT column_name FROM information_schema.statistics WHERE table_schema = DATABASE() "
                 + "AND table_name = ? AND index_name <> 'PRIMARY' ORDER BY index_name, seq_in_index").param(table)
@@ -190,7 +202,7 @@ class SchemaAndDocsTest extends IntegrationTest {
                 + "FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name <> 'flyway_schema_history'")
                 .query().listOfRows();
 
-        assertThat(tables).hasSize(28).allSatisfy(row -> {
+        assertThat(tables).hasSize(29).allSatisfy(row -> {
             assertThat(row.get("e")).isEqualTo("InnoDB");
             assertThat(row.get("c")).isEqualTo("utf8mb4_0900_ai_ci");
         });

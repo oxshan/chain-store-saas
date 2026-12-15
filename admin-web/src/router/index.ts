@@ -1,5 +1,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { getToken, type Portal } from '@/api/session'
+import { MERCHANT_NAV, permissionOfRoute } from '@/layouts/merchantNav'
+import { useMerchantContextStore } from '@/stores/useMerchantContextStore'
 
 // 平台后台（F1）：登录 + 入驻审核、商户、套餐
 const platformRoutes: RouteRecordRaw[] = [
@@ -51,14 +53,25 @@ const platformRoutes: RouteRecordRaw[] = [
   },
 ]
 
-// 商户后台：登录在 F2 实现；业务页面挂在 MerchantLayout 下，随各功能分支加入
+// 商户后台（F2 起）：登录、选择商户、首次设置密码在布局外；业务页面挂在 MerchantLayout 下，权限点见 layouts/merchantNav.ts
 const merchantRoutes: RouteRecordRaw[] = [
   {
     path: '/merchant/login',
     name: 'merchant-login',
-    component: () => import('@/views/LoginPlaceholder.vue'),
-    props: { portal: 'merchant', title: '商户后台' },
+    component: () => import('@/views/merchant/auth/MerchantLogin.vue'),
     meta: { public: true },
+  },
+  {
+    path: '/merchant/select-merchant',
+    name: 'merchant-select',
+    component: () => import('@/views/merchant/auth/SelectMerchant.vue'),
+    meta: { public: true },
+  },
+  {
+    path: '/merchant/set-password',
+    name: 'merchant-set-password',
+    component: () => import('@/views/merchant/auth/SetPassword.vue'),
+    meta: { portal: 'merchant' },
   },
   {
     path: '/merchant',
@@ -66,6 +79,7 @@ const merchantRoutes: RouteRecordRaw[] = [
     meta: { portal: 'merchant' },
     children: [
       { path: '', name: 'merchant-home', component: () => import('@/views/merchant/MerchantHome.vue') },
+      { path: 'staff', name: 'merchant-staff', component: () => import('@/views/merchant/staff/StaffList.vue') },
       {
         path: 'products',
         name: 'merchant-products',
@@ -97,6 +111,7 @@ const merchantRoutes: RouteRecordRaw[] = [
         name: 'merchant-freight-templates',
         component: () => import('@/views/freight/FreightTemplates.vue'),
       },
+      { path: 'password', name: 'merchant-password', component: () => import('@/views/merchant/auth/ChangePassword.vue') },
     ],
   },
 ]
@@ -112,10 +127,30 @@ const router = createRouter({
 })
 
 // 未登录访问需要登录的页面时跳到对应入口的登录页（子路由继承父路由的 meta.portal）
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   const portal = to.meta.portal as Portal | undefined
-  if (!to.meta.public && portal && !getToken(portal)) {
+  if (to.meta.public || !portal) {
+    return true
+  }
+  if (!getToken(portal)) {
     return { name: `${portal}-login`, query: { redirect: to.fullPath } }
+  }
+  if (portal !== 'merchant') {
+    return true
+  }
+  // 商户后台：按 /me/context 决定能进哪些页面
+  const store = useMerchantContextStore()
+  const context = store.context ?? (await store.load().catch(() => null))
+  if (!context) {
+    // 401 时请求层已经清掉 token 并跳登录页；其他错误也回登录页
+    return { name: 'merchant-login', query: { redirect: to.fullPath } }
+  }
+  if (!context.passwordSet && to.name !== 'merchant-set-password') {
+    return { name: 'merchant-set-password', query: { redirect: to.fullPath } }
+  }
+  const permission = typeof to.name === 'string' ? permissionOfRoute(MERCHANT_NAV, to.name) : undefined
+  if (permission && !store.can(permission)) {
+    return to.name === 'merchant-home' ? { name: 'merchant-password' } : { name: 'merchant-home' }
   }
   return true
 })

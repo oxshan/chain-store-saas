@@ -21,7 +21,7 @@ class StoreDistanceSorterTest {
         // 顾客在静安寺附近 (31.2230, 121.4450)
         List<MallStoreRspDTO> sorted = StoreDistanceSorter.filterAndSort(
                 List.of(far, noCoord, near), true,
-                new BigDecimal("31.2230"), new BigDecimal("121.4450"), null, null);
+                new BigDecimal("31.2230"), new BigDecimal("121.4450"), null, null, code -> "");
 
         assertThat(sorted).extracting(MallStoreRspDTO::getCode).containsExactly("S02", "S01", "S00");
         assertThat(sorted.get(0).getDistanceMeters()).isLessThan(sorted.get(1).getDistanceMeters());
@@ -36,13 +36,16 @@ class StoreDistanceSorterTest {
         LocationInfo sh2 = store(2L, "S01", "新天地手作店", "310100", "上海市黄浦区马当路245号", "31.2190", "121.4750");
         LocationInfo hz = store(3L, "S03", "杭州西湖店", "330100", "杭州市上城区延安路100号", "30.2590", "120.1650");
 
-        List<MallStoreRspDTO> all = StoreDistanceSorter.filterAndSort(List.of(sh1, sh2, hz), false, null, null, null, null);
+        List<MallStoreRspDTO> all = StoreDistanceSorter.filterAndSort(
+                List.of(sh1, sh2, hz), false, null, null, null, null, code -> "");
         assertThat(all).extracting(MallStoreRspDTO::getCode).containsExactly("S01", "S02", "S03");
 
-        List<MallStoreRspDTO> shOnly = StoreDistanceSorter.filterAndSort(List.of(sh1, sh2, hz), true, null, null, "310100", null);
+        List<MallStoreRspDTO> shOnly = StoreDistanceSorter.filterAndSort(
+                List.of(sh1, sh2, hz), true, null, null, "310100", null, code -> "");
         assertThat(shOnly).extracting(MallStoreRspDTO::getCode).containsExactly("S01", "S02");
 
-        List<MallStoreRspDTO> kw = StoreDistanceSorter.filterAndSort(List.of(sh1, sh2, hz), true, null, null, null, "愚园路");
+        List<MallStoreRspDTO> kw = StoreDistanceSorter.filterAndSort(
+                List.of(sh1, sh2, hz), true, null, null, null, "愚园路", code -> "");
         assertThat(kw).extracting(MallStoreRspDTO::getCode).containsExactly("S02");
     }
 

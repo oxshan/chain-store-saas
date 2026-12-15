@@ -10,6 +10,7 @@ export interface BannerLink {
 
 export interface HomeBanner {
   imageKey: string
+  imageUrl: string | null
   title?: string | null
   subtitle?: string | null
   link?: BannerLink | null
@@ -19,6 +20,7 @@ export interface HomeCategoryEntry {
   categoryId: string
   name?: string | null
   iconKey?: string | null
+  iconUrl: string | null
 }
 
 export interface BusinessHours {
@@ -86,6 +88,7 @@ export interface MallProductCard {
   title: string
   subtitle: string | null
   mainImageKey: string | null
+  mainImageUrl: string | null
   minPrice: number
   minOriginalPrice: number
   fulfillmentType: FulfillmentType
@@ -146,7 +149,9 @@ export interface MallProductDetail {
   title: string
   subtitle: string | null
   mainImageKey: string | null
+  mainImageUrl: string | null
   imageKeys: string[]
+  imageUrls: string[]
   minPrice: number
   minOriginalPrice: number
   fulfillmentType: FulfillmentType

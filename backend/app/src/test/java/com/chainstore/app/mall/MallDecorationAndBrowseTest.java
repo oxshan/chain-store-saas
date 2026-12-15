@@ -7,34 +7,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.chainstore.app.support.IntegrationTest;
-import com.chainstore.common.web.CursorPageResult;
-import com.chainstore.inventory.api.StockApi;
-import com.chainstore.inventory.api.dto.StockBizType;
-import com.chainstore.inventory.api.dto.StockLine;
-import com.chainstore.product.api.ProductQueryApi;
-import com.chainstore.product.api.dto.CategoryNode;
-import com.chainstore.product.api.dto.FulfillmentType;
-import com.chainstore.product.api.dto.OptionType;
-import com.chainstore.product.api.dto.ProductCard;
-import com.chainstore.product.api.dto.ProductDetail;
-import com.chainstore.product.api.dto.ProductOption;
-import com.chainstore.product.api.dto.SellableSku;
-import java.util.Collection;
-import java.util.LinkedHashMap;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.test.context.TestConfiguration;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
-import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.jdbc.Sql;
 
 /**
  * F10 店铺装修与 C 端浏览集成测试：
@@ -47,12 +30,12 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  * </ul>
  */
 @Timeout(30)
-@Import(MallDecorationAndBrowseTest.StubCatalogConfig.class)
+@Sql("/mall/catalog.sql")
 class MallDecorationAndBrowseTest extends IntegrationTest {
 
-    private static final long MERCHANT_A = 9101L;
-    private static final long MERCHANT_B = 9102L;
-    private static final long MERCHANT_SUSPENDED = 9103L;
+    private static final long MERCHANT_A = 59101L;
+    private static final long MERCHANT_B = 59102L;
+    private static final long MERCHANT_SUSPENDED = 59103L;
 
     private static final long STORE_A_NEAR = 910101L;
     private static final long STORE_A_FAR = 910102L;
@@ -77,7 +60,7 @@ class MallDecorationAndBrowseTest extends IntegrationTest {
         insertStore(STORE_A_FAR, MERCHANT_A, "S01", "徐家汇港汇店", true, "310100",
                 "上海市徐汇区虹桥路1号", "31.1950000", "121.4370000");
         insertStore(STORE_A_NO_COORD, MERCHANT_A, "S03", "杭州西湖店", true, "330100",
-                "杭州市上城区延安路100号", null, null);
+                "上城区延安路100号", null, null);
     }
 
     private void ensureMerchantWithSettings(long merchantId, String status, boolean expressEnabled, boolean pickupEnabled) {
@@ -85,7 +68,7 @@ class MallDecorationAndBrowseTest extends IntegrationTest {
         jdbc.sql("""
                 UPDATE plat_merchant
                 SET status = ?, express_enabled = ?, pickup_enabled = ?,
-                    business_mode = 'CHAIN', inventory_mode = 'PER_STORE',
+                    business_mode = 'CHAIN', inventory_mode = 'PER_STORE', inventory_mode_locked = 1,
                     plan_expire_at = '2099-12-31 23:59:59'
                 WHERE id = ?
                 """).params(status, expressEnabled, pickupEnabled, merchantId).update();
@@ -108,6 +91,28 @@ class MallDecorationAndBrowseTest extends IntegrationTest {
                 VALUES (?, ?, 'STORE', ?, ?, ?, 'ACTIVE', 0, ?, ?, ?, ?, '021-88886666',
                         '[{"weekday":1,"open":"09:00","close":"21:30"}]', NOW(3), NOW(3), 0)
                 """).params(id, merchantId, name, code, pickupEnabled, cityCode, address, lat, lng).update();
+    }
+
+    @Test
+    void decorationRejectsNullEntries() throws Exception {
+        mvc.perform(put("/api/merchant/v1/decoration/home")
+                        .header("Authorization", merchantToken(MERCHANT_A))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"banners\":[null]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(100001));
+    }
+
+    @Test
+    void storeSearchResolvesRegionNamesAndKeepsPickupSlotsAccessible() throws Exception {
+        String base = "/api/mall/v1/" + shopCode(MERCHANT_A);
+        mvc.perform(get(base + "/stores").param("city", "杭州").param("keyword", "延安路"))
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].id").value(String.valueOf(STORE_A_NO_COORD)));
+        mvc.perform(get(base + "/locations/" + STORE_A_NEAR + "/pickup-slots")
+                        .param("date", "2098-01-02").param("leadMinutes", "240"))
+                .andExpect(jsonPath("$.data.length()").value(2))
+                .andExpect(jsonPath("$.data[0].remaining").value(6));
     }
 
     @Test
@@ -145,7 +150,7 @@ class MallDecorationAndBrowseTest extends IntegrationTest {
                         .content("""
                                 {
                                   "banners": [{
-                                    "imageKey": "merchants/9101/decoration/b1.png",
+                                    "imageKey": "merchants/59101/decoration/b1.png",
                                     "link": {"type": "URL", "url": "javascript:alert(1)"}
                                   }]
                                 }
@@ -159,7 +164,7 @@ class MallDecorationAndBrowseTest extends IntegrationTest {
                         .content("""
                                 {
                                   "banners": [{
-                                    "imageKey": "merchants/9102/decoration/stolen.png",
+                                    "imageKey": "merchants/59102/decoration/stolen.png",
                                     "link": {"type": "NONE"}
                                   }]
                                 }
@@ -174,7 +179,7 @@ class MallDecorationAndBrowseTest extends IntegrationTest {
                         .content("""
                                 {
                                   "banners": [{
-                                    "imageKey": "merchants/9101/decoration/winter.png",
+                                    "imageKey": "merchants/59101/decoration/winter.png",
                                     "title": "冬日烘焙季",
                                     "subtitle": "满 200 减 20",
                                     "link": {"type": "PRODUCT", "id": "5001"}
@@ -182,7 +187,7 @@ class MallDecorationAndBrowseTest extends IntegrationTest {
                                   "categoryEntries": [{
                                     "categoryId": "101",
                                     "name": "生日蛋糕",
-                                    "iconKey": "merchants/9101/decoration/cake.png"
+                                    "iconKey": "merchants/59101/decoration/cake.png"
                                   }],
                                   "notice": "现裱蛋糕需提前 4 小时预订",
                                   "productGroups": [{
@@ -216,6 +221,15 @@ class MallDecorationAndBrowseTest extends IntegrationTest {
         mvc.perform(get("/api/merchant/v1/decoration/home").header("Authorization", ownerA))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.notice").value("现裱蛋糕需提前 4 小时预订"));
+
+        mvc.perform(put("/api/merchant/v1/decoration/home")
+                        .header("Authorization", ownerA)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"notice\":\"  \"}"))
+                .andExpect(jsonPath("$.code").value(0));
+        mvc.perform(get("/api/mall/v1/" + shopCode(MERCHANT_A) + "/home"))
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.notice").isEmpty());
     }
 
     @Test
@@ -305,6 +319,9 @@ class MallDecorationAndBrowseTest extends IntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.title").value("柑橘伯爵鲜奶生日蛋糕"))
+                .andExpect(jsonPath("$.data.mainImageUrl").value(org.hamcrest.Matchers.startsWith("https://")))
+                .andExpect(jsonPath("$.data.skus[0].skuId").value("51011"))
+                .andExpect(jsonPath("$.data.skus[0].hqSkuId").value("50011"))
                 .andExpect(jsonPath("$.data.presaleHint").value("需提前 4 小时预订"))
                 .andExpect(jsonPath("$.data.totalStock").value(15))
                 .andExpect(jsonPath("$.data.skus[0].availableStock").value(15))
@@ -324,119 +341,59 @@ class MallDecorationAndBrowseTest extends IntegrationTest {
                 .param(MERCHANT_A).query(Long.class).single()).isEqualTo(1L);
     }
 
-    @TestConfiguration
-    static class StubCatalogConfig {
+    @Test
+    void branchPriceAndStockFollowTheSelectedStoreAndNeverLeak() throws Exception {
+        String base = "/api/mall/v1/" + shopCode(MERCHANT_A);
+        mvc.perform(get(base + "/catalog/products").param("storeId", String.valueOf(STORE_A_FAR)))
+                .andExpect(jsonPath("$.data.list.length()").value(1))
+                .andExpect(jsonPath("$.data.list[0].minPrice").value(21800))
+                .andExpect(jsonPath("$.data.list[0].totalStock").value(3));
+        mvc.perform(get(base + "/catalog/products/5002").param("storeId", String.valueOf(STORE_A_FAR)))
+                .andExpect(jsonPath("$.code").value(143001));
+        mvc.perform(get("/api/mall/v1/" + shopCode(MERCHANT_B) + "/home")
+                        .param("storeId", String.valueOf(STORE_A_NEAR)))
+                .andExpect(jsonPath("$.code").value(133001));
+        mvc.perform(get("/api/mall/v1/" + shopCode(MERCHANT_B) + "/shop/summary"))
+                .andExpect(jsonPath("$.data.hideStoreSelector").value(true));
+    }
 
-        @Bean
-        @Primary
-        ProductQueryApi stubProductQueryApi() {
-            ProductCard card1 = ProductCard.builder()
-                    .hqProductId(5001L).productId(5001L).categoryId(101L)
-                    .title("柑橘伯爵鲜奶生日蛋糕").subtitle("法国动物奶油现裱")
-                    .mainImageKey("https://cdn.example.com/cake1.jpg")
-                    .minPrice(19800L).minOriginalPrice(23800L)
-                    .fulfillmentType(FulfillmentType.BOTH).presaleLeadMinutes(240)
-                    .build();
-            ProductCard card2 = ProductCard.builder()
-                    .hqProductId(5002L).productId(5002L).categoryId(101L)
-                    .title("法式焦糖海盐千层").subtitle("6寸整模")
-                    .mainImageKey("https://cdn.example.com/cake2.jpg")
-                    .minPrice(15800L).minOriginalPrice(18800L)
-                    .fulfillmentType(FulfillmentType.PICKUP_ONLY).presaleLeadMinutes(0)
-                    .build();
+    @Test
+    void sharedStockUsesHqSkuAndPickupOnlyExcludesNonPickupStores() throws Exception {
+        jdbc.sql("UPDATE plat_merchant SET inventory_mode = 'SHARED', express_enabled = 0 WHERE id = ?")
+                .param(MERCHANT_A).update();
+        jdbc.sql("UPDATE store_location SET pickup_enabled = 0 WHERE id = ?").param(STORE_A_FAR).update();
+        jdbc.sql("""
+                INSERT INTO store_location (id, merchant_id, type, is_hq_warehouse, name, code, status, created_at, updated_at)
+                VALUES (910104, ?, 'WAREHOUSE', 1, '总部仓', 'HQ', 'ACTIVE', NOW(3), NOW(3))
+                """).param(MERCHANT_A).update();
+        String base = "/api/mall/v1/" + shopCode(MERCHANT_A);
+        mvc.perform(get(base + "/shop")).andExpect(jsonPath("$.data.setupCompleted").value(true));
+        mvc.perform(get(base + "/stores").param("city", "310100"))
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].id").value(String.valueOf(STORE_A_NEAR)));
+        mvc.perform(get(base + "/catalog/products/5001"))
+                .andExpect(jsonPath("$.data.productId").value("5001"))
+                .andExpect(jsonPath("$.data.skus[0].skuId").value("50011"))
+                .andExpect(jsonPath("$.data.totalStock").value(32));
+    }
 
-            ProductDetail detail1 = ProductDetail.builder()
-                    .card(card1)
-                    .imageKeys(List.of("https://cdn.example.com/cake1.jpg"))
-                    .detailHtml("<p>现裱直出</p>")
-                    .sevenDayReturn(false)
-                    .skus(List.of(
-                            SellableSku.builder()
-                                    .productId(5001L).skuId(50011L).hqProductId(5001L).hqSkuId(50011L)
-                                    .categoryId(101L).title(card1.getTitle()).specText("6寸 / 海盐橘子")
-                                    .imageKey(card1.getMainImageKey()).price(19800L).originalPrice(23800L)
-                                    .fulfillmentType(FulfillmentType.BOTH).presaleLeadMinutes(240)
-                                    .sevenDayReturn(false).weightGrams(800).onSale(true)
-                                    .options(List.of(ProductOption.builder()
-                                            .optionId(1L).name("蜡烛配件").type(OptionType.SELECT).required(false)
-                                            .choices(List.of("数字蜡烛", "螺旋蜡烛", "不需要")).build()))
-                                    .build(),
-                            SellableSku.builder()
-                                    .productId(5001L).skuId(50012L).hqProductId(5001L).hqSkuId(50012L)
-                                    .categoryId(101L).title(card1.getTitle()).specText("8寸 / 伯爵红茶")
-                                    .imageKey(card1.getMainImageKey()).price(26800L).originalPrice(29800L)
-                                    .fulfillmentType(FulfillmentType.BOTH).presaleLeadMinutes(240)
-                                    .sevenDayReturn(false).weightGrams(1200).onSale(true)
-                                    .build()))
-                    .build();
-            ProductDetail detail2 = ProductDetail.builder()
-                    .card(card2)
-                    .imageKeys(List.of("https://cdn.example.com/cake2.jpg"))
-                    .detailHtml("<p>千层手作</p>")
-                    .sevenDayReturn(false)
-                    .skus(List.of(SellableSku.builder()
-                            .productId(5002L).skuId(50021L).hqProductId(5002L).hqSkuId(50021L)
-                            .categoryId(101L).title(card2.getTitle()).specText("6寸")
-                            .imageKey(card2.getMainImageKey()).price(15800L).originalPrice(18800L)
-                            .fulfillmentType(FulfillmentType.PICKUP_ONLY).presaleLeadMinutes(0)
-                            .sevenDayReturn(false).weightGrams(700).onSale(true)
-                            .build()))
-                    .build();
-
-            Map<Long, ProductCard> cards = Map.of(5001L, card1, 5002L, card2);
-            Map<Long, ProductDetail> details = Map.of(5001L, detail1, 5002L, detail2);
-
-            return new ProductQueryApi() {
-                @Override
-                public CursorPageResult<ProductCard> listOnSale(long storeId, Long categoryId, String cursor, int pageSize) {
-                    return new CursorPageResult<>(List.of(card1, card2), null, false);
-                }
-
-                @Override
-                public List<ProductCard> listByHqProductIds(long storeId, List<Long> hqProductIds) {
-                    return hqProductIds.stream().map(cards::get).filter(java.util.Objects::nonNull).toList();
-                }
-
-                @Override
-                public Optional<ProductDetail> detail(long storeId, long hqProductId) {
-                    return Optional.ofNullable(details.get(hqProductId));
-                }
-
-                @Override
-                public List<CategoryNode> categories() {
-                    return List.of(CategoryNode.builder().id(101L).name("生日蛋糕").sort(1).build());
-                }
-            };
+    @Test
+    void homeResolvesProductsBeyondFirstCatalogBatch() throws Exception {
+        List<String> groups = new ArrayList<>();
+        for (int group = 0; group < 4; group++) {
+            int first = 10000 + group * 50;
+            String ids = IntStream.range(first, first + 50)
+                    .mapToObj(id -> "\"" + id + "\"").collect(Collectors.joining(","));
+            groups.add("{\"title\":\"旧商品\",\"hqProductIds\":[" + ids + "]}");
         }
-
-        @Bean
-        @ConditionalOnMissingBean(StockApi.class)
-        StockApi stubStockApi() {
-            return new StockApi() {
-                @Override
-                public Map<Long, Integer> available(long locationId, Collection<Long> skuIds) {
-                    Map<Long, Integer> result = new LinkedHashMap<>();
-                    for (Long skuId : skuIds) {
-                        result.put(skuId, skuId == 50011L ? 15 : 0);
-                    }
-                    return result;
-                }
-
-                @Override
-                public void deduct(long locationId, List<StockLine> lines, String bizNo) {
-                    throw new UnsupportedOperationException();
-                }
-
-                @Override
-                public void restore(long locationId, List<StockLine> lines, StockBizType bizType, String bizNo) {
-                    throw new UnsupportedOperationException();
-                }
-
-                @Override
-                public void initZero(long locationId, Collection<Long> skuIds) {
-                    throw new UnsupportedOperationException();
-                }
-            };
-        }
+        groups.add("{\"title\":\"新品\",\"hqProductIds\":[\"5001\"]}");
+        mvc.perform(put("/api/merchant/v1/decoration/home")
+                        .header("Authorization", merchantToken(MERCHANT_A))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"productGroups\":[" + String.join(",", groups) + "]}"))
+                .andExpect(jsonPath("$.code").value(0));
+        mvc.perform(get("/api/mall/v1/" + shopCode(MERCHANT_A) + "/home")
+                        .param("storeId", String.valueOf(STORE_A_NEAR)))
+                .andExpect(jsonPath("$.data.productGroups[4].products[0].hqProductId").value("5001"));
     }
 }

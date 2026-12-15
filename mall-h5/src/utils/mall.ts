@@ -19,7 +19,7 @@ export function formatBusinessHours(hours: BusinessHours[] | null | undefined, w
   if (!hours || hours.length === 0) return '营业时间以门店公告为准'
   const day = weekday ?? (new Date().getDay() === 0 ? 7 : new Date().getDay())
   const matched = hours.find((h) => h.weekday === day) ?? hours[0]
-  return matched ? `${matched.open} - ${matched.close}` : '营业时间以门店公告为准'
+  return matched ? `${matched.open.slice(0, 5)} - ${matched.close.slice(0, 5)}` : '营业时间以门店公告为准'
 }
 
 /** 构建「在高德地图中打开」安全外链（无坐标返回 null）。 */
@@ -40,6 +40,7 @@ export function buildAmapUrl(store: {
 export function isSafeExternalUrl(raw: string | null | undefined): boolean {
   if (!raw) return false
   const trimmed = raw.trim()
+  if (/[\s\\]/.test(trimmed)) return false
   return /^https?:\/\//i.test(trimmed) || (trimmed.startsWith('/') && !trimmed.startsWith('//'))
 }
 

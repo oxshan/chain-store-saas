@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { showToast } from 'vant'
 import { mallBrowseApi } from '@/api/mall'
@@ -24,19 +24,22 @@ const userLng = ref<number | undefined>(undefined)
 const locationLabel = ref('未定位（按门店编码排序）')
 const locating = ref(false)
 
-const currentStoreId = computed(() => shopStore.getSelectedStore(props.shopCode)?.id ?? null)
+const currentStoreId = computed(() => shopStore.selectedId(props.shopCode))
+let loadVersion = 0
 
 async function fetchStores() {
+  const version = ++loadVersion
   loading.value = true
   try {
-    stores.value = await api.value.listStores({
+    const entries = await api.value.listStores({
       lat: userLat.value,
       lng: userLng.value,
       city: city.value.trim() || undefined,
       keyword: keyword.value.trim() || undefined,
     })
+    if (version === loadVersion) stores.value = entries
   } finally {
-    loading.value = false
+    if (version === loadVersion) loading.value = false
   }
 }
 
@@ -104,10 +107,20 @@ function goBack() {
   }
 }
 
-onMounted(async () => {
-  summary.value = await api.value.shopSummary().catch(() => null)
+watch(() => props.shopCode, async (shopCode) => {
+  loadVersion++
+  stores.value = []
+  summary.value = null
+  loading.value = true
+  const shop = await api.value.shopSummary().catch(() => null)
+  if (props.shopCode !== shopCode) return
+  summary.value = shop
+  if (shop?.hideStoreSelector) {
+    await router.replace({ name: 'shop-home', params: { shopCode } })
+    return
+  }
   await fetchStores()
-})
+}, { immediate: true })
 </script>
 
 <template>
@@ -171,7 +184,7 @@ onMounted(async () => {
         </div>
 
         <div class="tags">
-          <span v-if="store.pickupEnabled" class="tag-g">支持到店自提</span>
+          <span v-if="summary?.pickupEnabled && store.pickupEnabled" class="tag-g">支持到店自提</span>
           <span v-if="store.expressEnabled" class="tag-b">支持快递发货</span>
         </div>
 

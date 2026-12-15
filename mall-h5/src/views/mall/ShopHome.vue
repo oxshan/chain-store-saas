@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { mallBrowseApi } from '@/api/mall'
+import { ApiError } from '@/api/http'
 import ShopTabbar from '@/components/ShopTabbar.vue'
 import { useShopStore } from '@/stores/useShopStore'
 import type { HomeBanner, MallCategory, MallHome, MallProductCard } from '@/types/mall'
@@ -24,9 +25,14 @@ const products = ref<MallProductCard[]>([])
 const loadingMore = ref(false)
 const finished = ref(false)
 const nextCursor = ref<string | null>(null)
+const catalog = ref<HTMLElement | null>(null)
+let loadVersion = 0
 
 const currentStore = computed(() => {
-  return shopStore.getSelectedStore(props.shopCode) ?? homeData.value?.currentStore ?? homeData.value?.shop.defaultStore ?? null
+  const store = homeData.value?.currentStore
+  if (!store) return null
+  const saved = shopStore.getSelectedStore(props.shopCode)
+  return saved?.id === store.id ? saved : store
 })
 
 const filteredProducts = computed(() => {
@@ -42,23 +48,45 @@ function isImageUrl(key: string | null | undefined): boolean {
 }
 
 async function loadHomeAndCategories() {
+  const shopCode = props.shopCode
+  const client = api.value
+  const version = ++loadVersion
   loadingHome.value = true
+  homeData.value = null
   try {
-    const saved = shopStore.getSelectedStore(props.shopCode)
-    const [home, cats] = await Promise.all([api.value.home(saved?.id), api.value.categories()])
+    let storeId = shopStore.selectedId(shopCode, route.query.store)
+    const home = await client.home(storeId ?? undefined).catch((error: unknown) => {
+      if (!storeId || !(error instanceof ApiError) || ![132001, 133001, 133002].includes(error.code)) throw error
+      shopStore.clearStore(shopCode)
+      storeId = null
+      return client.home()
+    })
+    if (version !== loadVersion) return
+    if (!storeId && home.shop.requireStoreSelection) {
+      await router.replace({ name: 'store-select', params: { shopCode }, query: { redirect: returnPath() } })
+      return
+    }
+    const cats = await client.categories()
+    if (version !== loadVersion) return
     homeData.value = home
     categories.value = cats
-    if (home.currentStore && !saved) {
-      shopStore.selectStore(props.shopCode, home.currentStore)
+    if (home.currentStore) {
+      const previous = shopStore.getSelectedStore(shopCode)
+      shopStore.selectStore(shopCode, {
+        ...home.currentStore,
+        distanceMeters: previous?.id === home.currentStore.id ? previous.distanceMeters : null,
+      })
     }
-    // 如果只开自提或连锁独立库存且需要选门店、用户未选过门店，仍可浏览并在顶部强提示选门店
-    await resetAndLoadProducts()
-  } finally {
     loadingHome.value = false
+    await resetAndLoadProducts()
+    if (route.query.tab === 'catalog' || activeCategoryId.value) scrollToCatalog()
+  } finally {
+    if (version === loadVersion) loadingHome.value = false
   }
 }
 
 async function resetAndLoadProducts() {
+  loadVersion++
   products.value = []
   nextCursor.value = null
   finished.value = false
@@ -67,6 +95,7 @@ async function resetAndLoadProducts() {
 
 async function loadMoreProducts() {
   if (finished.value) return
+  const version = loadVersion
   loadingMore.value = true
   try {
     const page = await api.value.listProducts({
@@ -75,27 +104,37 @@ async function loadMoreProducts() {
       cursor: nextCursor.value ?? undefined,
       pageSize: 20,
     })
+    if (version !== loadVersion) return
     products.value = [...products.value, ...page.list]
     nextCursor.value = page.nextCursor
     finished.value = !page.hasMore
   } catch {
-    finished.value = true
+    if (version === loadVersion) finished.value = true
   } finally {
-    loadingMore.value = false
+    if (version === loadVersion) loadingMore.value = false
   }
 }
 
 function selectCategory(categoryId: string | null) {
+  scrollToCatalog()
   if (activeCategoryId.value === categoryId) return
   activeCategoryId.value = categoryId
   void resetAndLoadProducts()
+}
+
+function scrollToCatalog() {
+  void nextTick(() => catalog.value?.scrollIntoView({ block: 'start' }))
+}
+
+function returnPath() {
+  return router.resolve({ path: route.path, query: { ...route.query, store: undefined } }).fullPath
 }
 
 function openStoreSelect() {
   void router.push({
     name: 'store-select',
     params: { shopCode: props.shopCode },
-    query: { redirect: route.fullPath },
+    query: { redirect: returnPath() },
   })
 }
 
@@ -120,17 +159,17 @@ function handleBannerClick(banner: HomeBanner) {
 }
 
 watch(
-  () => props.shopCode,
+  [() => props.shopCode, () => route.query.store],
   () => {
-    activeCategoryId.value = null
+    activeCategoryId.value = typeof route.query.categoryId === 'string' ? route.query.categoryId : null
     void loadHomeAndCategories()
   },
+  { immediate: true },
 )
 
-onMounted(() => {
-  const qCat = typeof route.query.categoryId === 'string' ? route.query.categoryId : null
-  if (qCat) activeCategoryId.value = qCat
-  void loadHomeAndCategories()
+watch(() => route.query.tab, (tab) => {
+  if (tab === 'catalog') scrollToCatalog()
+  else window.scrollTo(0, 0)
 })
 </script>
 
@@ -191,7 +230,7 @@ onMounted(() => {
           <van-swipe :autoplay="4000" indicator-color="var(--on-brand)" class="hero-swipe">
             <van-swipe-item v-for="(banner, idx) in homeData.banners" :key="idx" @click="handleBannerClick(banner)">
               <div class="banner-slide">
-                <img v-if="isImageUrl(banner.imageKey)" :src="banner.imageKey" :alt="banner.title ?? '活动轮播'" class="banner-img" />
+                <img v-if="isImageUrl(banner.imageUrl)" :src="banner.imageUrl!" :alt="banner.title ?? '活动轮播'" class="banner-img" />
                 <div v-else class="banner-copy">
                   <div class="b-en">FEATURED SELECTION</div>
                   <div class="b-title">{{ banner.title || homeData.shop.name }}</div>
@@ -214,7 +253,7 @@ onMounted(() => {
             @click="selectCategory(activeCategoryId === entry.categoryId ? null : entry.categoryId)"
           >
             <div class="cat-ico">
-              <img v-if="isImageUrl(entry.iconKey)" :src="entry.iconKey!" :alt="entry.name ?? '分类'" class="cat-ico-img" />
+              <img v-if="isImageUrl(entry.iconUrl)" :src="entry.iconUrl!" :alt="entry.name ?? '分类'" class="cat-ico-img" />
               <span v-else>{{ (entry.name || '类').slice(0, 1) }}</span>
             </div>
             <span class="cat-txt">{{ entry.name || `分类 ${entry.categoryId}` }}</span>
@@ -238,7 +277,7 @@ onMounted(() => {
                 @click="openProduct(item.hqProductId)"
               >
                 <div class="p-img">
-                  <img v-if="isImageUrl(item.mainImageKey)" :src="item.mainImageKey!" :alt="item.title" class="p-photo" />
+                  <img v-if="isImageUrl(item.mainImageUrl)" :src="item.mainImageUrl!" :alt="item.title" class="p-photo" />
                   <span v-else class="p-placeholder">{{ item.title.slice(0, 2) }}</span>
                   <span v-if="item.soldOut" class="sold-out-mask">已售罄</span>
                 </div>
@@ -263,7 +302,7 @@ onMounted(() => {
         </section>
 
         <!-- 全部商品 / 分类商品流 -->
-        <section class="catalog-section">
+        <section ref="catalog" class="catalog-section">
           <div class="sec-div">
             <span class="sec-line" />
             <h2 class="sec-name">全部商品</h2>
@@ -307,7 +346,7 @@ onMounted(() => {
                 @click="openProduct(item.hqProductId)"
               >
                 <div class="p-img">
-                  <img v-if="isImageUrl(item.mainImageKey)" :src="item.mainImageKey!" :alt="item.title" class="p-photo" />
+                  <img v-if="isImageUrl(item.mainImageUrl)" :src="item.mainImageUrl!" :alt="item.title" class="p-photo" />
                   <span v-else class="p-placeholder">{{ item.title.slice(0, 2) }}</span>
                   <span v-if="item.soldOut" class="sold-out-mask">已售罄</span>
                 </div>
@@ -334,7 +373,7 @@ onMounted(() => {
       </template>
     </main>
 
-    <ShopTabbar :shop-code="shopCode" active="home" />
+    <ShopTabbar :shop-code="shopCode" :active="route.query.tab === 'catalog' ? 'category' : 'home'" />
   </div>
 </template>
 

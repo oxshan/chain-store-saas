@@ -21,6 +21,7 @@ public class MallProductCardRspDTO {
     private String title;
     private String subtitle;
     private String mainImageKey;
+    private String mainImageUrl;
     /** 最低售价（分） */
     private Long minPrice;
     /** 划线价（分），没有为 0 */

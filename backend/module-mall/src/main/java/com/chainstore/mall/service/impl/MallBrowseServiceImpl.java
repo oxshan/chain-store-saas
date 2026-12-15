@@ -5,6 +5,9 @@ import com.chainstore.common.geo.GeoClient;
 import com.chainstore.common.geo.dto.GeoPoint;
 import com.chainstore.common.geo.dto.IpLocation;
 import com.chainstore.common.geo.dto.ReverseGeocodeResult;
+import com.chainstore.common.region.Region;
+import com.chainstore.common.region.RegionService;
+import com.chainstore.common.storage.ObjectStorage;
 import com.chainstore.common.tenant.MerchantContext;
 import com.chainstore.common.web.CursorPageResult;
 import com.chainstore.inventory.api.StockApi;
@@ -43,6 +46,7 @@ import com.chainstore.store.api.dto.LocationInfo;
 import com.chainstore.store.api.dto.LocationStatus;
 import com.chainstore.store.api.dto.LocationType;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -60,6 +64,7 @@ public class MallBrowseServiceImpl implements MallBrowseService {
 
     private static final int DEFAULT_PAGE_SIZE = 20;
     private static final int MAX_PAGE_SIZE = 100;
+    private static final int CATALOG_BATCH_SIZE = 200;
 
     private final ShopDirectory shopDirectory;
     private final MerchantInfoApi merchantInfoApi;
@@ -70,6 +75,8 @@ public class MallBrowseServiceImpl implements MallBrowseService {
     private final ObjectProvider<ProductQueryApi> productQueryApiProvider;
     private final ObjectProvider<StockApi> stockApiProvider;
     private final ObjectProvider<GeoClient> geoClientProvider;
+    private final ObjectProvider<ObjectStorage> objectStorageProvider;
+    private final RegionService regions;
 
     public MallBrowseServiceImpl(
             ShopDirectory shopDirectory,
@@ -80,7 +87,9 @@ public class MallBrowseServiceImpl implements MallBrowseService {
             ObjectProvider<StoreLocationApi> storeLocationApiProvider,
             ObjectProvider<ProductQueryApi> productQueryApiProvider,
             ObjectProvider<StockApi> stockApiProvider,
-            ObjectProvider<GeoClient> geoClientProvider) {
+            ObjectProvider<GeoClient> geoClientProvider,
+            ObjectProvider<ObjectStorage> objectStorageProvider,
+            RegionService regions) {
         this.shopDirectory = shopDirectory;
         this.merchantInfoApi = merchantInfoApi;
         this.merchantSettingApi = merchantSettingApi;
@@ -90,6 +99,8 @@ public class MallBrowseServiceImpl implements MallBrowseService {
         this.productQueryApiProvider = productQueryApiProvider;
         this.stockApiProvider = stockApiProvider;
         this.geoClientProvider = geoClientProvider;
+        this.objectStorageProvider = objectStorageProvider;
+        this.regions = regions;
     }
 
     @Override
@@ -111,9 +122,16 @@ public class MallBrowseServiceImpl implements MallBrowseService {
                 return new ArrayList<>();
             }
             MerchantSettings settings = merchantSettingApi.current();
-            List<LocationInfo> activeStores = listActiveStores(storeApi);
-            return StoreDistanceSorter.filterAndSort(activeStores, settings.expressEnabled(), lat, lng, city, keyword);
+            List<LocationInfo> activeStores = listActiveStores(storeApi, settings);
+            return StoreDistanceSorter.filterAndSort(activeStores, settings.expressEnabled(), lat, lng, city, keyword,
+                    this::cityName);
         });
+    }
+
+    private String cityName(String code) {
+        return regions.find(code).map(city -> "市辖区".equals(city.name())
+                ? regions.find(city.parentCode()).map(Region::name).orElse(city.name())
+                : city.name()).orElse("");
     }
 
     @Override
@@ -183,9 +201,11 @@ public class MallBrowseServiceImpl implements MallBrowseService {
             HomeConfigRspDTO config = MallConvert.toHomeConfigRsp(homeConfigMapper.selectCurrent(), json);
             MallShopSummaryRspDTO summary = buildShopSummary(config.getNotice());
             MerchantSettings settings = merchantSettingApi.current();
-            LocationInfo currentStore = resolveStore(storeId);
+            LocationInfo currentStore = resolveStore(storeId, settings);
             Long stockLocationId = resolveStockLocationId(currentStore, settings);
 
+            config.getBanners().forEach(banner -> banner.setImageUrl(imageUrl(banner.getImageKey())));
+            config.getCategoryEntries().forEach(entry -> entry.setIconUrl(imageUrl(entry.getIconKey())));
             List<MallHomeProductGroupRspDTO> groups = resolveHomeGroups(
                     config.getProductGroups(), currentStore, stockLocationId, settings);
 
@@ -225,7 +245,7 @@ public class MallBrowseServiceImpl implements MallBrowseService {
                 return new CursorPageResult<>(new ArrayList<>(), null, false);
             }
             MerchantSettings settings = merchantSettingApi.current();
-            LocationInfo currentStore = resolveStore(storeId);
+            LocationInfo currentStore = resolveStore(storeId, settings);
             if (currentStore == null && settings.inventoryMode() != InventoryMode.SHARED) {
                 return new CursorPageResult<>(new ArrayList<>(), null, false);
             }
@@ -233,8 +253,7 @@ public class MallBrowseServiceImpl implements MallBrowseService {
             Long stockLocationId = resolveStockLocationId(currentStore, settings);
 
             CursorPageResult<ProductCard> page = productApi.listOnSale(effectiveStoreId, categoryId, cursor, size);
-            List<MallProductCardRspDTO> items = enrichProductCards(
-                    page.list(), effectiveStoreId, stockLocationId, settings);
+            List<MallProductCardRspDTO> items = enrichProductCards(page.list(), stockLocationId, settings, currentStore);
             return new CursorPageResult<>(items, page.nextCursor(), page.hasMore());
         });
     }
@@ -248,7 +267,7 @@ public class MallBrowseServiceImpl implements MallBrowseService {
                 throw new BizException(ProductErrorCode.PRODUCT_NOT_FOUND);
             }
             MerchantSettings settings = merchantSettingApi.current();
-            LocationInfo currentStore = resolveStore(storeId);
+            LocationInfo currentStore = resolveStore(storeId, settings);
             if (currentStore == null && settings.inventoryMode() != InventoryMode.SHARED) {
                 throw new BizException(ProductErrorCode.PRODUCT_NOT_FOUND);
             }
@@ -267,10 +286,10 @@ public class MallBrowseServiceImpl implements MallBrowseService {
 
             ProductCard card = detail.getCard();
             List<String> labels = FulfillmentHintFormatter.fulfillmentLabels(
-                    card.getFulfillmentType(), settings.expressEnabled(), settings.pickupEnabled());
+                    card.getFulfillmentType(), settings.expressEnabled(), pickupAvailable(settings, currentStore));
             String presaleHint = FulfillmentHintFormatter.presaleHint(
                     card.getFulfillmentType(), card.getPresaleLeadMinutes());
-            return MallConvert.toProductDetailRsp(detail, labels, presaleHint, stockMap);
+            return MallConvert.toProductDetailRsp(detail, labels, presaleHint, stockMap, this::imageUrl);
         });
     }
 
@@ -287,14 +306,12 @@ public class MallBrowseServiceImpl implements MallBrowseService {
         CurrentMerchant merchant = merchantInfoApi.current();
         MerchantSettings settings = merchantSettingApi.current();
         StoreLocationApi storeApi = storeLocationApiProvider.getIfAvailable();
-        List<LocationInfo> activeStores = storeApi != null ? listActiveStores(storeApi) : List.of();
+        List<LocationInfo> activeStores = storeApi != null ? listActiveStores(storeApi, settings) : List.of();
         LocationInfo defaultStore = activeStores.isEmpty() ? null : activeStores.getFirst();
 
         boolean expressOnly = settings.expressEnabled() && !settings.pickupEnabled();
         boolean pickupOnly = settings.pickupEnabled() && !settings.expressEnabled();
-        boolean hideStoreSelector = expressOnly
-                && (merchant.businessMode() == BusinessMode.SINGLE || settings.inventoryMode() == InventoryMode.SHARED);
-        boolean requireStoreSelection = !hideStoreSelector && activeStores.size() > 1
+        boolean requireStoreSelection = !expressOnly && activeStores.size() > 1
                 && (pickupOnly || (merchant.businessMode() == BusinessMode.CHAIN
                 && settings.inventoryMode() == InventoryMode.PER_STORE));
 
@@ -307,27 +324,30 @@ public class MallBrowseServiceImpl implements MallBrowseService {
                 .pickupEnabled(settings.pickupEnabled())
                 .notice(notice)
                 .requireStoreSelection(requireStoreSelection)
-                .hideStoreSelector(hideStoreSelector)
+                .hideStoreSelector(expressOnly)
                 .defaultStore(MallConvert.toStoreBrief(defaultStore, null))
                 .build();
     }
 
-    private LocationInfo resolveStore(Long storeId) {
+    private LocationInfo resolveStore(Long storeId, MerchantSettings settings) {
         StoreLocationApi storeApi = storeLocationApiProvider.getIfAvailable();
         if (storeApi == null) {
             return null;
         }
         if (storeId != null) {
-            LocationInfo store = getLocation(storeApi, storeId);
+            LocationInfo store = storeApi.get(storeId);
             if (store.getType() != LocationType.STORE) {
                 throw new BizException(StoreErrorCode.LOCATION_NOT_FOUND);
             }
             if (store.getStatus() != LocationStatus.ACTIVE) {
                 throw new BizException(StoreErrorCode.LOCATION_DISABLED);
             }
+            if (!settings.expressEnabled() && !pickupAvailable(settings, store)) {
+                throw new BizException(StoreErrorCode.PICKUP_NOT_ENABLED);
+            }
             return store;
         }
-        List<LocationInfo> activeStores = listActiveStores(storeApi);
+        List<LocationInfo> activeStores = listActiveStores(storeApi, settings);
         return activeStores.isEmpty() ? null : activeStores.getFirst();
     }
 
@@ -346,55 +366,42 @@ public class MallBrowseServiceImpl implements MallBrowseService {
                     return null;
                 }
                 throw e;
-            } catch (UnsupportedOperationException e) {
-                // 兼容 F3 合并前的 StoreLocationApi 占位实现
-                if (settings.inventoryMode() == InventoryMode.SHARED) {
-                    return findActiveHqWarehouseId(storeApi);
-                }
-                return selectedStore.getId();
             }
         }
         if (settings.inventoryMode() == InventoryMode.SHARED) {
-            try {
-                return storeApi.hqWarehouse()
-                        .filter(loc -> loc.getStatus() == LocationStatus.ACTIVE)
-                        .map(LocationInfo::getId)
-                        .orElse(null);
-            } catch (UnsupportedOperationException e) {
-                return findActiveHqWarehouseId(storeApi);
-            }
+            return storeApi.hqWarehouse()
+                    .filter(loc -> loc.getStatus() == LocationStatus.ACTIVE)
+                    .map(LocationInfo::getId)
+                    .orElse(null);
         }
         return null;
     }
 
-    private static List<LocationInfo> listActiveStores(StoreLocationApi storeApi) {
-        try {
-            return storeApi.listActive(LocationType.STORE);
-        } catch (UnsupportedOperationException e) {
-            return storeApi.listAll().stream()
-                    .filter(loc -> loc.getType() == LocationType.STORE && loc.getStatus() == LocationStatus.ACTIVE)
-                    .toList();
-        }
+    private static List<LocationInfo> listActiveStores(StoreLocationApi storeApi, MerchantSettings settings) {
+        return storeApi.listActive(LocationType.STORE).stream()
+                .filter(store -> settings.expressEnabled() || pickupAvailable(settings, store))
+                .toList();
     }
 
-    private static LocationInfo getLocation(StoreLocationApi storeApi, long locationId) {
-        try {
-            return storeApi.get(locationId);
-        } catch (UnsupportedOperationException e) {
-            List<LocationInfo> found = storeApi.findByIds(List.of(locationId));
-            if (found.isEmpty()) {
-                throw new BizException(StoreErrorCode.LOCATION_NOT_FOUND);
-            }
-            return found.getFirst();
-        }
+    private static boolean pickupAvailable(MerchantSettings settings, LocationInfo store) {
+        return settings.pickupEnabled() && store != null && Boolean.TRUE.equals(store.getPickupEnabled());
     }
 
-    private static Long findActiveHqWarehouseId(StoreLocationApi storeApi) {
-        return storeApi.listAll().stream()
-                .filter(loc -> Boolean.TRUE.equals(loc.getHqWarehouse()) && loc.getStatus() == LocationStatus.ACTIVE)
-                .map(LocationInfo::getId)
-                .findFirst()
-                .orElse(null);
+    private String imageUrl(String key) {
+        if (key == null || key.isBlank()) {
+            return null;
+        }
+        if (key.regionMatches(true, 0, "https://", 0, 8) || key.regionMatches(true, 0, "http://", 0, 7)) {
+            return key;
+        }
+        long merchantId = MerchantContext.require();
+        if (!key.startsWith("product/" + merchantId + "/")
+                && !key.startsWith("merchants/" + merchantId + "/")
+                && !key.startsWith("public/merchants/" + merchantId + "/")) {
+            return null;
+        }
+        ObjectStorage storage = objectStorageProvider.getIfAvailable();
+        return storage == null ? null : storage.presignDownload(ObjectStorage.Bucket.PUBLIC, key, Duration.ofHours(12));
     }
 
     private List<MallHomeProductGroupRspDTO> resolveHomeGroups(
@@ -428,8 +435,13 @@ public class MallBrowseServiceImpl implements MallBrowseService {
                     .toList();
         }
 
-        List<ProductCard> fetched = productApi.listByHqProductIds(effectiveStoreId, new ArrayList<>(allIds));
-        List<MallProductCardRspDTO> enriched = enrichProductCards(fetched, effectiveStoreId, stockLocationId, settings);
+        List<ProductCard> fetched = new ArrayList<>();
+        List<Long> ids = new ArrayList<>(allIds);
+        for (int start = 0; start < ids.size(); start += CATALOG_BATCH_SIZE) {
+            fetched.addAll(productApi.listByHqProductIds(effectiveStoreId,
+                    ids.subList(start, Math.min(ids.size(), start + CATALOG_BATCH_SIZE))));
+        }
+        List<MallProductCardRspDTO> enriched = enrichProductCards(fetched, stockLocationId, settings, currentStore);
         Map<Long, MallProductCardRspDTO> byHqId = new LinkedHashMap<>();
         for (MallProductCardRspDTO card : enriched) {
             byHqId.put(card.getHqProductId(), card);
@@ -452,29 +464,13 @@ public class MallBrowseServiceImpl implements MallBrowseService {
     }
 
     private List<MallProductCardRspDTO> enrichProductCards(
-            List<ProductCard> cards, long effectiveStoreId, Long stockLocationId, MerchantSettings settings) {
+            List<ProductCard> cards, Long stockLocationId, MerchantSettings settings, LocationInfo currentStore) {
         if (cards == null || cards.isEmpty()) {
             return new ArrayList<>();
         }
-        ProductQueryApi productApi = productQueryApiProvider.getIfAvailable();
         StockApi stockApi = stockApiProvider.getIfAvailable();
-
-        Map<Long, List<Long>> productSkuIds = new LinkedHashMap<>();
-        Set<Long> allSkuIds = new LinkedHashSet<>();
-        boolean queryStock = stockApi != null && stockLocationId != null && productApi != null;
-        if (queryStock) {
-            for (ProductCard card : cards) {
-                Optional<ProductDetail> detail = productApi.detail(effectiveStoreId, card.getHqProductId());
-                if (detail.isPresent() && detail.get().getSkus() != null) {
-                    List<Long> onSaleSkus = detail.get().getSkus().stream()
-                            .filter(s -> Boolean.TRUE.equals(s.getOnSale()))
-                            .map(SellableSku::getSkuId)
-                            .toList();
-                    productSkuIds.put(card.getHqProductId(), onSaleSkus);
-                    allSkuIds.addAll(onSaleSkus);
-                }
-            }
-        }
+        List<Long> allSkuIds = cards.stream().flatMap(card -> card.getOnSaleSkuIds().stream()).toList();
+        boolean queryStock = stockApi != null && stockLocationId != null;
         Map<Long, Integer> stockMap = (queryStock && !allSkuIds.isEmpty())
                 ? stockApi.available(stockLocationId, allSkuIds)
                 : Map.of();
@@ -482,24 +478,16 @@ public class MallBrowseServiceImpl implements MallBrowseService {
         List<MallProductCardRspDTO> result = new ArrayList<>(cards.size());
         for (ProductCard card : cards) {
             List<String> labels = FulfillmentHintFormatter.fulfillmentLabels(
-                    card.getFulfillmentType(), settings.expressEnabled(), settings.pickupEnabled());
+                    card.getFulfillmentType(), settings.expressEnabled(), pickupAvailable(settings, currentStore));
             String presaleHint = FulfillmentHintFormatter.presaleHint(
                     card.getFulfillmentType(), card.getPresaleLeadMinutes());
 
             Integer totalStock = null;
-            boolean soldOut = false;
             if (queryStock) {
-                List<Long> skus = productSkuIds.get(card.getHqProductId());
-                if (skus != null) {
-                    int sum = 0;
-                    for (Long skuId : skus) {
-                        sum += Math.max(0, stockMap.getOrDefault(skuId, 0));
-                    }
-                    totalStock = sum;
-                    soldOut = sum <= 0;
-                }
+                totalStock = card.getOnSaleSkuIds().stream().mapToInt(id -> stockMap.getOrDefault(id, 0)).sum();
             }
-            result.add(MallConvert.toProductCardRsp(card, labels, presaleHint, totalStock, soldOut));
+            result.add(MallConvert.toProductCardRsp(card, labels, presaleHint, totalStock,
+                    totalStock != null && totalStock <= 0, this::imageUrl));
         }
         return result;
     }

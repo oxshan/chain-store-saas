@@ -337,6 +337,11 @@ class SchemaAndDocsTest extends IntegrationTest {
                         "/api/mall/v1/{shopCode}/me", "/api/mall/v1/{shopCode}/addresses",
                         "/api/mall/v1/{shopCode}/addresses/{id}", "/api/mall/v1/{shopCode}/addresses/{id}/default",
                         "/api/mall/v1/regions", "/api/mall/v1/logistics-companies", "/api/mall/v1/{shopCode}/shop",
+                        "/api/mall/v1/{shopCode}/shop/summary", "/api/mall/v1/{shopCode}/home",
+                        "/api/mall/v1/{shopCode}/stores", "/api/mall/v1/{shopCode}/locations",
+                        "/api/mall/v1/{shopCode}/locations/{id}/pickup-slots",
+                        "/api/mall/v1/{shopCode}/products", "/api/mall/v1/{shopCode}/catalog/products",
+                        "/api/mall/v1/{shopCode}/catalog/products/{hqProductId}",
                         "/api/mall/v1/merchant-applications")
                 .allMatch(p -> p.startsWith("/api/mall/v1/{shopCode}/") || p.equals("/api/mall/v1/regions")
                         || p.equals("/api/mall/v1/logistics-companies") || p.startsWith("/api/mall/v1/merchant-applications"));
@@ -349,6 +354,8 @@ class SchemaAndDocsTest extends IntegrationTest {
                 "/api/platform/v1/merchants/{id}/resume", "/api/platform/v1/merchants/{id}/plan");
         assertThat(merchant.propertyNames()).contains(
                 "/api/merchant/v1/settings",
+                "/api/merchant/v1/shop-setup/progress",
+                "/api/merchant/v1/decoration/home",
                 "/api/merchant/v1/inventory/stocks",
                 "/api/merchant/v1/inventory/stocks/adjust",
                 "/api/merchant/v1/inventory/stocks/batch-init",

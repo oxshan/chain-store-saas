@@ -1,5 +1,7 @@
 package com.chainstore.mall.model;
 
+import com.baomidou.mybatisplus.annotation.FieldStrategy;
+import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.chainstore.common.data.MerchantEntity;
 import java.time.LocalDateTime;
@@ -19,6 +21,7 @@ public class HomeConfig extends MerchantEntity {
     private String categoryEntries;
 
     /** 店铺公告 */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private String notice;
 
     /** 首页商品分组 JSON 数组 */

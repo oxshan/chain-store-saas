@@ -23,6 +23,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -124,7 +126,8 @@ public final class MallConvert {
             List<String> fulfillmentLabels,
             String presaleHint,
             Integer totalStock,
-            boolean soldOut) {
+            boolean soldOut,
+            Function<String, String> imageUrl) {
         return MallProductCardRspDTO.builder()
                 .hqProductId(card.getHqProductId())
                 .productId(card.getProductId())
@@ -132,6 +135,7 @@ public final class MallConvert {
                 .title(card.getTitle())
                 .subtitle(card.getSubtitle())
                 .mainImageKey(card.getMainImageKey())
+                .mainImageUrl(imageUrl.apply(card.getMainImageKey()))
                 .minPrice(card.getMinPrice())
                 .minOriginalPrice(card.getMinOriginalPrice())
                 .fulfillmentType(card.getFulfillmentType())
@@ -147,7 +151,8 @@ public final class MallConvert {
             ProductDetail detail,
             List<String> fulfillmentLabels,
             String presaleHint,
-            Map<Long, Integer> stockMap) {
+            Map<Long, Integer> stockMap,
+            Function<String, String> imageUrl) {
         ProductCard card = detail.getCard();
         List<MallSkuRspDTO> skus = new ArrayList<>();
         int sumStock = 0;
@@ -187,6 +192,8 @@ public final class MallConvert {
                 .title(card.getTitle())
                 .subtitle(card.getSubtitle())
                 .mainImageKey(card.getMainImageKey())
+                .mainImageUrl(imageUrl.apply(card.getMainImageKey()))
+                .imageUrls(detail.getImageKeys().stream().map(imageUrl).filter(Objects::nonNull).toList())
                 .imageKeys(detail.getImageKeys() != null ? detail.getImageKeys() : new ArrayList<>())
                 .minPrice(card.getMinPrice())
                 .minOriginalPrice(card.getMinOriginalPrice())

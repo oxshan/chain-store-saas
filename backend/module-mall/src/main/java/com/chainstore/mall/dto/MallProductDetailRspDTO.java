@@ -21,6 +21,10 @@ public class MallProductDetailRspDTO {
     private String title;
     private String subtitle;
     private String mainImageKey;
+    private String mainImageUrl;
+
+    @Builder.Default
+    private List<String> imageUrls = new ArrayList<>();
 
     @Builder.Default
     private List<String> imageKeys = new ArrayList<>();

@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Function;
 
 /** C 端门店筛选与距离排序（GCJ-02 Haversine 球面距离）。 */
 final class StoreDistanceSorter {
@@ -22,7 +23,8 @@ final class StoreDistanceSorter {
             BigDecimal lat,
             BigDecimal lng,
             String city,
-            String keyword) {
+            String keyword,
+            Function<String, String> cityName) {
         if (stores == null || stores.isEmpty()) {
             return new ArrayList<>();
         }
@@ -32,7 +34,7 @@ final class StoreDistanceSorter {
 
         List<MallStoreRspDTO> result = new ArrayList<>();
         for (LocationInfo store : stores) {
-            if (!matchesCity(store, cityFilter) || !matchesKeyword(store, kwFilter)) {
+            if (!matchesCity(store, cityFilter, cityName) || !matchesKeyword(store, kwFilter)) {
                 continue;
             }
             Long distance = null;
@@ -57,11 +59,12 @@ final class StoreDistanceSorter {
         return result;
     }
 
-    private static boolean matchesCity(LocationInfo store, String cityFilter) {
+    private static boolean matchesCity(LocationInfo store, String cityFilter, Function<String, String> cityName) {
         if (cityFilter == null) {
             return true;
         }
-        if (store.getCityCode() != null && store.getCityCode().toLowerCase(Locale.ROOT).equals(cityFilter)) {
+        if (store.getCityCode() != null && (store.getCityCode().equals(cityFilter)
+                || cityName.apply(store.getCityCode()).contains(cityFilter))) {
             return true;
         }
         return store.getAddress() != null && store.getAddress().toLowerCase(Locale.ROOT).contains(cityFilter);

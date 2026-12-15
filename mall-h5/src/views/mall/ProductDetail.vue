@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { showToast } from 'vant'
 import { mallBrowseApi } from '@/api/mall'
 import { useShopStore } from '@/stores/useShopStore'
@@ -9,6 +9,7 @@ import { formatFen } from '@/utils/mall'
 
 const props = defineProps<{ shopCode: string; hqProductId: string }>()
 const router = useRouter()
+const route = useRoute()
 const shopStore = useShopStore()
 
 const api = computed(() => mallBrowseApi(props.shopCode))
@@ -19,11 +20,12 @@ const showSkuSheet = ref(false)
 const selectedSkuId = ref<string | null>(null)
 const quantity = ref(1)
 const optionValues = reactive<Record<string, string>>({})
+let loadVersion = 0
 
 const gallery = computed(() => {
   if (!detail.value) return []
-  if (detail.value.imageKeys.length > 0) return detail.value.imageKeys
-  return detail.value.mainImageKey ? [detail.value.mainImageKey] : []
+  if (detail.value.imageUrls.length > 0) return detail.value.imageUrls
+  return detail.value.mainImageUrl ? [detail.value.mainImageUrl] : []
 })
 
 const selectedSku = computed<MallSku | null>(() => {
@@ -42,17 +44,31 @@ function isImageUrl(key: string | null | undefined): boolean {
 }
 
 async function loadDetail() {
+  const version = ++loadVersion
   loading.value = true
+  detail.value = null
+  showSkuSheet.value = false
+  currentImageIdx.value = 0
+  for (const key of Object.keys(optionValues)) delete optionValues[key]
   try {
-    const storeId = shopStore.getSelectedStore(props.shopCode)?.id
-    const data = await api.value.productDetail(props.hqProductId, storeId)
+    const storeId = shopStore.selectedId(props.shopCode, route.query.store)
+    const requiresStore = !storeId && (await api.value.shopSummary()).requireStoreSelection
+    if (version !== loadVersion) return
+    if (requiresStore) {
+      await router.replace({ name: 'store-select', params: { shopCode: props.shopCode }, query: { redirect: route.fullPath } })
+      return
+    }
+    const data = await api.value.productDetail(props.hqProductId, storeId ?? undefined)
+    if (version !== loadVersion) return
     detail.value = data
     const firstBuyable = data.skus.find((s) => !s.soldOut) ?? data.skus[0] ?? null
     selectedSkuId.value = firstBuyable?.skuId ?? null
     quantity.value = 1
     initDefaultOptions(firstBuyable)
+  } catch {
+    if (version === loadVersion) detail.value = null
   } finally {
-    loading.value = false
+    if (version === loadVersion) loading.value = false
   }
 }
 
@@ -108,15 +124,12 @@ function goBack() {
 }
 
 watch(
-  () => [props.shopCode, props.hqProductId],
+  [() => props.shopCode, () => props.hqProductId, () => route.query.store],
   () => {
     void loadDetail()
   },
+  { immediate: true },
 )
-
-onMounted(() => {
-  void loadDetail()
-})
 </script>
 
 <template>
@@ -205,8 +218,8 @@ onMounted(() => {
           <div class="sheet-head">
             <div class="thumb">
               <img
-                v-if="isImageUrl(selectedSku?.imageKey ?? detail.mainImageKey)"
-                :src="(selectedSku?.imageKey ?? detail.mainImageKey)!"
+                v-if="isImageUrl(detail.mainImageUrl)"
+                :src="detail.mainImageUrl!"
                 :alt="detail.title"
                 class="thumb-img"
               />

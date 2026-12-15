@@ -1,5 +1,6 @@
 package com.chainstore.mall.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
@@ -23,4 +24,7 @@ public class HomeCategoryEntryDTO {
 
     @Size(max = 255, message = "图标地址长度不能超过 255")
     private String iconKey;
+
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private String iconUrl;
 }

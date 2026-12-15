@@ -20,6 +20,7 @@ describe('mall browse utils', () => {
       { weekday: 6, open: '10:00', close: '22:00' },
     ]
     expect(formatBusinessHours(hours, 6)).toBe('10:00 - 22:00')
+    expect(formatBusinessHours([{ weekday: 6, open: '10:00:00', close: '22:00:00' }], 6)).toBe('10:00 - 22:00')
     expect(formatBusinessHours([], 1)).toBe('营业时间以门店公告为准')
   })
 
@@ -42,5 +43,7 @@ describe('mall browse utils', () => {
       path: '/s/demo/stores',
     })
     expect(resolveBannerAction({ type: 'URL', url: 'javascript:alert(1)' })).toEqual({ kind: 'none' })
+    expect(resolveBannerAction({ type: 'URL', url: '/\\other.example' })).toEqual({ kind: 'none' })
+    expect(resolveBannerAction({ type: 'URL', url: '/\n/other.example' })).toEqual({ kind: 'none' })
   })
 })

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root {
+    --brand: #E8432E; --brand-soft: #FDEDEA; --gold: #F7B500;
+    --success: #00A870; --link: #1677FF; --text: #1F2329; --text2: #4E5969; --sub: #86909C; --line: #E5E6EB; --bg: #F2F3F5;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 375px; background: var(--bg); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; color: var(--text); }
+  .status-bar { height: 44px; padding: 0 20px; display: flex; align-items: center; justify-content: space-between; background: #fff; font-size: 14px; font-weight: 600; }
+  .nav-bar { height: 44px; padding: 0 14px; background: #fff; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
+  .main { padding: 10px 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+  .card { background: #fff; border-radius: 12px; overflow: hidden; }
+  .s-bar { padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
+  .chk { width: 20px; height: 20px; border-radius: 10px; border: 1.5px solid #C9CDD4; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .chk.on { background: var(--brand); border-color: var(--brand); color: #fff; font-size: 11px; }
+  .promo { background: var(--brand-soft); padding: 7px 14px; display: flex; justify-content: space-between; font-size: 11px; color: var(--brand); }
+  .p-tag { background: var(--brand); color: #fff; font-size: 10px; font-weight: 600; padding: 1px 5px; border-radius: 3px; margin-right: 6px; }
+  .item { padding: 12px 14px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid #F2F3F5; }
+  .item:last-child { border-bottom: none; }
+  .thumb { width: 74px; height: 74px; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .sku-pill { font-size: 11px; color: var(--text2); background: #F7F8FA; padding: 2px 7px; border-radius: 4px; display: inline-block; }
+  .f-tag { font-size: 10px; padding: 1px 5px; border-radius: 3px; margin-left: 4px; font-weight: 500; }
+  .f-b { background: #E8F3FF; color: var(--link); }
+  .f-g { background: #E8FFF3; color: var(--success); }
+  .stepper { display: flex; align-items: center; gap: 2px; }
+  .sb { width: 24px; height: 24px; background: #F2F3F5; border-radius: 4px; display: flex; align-items: center; justify-content: center; }
+  .sv { width: 28px; height: 24px; background: #F7F8FA; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; }
+  .submit-bar { background: #fff; border-top: 1px solid var(--line); padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; }
+  .btn-go { height: 38px; padding: 0 22px; border-radius: 19px; background: linear-gradient(90deg, #F4664A, #E8432E); color: #fff; font-size: 14px; font-weight: 700; display: flex; align-items: center; }
+  .tabbar { height: 52px; background: #fff; border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(4, 1fr); align-items: center; }
+  .tb-item { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; color: var(--text2); }
+  .tb-item.on { color: var(--brand); font-weight: 600; }
+  .flow-bar { background: #1D2129; color: #E5E6EB; padding: 10px 12px; font-size: 11px; line-height: 1.5; border-top: 2px solid var(--brand); }
+  .flow-title { font-weight: 700; color: #F7B500; margin-bottom: 2px; }
+</style>
+<style data-cape-tokens>
+:root {
+  --purple: #7A4BB0;
+  --warning: #F59A00;
+  --danger: #E8432E;
+  --brand-primary: #E86318;
+  --brand-dark: #C2410C;
+  --brand-light: #FFF0E3;
+  --bg-page: #FDF8F3;
+  --text-primary: #2B1B12;
+  --text-secondary: #6E5648;
+  --text-muted: #9C8476;
+  --border-line: #F1E6DC;
+  --bg-card: #FFFFFF;
+  --price-red: #EE0A24;
+  --warn-orange: #FF8917;
+  --text-2: #646566;
+  --text-3: #969799;
+  --border: #EBEDF0;
+}
+</style>
+</head>
+<body>
+  <div class="status-bar" data-name="Status Bar"><div>9:41</div><div>5G</div></div>
+  <div class="nav-bar" data-name="Nav Bar"><div style="width:36px;"></div><div style="font-size:17px;font-weight:600;">购物车 (3)</div><div style="font-size:13px;color:var(--text2);">管理</div></div>
+
+  <div class="main">
+    <div class="card">
+      <div class="s-bar">
+        <div style="display:flex;align-items:center;gap:8px;"><div class="chk on">✓</div><strong style="font-size:14px;">橘子蛋糕 · 静安寺烘焙坊</strong></div>
+        <div style="font-size:11px;color:var(--sub);">切换门店 &gt;</div>
+      </div>
+      <div class="promo"><div><span class="p-tag">满减</span>满 200 元减 20 元，已满额立减 ¥20.00</div><div style="font-weight:600;">去逛逛 &gt;</div></div>
+
+      <div class="item">
+        <div class="chk on">✓</div>
+        <div class="thumb" style="background:#FAF2EE;"><svg width="46" height="46" viewBox="0 0 90 90" fill="none"><rect x="20" y="42" width="50" height="28" rx="6" fill="#fff"/><path d="M20 48C26 53 32 53 38 48C44 43 50 43 56 48C62 53 66 52 70 49V42C70 38.7 67.3 36 64 36H26C22.7 36 20 38.7 20 42V48Z" fill="#FFD18A"/><circle cx="45" cy="30" r="8" fill="#E8432E"/></svg></div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:13px;font-weight:600;margin-bottom:4px;">柑橘伯爵鲜奶生日蛋糕</div>
+          <div style="margin-bottom:4px;"><span class="sku-pill">6寸·海盐橘子鲜奶 ▾</span><span class="f-tag f-b">快递/自提</span></div>
+          <div style="font-size:10px;color:var(--sub);margin-bottom:6px;">数字蜡烛 · 生日牌「Happy Birthday」</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div style="font-size:16px;font-weight:800;color:var(--brand);">¥198.0</div>
+            <div class="stepper"><div class="sb">-</div><div class="sv">1</div><div class="sb">+</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="item">
+        <div class="chk on">✓</div>
+        <div class="thumb" style="background:#FBF6E8;"><svg width="46" height="46" viewBox="0 0 90 90" fill="none"><rect x="20" y="34" width="50" height="36" rx="8" fill="#FDE4C8"/><path d="M26 58L60 40v18H26z" fill="#E8432E"/></svg></div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:13px;font-weight:600;margin-bottom:4px;">香橙芝士慕斯切块礼盒（4枚装）</div>
+          <div style="margin-bottom:8px;"><span class="sku-pill">4枚冷链礼盒 ▾</span><span class="f-tag f-b">仅快递</span></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div style="font-size:16px;font-weight:800;color:var(--brand);">¥78.0</div>
+            <div class="stepper"><div class="sb">-</div><div class="sv">1</div><div class="sb">+</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="item">
+        <div class="chk"></div>
+        <div class="thumb" style="background:#EEF4FA;"><svg width="46" height="46" viewBox="0 0 90 90" fill="none"><rect x="22" y="54" width="46" height="14" rx="4" fill="#fff"/><rect x="22" y="45" width="46" height="9" rx="3" fill="#F7C98B"/><rect x="22" y="36" width="46" height="9" rx="3" fill="#E89A48"/></svg></div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:13px;font-weight:600;margin-bottom:4px;">法式焦糖海盐千层蛋糕</div>
+          <div style="margin-bottom:8px;"><span class="sku-pill">6寸整模 ▾</span><span class="f-tag f-g">仅自提</span></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div style="font-size:16px;font-weight:800;color:var(--brand);">¥158.0</div>
+            <div class="stepper"><div class="sb">-</div><div class="sv">1</div><div class="sb">+</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="padding:12px 14px;opacity:0.75;">
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--sub);margin-bottom:6px;"><div>失效商品 (1)</div><div style="color:var(--brand);">清空失效</div></div>
+      <div style="font-size:12px;color:var(--text2);"><span style="background:#C9CDD4;color:#fff;font-size:10px;padding:1px 5px;border-radius:3px;margin-right:6px;">已售罄</span>栗子蒙布朗切块 · 当前门店今日已售罄</div>
+    </div>
+  </div>
+
+  <div class="submit-bar">
+    <div style="display:flex;align-items:center;gap:6px;font-size:13px;"><div class="chk"></div>全选</div>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div style="text-align:right;">
+        <div style="font-size:12px;">合计：<strong style="font-size:18px;color:var(--brand);">¥256.00</strong></div>
+        <div style="font-size:10px;color:var(--brand);">满减已优惠 ¥20.00</div>
+      </div>
+      <div class="btn-go">去结算 (2)</div>
+    </div>
+  </div>
+
+  <div class="tabbar">
+    <div class="tb-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z" stroke="#4E5969" stroke-width="1.8"/></svg><div>首页</div></div>
+    <div class="tb-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="7" height="7" rx="1.5" stroke="#4E5969" stroke-width="1.8"/><rect x="13" y="4" width="7" height="7" rx="1.5" stroke="#4E5969" stroke-width="1.8"/><rect x="4" y="13" width="7" height="7" rx="1.5" stroke="#4E5969" stroke-width="1.8"/><rect x="13" y="13" width="7" height="7" rx="1.5" stroke="#4E5969" stroke-width="1.8"/></svg><div>分类</div></div>
+    <div class="tb-item on"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M3 4h2.2l2.2 10.5a1.5 1.5 0 0 0 1.5 1.2h8.8a1.5 1.5 0 0 0 1.4-1.1L21 7.5H6.5" stroke="#E8432E" stroke-width="2" stroke-linecap="round"/><circle cx="10" cy="19.5" r="1.5" fill="#E8432E"/><circle cx="17.5" cy="19.5" r="1.5" fill="#E8432E"/></svg><div>购物车</div></div>
+    <div class="tb-item"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8.5" r="3.8" stroke="#4E5969" stroke-width="1.8"/><path d="M5 20c0-3.5 3.1-6 7-6s7 2.5 7 6" stroke="#4E5969" stroke-width="1.8" stroke-linecap="round"/></svg><div>我的</div></div>
+  </div>
+  <div class="flow-bar" data-name="Flow Spec">
+    <div class="flow-title">跳转关系 · 04 购物车</div>
+    <div>来源：01 店铺首页 / 03 商品详情 ｜ 去结算（混选）→ 04b 分组结算 ｜ 去结算（同履约）→ 05 确认订单</div>
+  </div>
+</body>
+</html>

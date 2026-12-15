@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root {
+    --brand: #155BD4; --brand-dark: #114BB0; --brand-light: #EDF4FF;
+    --bg: #F7F8FA; --text: #323233; --text-2: #646566; --text-3: #969799; --border: #EBEDF0;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; width: 1440px; background: var(--bg);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+    color: var(--text); -webkit-font-smoothing: antialiased;
+  }
+  .layout { display: flex; min-height: 840px; }
+  .nav-l1 {
+    width: 84px; background: #222429; color: #A6ACB8; padding: 14px 0;
+    display: flex; flex-direction: column; align-items: center; gap: 4px; flex-shrink: 0;
+  }
+  .l1-logo {
+    width: 38px; height: 38px; border-radius: 10px; background: #fff;
+    display: flex; align-items: center; justify-content: center; margin-bottom: 14px;
+  }
+  .l1-item {
+    width: 68px; height: 46px; border-radius: 6px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 12px;
+  }
+  .l1-item.active { background: var(--brand); color: #fff; font-weight: 700; }
+
+  .nav-l2 { width: 136px; background: #fff; border-right: 1px solid var(--border); padding: 18px 10px; flex-shrink: 0; }
+  .l2-title { font-size: 14px; font-weight: 800; padding: 0 10px 14px; color: var(--text); }
+  .l2-item { height: 36px; padding: 0 12px; border-radius: 6px; font-size: 13px; color: var(--text-2); display: flex; align-items: center; margin-bottom: 4px; }
+  .l2-item.active { background: var(--brand-light); color: var(--brand); font-weight: 700; }
+
+  .main-wrap { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .topbar {
+    height: 56px; background: #fff; border-bottom: 1px solid var(--border);
+    padding: 0 24px; display: flex; align-items: center; justify-content: space-between;
+  }
+  .tb-left { display: flex; align-items: center; gap: 14px; }
+  .store-select {
+    height: 34px; padding: 0 12px; border: 1px solid #DCDFE6; border-radius: 6px;
+    background: #fff; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600;
+  }
+  .mode-tag { font-size: 11px; padding: 2px 8px; border-radius: 4px; background: var(--brand-light); color: var(--brand); font-weight: 600; }
+  .tb-right { display: flex; align-items: center; gap: 16px; font-size: 13px; color: var(--text-2); }
+  .avatar { width: 30px; height: 30px; border-radius: 15px; background: var(--brand); color: #fff; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+
+  .content { padding: 20px 24px; display: flex; flex-direction: column; gap: 18px; }
+  .card { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 18px 20px; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .card-title { font-size: 15px; font-weight: 700; }
+  .card-sub { font-size: 12px; color: var(--text-3); }
+
+  .todo-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .todo-box {
+    background: #F7F8FA; border: 1px solid var(--border); border-radius: 8px;
+    padding: 16px 18px; display: flex; flex-direction: column; gap: 6px;
+  }
+  .todo-label { font-size: 13px; color: var(--text-2); display: flex; justify-content: space-between; }
+  .todo-val { font-size: 28px; font-weight: 800; color: var(--brand); line-height: 1.1; }
+  .todo-val.danger { color: #EE0A24; }
+  .todo-link { font-size: 12px; color: var(--brand); font-weight: 600; }
+
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .kpi-item { border-right: 1px solid var(--border); padding-right: 16px; }
+  .kpi-item:last-child { border-right: none; }
+  .kpi-k { font-size: 12px; color: var(--text-2); margin-bottom: 8px; }
+  .kpi-v { font-size: 26px; font-weight: 800; color: var(--text); margin-bottom: 4px; }
+  .kpi-d { font-size: 12px; color: var(--text-3); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { background: #F7F8FA; color: var(--text-2); font-weight: 600; text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--border); }
+  td { padding: 13px 14px; border-bottom: 1px solid var(--border); }
+  tr:last-child td { border-bottom: none; }
+  .el-tag { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; background: var(--brand-light); color: var(--brand); }
+  .el-tag.neutral { background: #F2F3F5; color: var(--text-2); }
+  .link-btn { color: var(--brand); font-weight: 600; }
+
+  .flow-bar { background: #222429; color: #E5E7EB; padding: 10px 24px; font-size: 12px; display: flex; justify-content: space-between; border-top: 2px solid var(--brand); }
+  .flow-title { font-weight: 700; color: #93C5FD; }
+</style>
+<style data-cape-tokens>
+:root {
+  --brand-primary: #E86318;
+  --bg-page: #FDF8F3;
+  --bg-card: #FFFFFF;
+  --text-primary: #2B1B12;
+  --text-secondary: #6E5648;
+  --text-muted: #9C8476;
+  --border-line: #F1E6DC;
+  --price-red: #EE0A24;
+  --warn-orange: #FF8917;
+}
+</style>
+</head>
+<body>
+  <div class="layout" data-name="Dashboard Layout">
+    <div class="nav-l1" data-name="Primary Sidebar">
+      <div class="l1-logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="13" r="7.5" fill="#E86318"/><ellipse cx="14.6" cy="5.2" rx="2.8" ry="1.4" transform="rotate(-25 14.6 5.2)" fill="#FBBF24"/></svg></div>
+      <div class="l1-item active"><div>概况</div></div>
+      <div class="l1-item"><div>商品</div></div>
+      <div class="l1-item"><div>门店</div></div>
+      <div class="l1-item"><div>库存</div></div>
+      <div class="l1-item"><div>订单</div></div>
+      <div class="l1-item"><div>核销</div></div>
+      <div class="l1-item"><div>售后</div></div>
+      <div class="l1-item"><div>会员</div></div>
+      <div class="l1-item"><div>营销</div></div>
+      <div class="l1-item"><div>设置</div></div>
+    </div>
+
+    <div class="nav-l2" data-name="Secondary Sidebar">
+      <div class="l2-title">经营概况</div>
+      <div class="l2-item active">实时概况</div>
+      <div class="l2-item">门店排行</div>
+      <div class="l2-item">待办中心</div>
+    </div>
+
+    <div class="main-wrap">
+      <div class="topbar" data-name="Top Bar">
+        <div class="tb-left">
+          <div style="font-size:15px;font-weight:700;">橘子蛋糕</div>
+          <div class="store-select" data-name="Store Switcher">
+            <div>总部（全部门店 · 3家）</div>
+            <div style="color:#969799;">▾</div>
+          </div>
+          <div class="mode-tag">连锁模式 · 独立库存</div>
+        </div>
+        <div class="tb-right">
+          <div>店长账号仅可见所属门店</div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <div class="avatar">陈</div>
+            <div>陈晓橙（总部管理员）</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="content" data-name="Dashboard Content">
+        <div class="card" data-name="Today Pending Card">
+          <div class="card-head">
+            <div class="card-title">今日待处理事项</div>
+            <div class="card-sub">更新于 2026-12-15 16:30 · 点击卡片直达对应处理页</div>
+          </div>
+          <div class="todo-grid">
+            <div class="todo-box">
+              <div class="todo-label"><div>待发货订单（快递）</div><div class="todo-link">去发货 &gt;</div></div>
+              <div class="todo-val">14</div>
+              <div class="card-sub">其中 5 笔含今日现裱蛋糕</div>
+            </div>
+            <div class="todo-box">
+              <div class="todo-label"><div>待自提订单（核销）</div><div class="todo-link">去核销 &gt;</div></div>
+              <div class="todo-val">23</div>
+              <div class="card-sub">17:00-19:00 取货高峰 11 笔</div>
+            </div>
+            <div class="todo-box">
+              <div class="todo-label"><div>售后待审核</div><div class="todo-link">去审核 &gt;</div></div>
+              <div class="todo-val">3</div>
+              <div class="card-sub">2 笔退货退款 · 1 笔待确认收货</div>
+            </div>
+            <div class="todo-box">
+              <div class="todo-label"><div>库存预警 SKU</div><div class="todo-link">去补货 &gt;</div></div>
+              <div class="todo-val danger">4</div>
+              <div class="card-sub">静安寺烘焙坊 2 个 · 新天地 2 个</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" data-name="Today Sales Card">
+          <div class="card-head">
+            <div class="card-title">今日实时销售（总部汇总）</div>
+            <div class="card-sub">统计口径：已支付订单（含快递与自提）</div>
+          </div>
+          <div class="kpi-grid">
+            <div class="kpi-item">
+              <div class="kpi-k">今日实付金额（元）</div>
+              <div class="kpi-v" style="color:#155BD4;">¥18,642.00</div>
+              <div class="kpi-d">较昨日 +12.4%</div>
+            </div>
+            <div class="kpi-item">
+              <div class="kpi-k">今日支付订单数</div>
+              <div class="kpi-v">86</div>
+              <div class="kpi-d">快递 38 笔 · 到店自提 48 笔</div>
+            </div>
+            <div class="kpi-item">
+              <div class="kpi-k">客单价（元）</div>
+              <div class="kpi-v">¥216.77</div>
+              <div class="kpi-d">生日蛋糕占比 64%</div>
+            </div>
+            <div class="kpi-item">
+              <div class="kpi-k">今日新增会员</div>
+              <div class="kpi-v">29</div>
+              <div class="kpi-d">累计本商户会员 4,812 人</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" data-name="Store Daily Orders Table">
+          <div class="card-head">
+            <div class="card-title">各门店当日订单概览</div>
+            <div class="card-sub">切换顶部门店下拉框可查看单店详细数据</div>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>门店名称</th><th>营业状态</th><th>今日订单数</th><th>快递 / 自提</th><th>待发货</th><th>待自提</th><th>今日实付金额</th><th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>静安寺烘焙坊</strong></td>
+                <td><span class="el-tag">营业中</span></td>
+                <td><strong>39</strong></td>
+                <td>18 / 21</td>
+                <td style="color:#155BD4;font-weight:700;">7</td>
+                <td style="color:#155BD4;font-weight:700;">11</td>
+                <td>¥8,720.00</td>
+                <td><span class="link-btn">切入本店视角</span></td>
+              </tr>
+              <tr>
+                <td><strong>新天地手作店</strong></td>
+                <td><span class="el-tag">营业中</span></td>
+                <td><strong>29</strong></td>
+                <td>14 / 15</td>
+                <td style="color:#155BD4;font-weight:700;">7</td>
+                <td style="color:#155BD4;font-weight:700;">7</td>
+                <td>¥6,482.00</td>
+                <td><span class="link-btn">切入本店视角</span></td>
+              </tr>
+              <tr>
+                <td><strong>徐家汇港汇店</strong></td>
+                <td><span class="el-tag neutral">仅支持自提</span></td>
+                <td><strong>18</strong></td>
+                <td>0 / 18</td>
+                <td>0</td>
+                <td style="color:#155BD4;font-weight:700;">5</td>
+                <td>¥3,440.00</td>
+                <td><span class="link-btn">切入本店视角</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="flow-bar" data-name="Flow Spec">
+    <div class="flow-title">跳转关系 · 02 概况首页</div>
+    <div>待发货 → 08 订单列表（待发货）｜ 待自提 → 10 自提核销 ｜ 售后待审核 → 11 售后列表 ｜ 库存预警 → 07 库存管理</div>
+  </div>
+</body>
+</html>

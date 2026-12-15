@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root { --brand: #155BD4; --brand-light: #EDF4FF; --bg: #F7F8FA; --text: #323233; --text-2: #646566; --text-3: #969799; --border: #EBEDF0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 1440px; background: var(--bg); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; color: var(--text); }
+  .layout { display: flex; min-height: 920px; }
+  .nav-l1 { width: 84px; background: #222429; color: #A6ACB8; padding: 14px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; flex-shrink: 0; }
+  .l1-logo { width: 38px; height: 38px; border-radius: 10px; background: #fff; display: flex; align-items: center; justify-content: center; margin-bottom: 14px; }
+  .l1-item { width: 68px; height: 46px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+  .l1-item.active { background: var(--brand); color: #fff; font-weight: 700; }
+  .nav-l2 { width: 136px; background: #fff; border-right: 1px solid var(--border); padding: 18px 10px; flex-shrink: 0; }
+  .l2-title { font-size: 14px; font-weight: 800; padding: 0 10px 14px; }
+  .l2-item { height: 36px; padding: 0 12px; border-radius: 6px; font-size: 13px; color: var(--text-2); display: flex; align-items: center; margin-bottom: 4px; }
+  .l2-item.active { background: var(--brand-light); color: var(--brand); font-weight: 700; }
+  .main-wrap { flex: 1; display: flex; flex-direction: column; }
+  .topbar { height: 56px; background: #fff; border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; align-items: center; justify-content: space-between; }
+  .content { padding: 20px 24px; display: grid; grid-template-columns: 1fr 420px; gap: 18px; align-items: start; }
+  .card { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 18px 20px; margin-bottom: 14px; }
+  .sec-title { font-size: 15px; font-weight: 700; margin-bottom: 14px; padding-left: 10px; border-left: 3px solid var(--brand); }
+  .f-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  .f-label { width: 104px; text-align: right; font-size: 13px; color: var(--text-2); flex-shrink: 0; }
+  .f-input { flex: 1; height: 34px; border: 1px solid #DCDFE6; border-radius: 5px; padding: 0 10px; display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { background: #F7F8FA; color: var(--text-2); font-weight: 600; text-align: left; padding: 9px 10px; border: 1px solid var(--border); }
+  td { padding: 8px 10px; border: 1px solid var(--border); }
+  .dialog { background: #fff; border: 1.5px solid var(--brand); border-radius: 10px; padding: 18px 20px; box-shadow: 0 10px 28px rgba(21,91,212,0.12); }
+  .sync-tip { background: #EDF4FF; border: 1px solid #C6DCFF; color: #155BD4; border-radius: 6px; padding: 10px 12px; font-size: 12px; line-height: 1.6; margin-bottom: 14px; }
+  .force-box { background: #FFFBE6; border: 1px solid #FFE58F; color: #AD6800; border-radius: 6px; padding: 10px 12px; font-size: 12px; line-height: 1.5; margin-bottom: 16px; display: flex; gap: 8px; align-items: flex-start; }
+  .cb { width: 15px; height: 15px; border: 1.5px solid #D48806; border-radius: 3px; background: #fff; flex-shrink: 0; margin-top: 2px; }
+  .btn-pri { height: 34px; padding: 0 18px; border-radius: 5px; background: var(--brand); color: #fff; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; }
+  .btn-def { height: 34px; padding: 0 14px; border-radius: 5px; border: 1px solid #DCDFE6; background: #fff; font-size: 13px; display: inline-flex; align-items: center; }
+  .flow-bar { background: #222429; color: #E5E7EB; padding: 10px 24px; font-size: 12px; display: flex; justify-content: space-between; border-top: 2px solid var(--brand); }
+  .flow-title { font-weight: 700; color: #93C5FD; }
+</style>
+<style data-cape-tokens>
+:root {
+  --brand-primary: #E86318;
+  --brand-dark: #C2410C;
+  --bg-page: #FDF8F3;
+  --bg-card: #FFFFFF;
+  --text-primary: #2B1B12;
+  --text-secondary: #6E5648;
+  --text-muted: #9C8476;
+  --border-line: #F1E6DC;
+  --price-red: #EE0A24;
+  --warn-orange: #FF8917;
+}
+</style>
+</head>
+<body>
+  <div class="layout" data-name="HQ Product Edit Layout">
+    <div class="nav-l1" data-name="Primary Sidebar">
+      <div class="l1-logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="13" r="7.5" fill="#E86318"/><ellipse cx="14.6" cy="5.2" rx="2.8" ry="1.4" transform="rotate(-25 14.6 5.2)" fill="#FBBF24"/></svg></div>
+      <div class="l1-item">概况</div><div class="l1-item active">商品</div><div class="l1-item">门店</div><div class="l1-item">库存</div><div class="l1-item">订单</div><div class="l1-item">核销</div><div class="l1-item">售后</div><div class="l1-item">会员</div><div class="l1-item">营销</div><div class="l1-item">设置</div>
+    </div>
+    <div class="nav-l2" data-name="Secondary Sidebar">
+      <div class="l2-title">商品管理</div>
+      <div class="l2-item active">商品列表</div><div class="l2-item">商品下发</div><div class="l2-item">同步任务</div><div class="l2-item">商品分类</div>
+    </div>
+
+    <div class="main-wrap">
+      <div class="topbar" data-name="Top Bar">
+        <div style="font-size:15px;font-weight:700;">商品编辑（总部商品库）· 柑橘伯爵鲜奶生日蛋糕</div>
+        <div style="font-size:13px;color:var(--text-2);">已下发至 3 家门店 · 保存时自动生成同步更新任务</div>
+      </div>
+
+      <div class="content">
+        <div>
+          <div class="card" data-name="Basic Info">
+            <div class="sec-title">基本信息与履约配置</div>
+            <div class="f-row"><div class="f-label">* 商品标题</div><div class="f-input">柑橘伯爵鲜奶生日蛋糕 法国动物奶油现裱</div></div>
+            <div class="f-row"><div class="f-label">* 商品分类</div><div class="f-input"><span>生日蛋糕</span><span>▾</span></div></div>
+            <div class="f-row"><div class="f-label">* 履约方式</div><div class="f-input"><span>快递与自提都支持 · 提前 4 小时预订 · 七天无理由：关</span><span>▾</span></div></div>
+            <div class="f-row"><div class="f-label">运费模板</div><div class="f-input"><span>冷链蛋糕统一运费（¥12 / 满299包邮）</span><span>▾</span></div></div>
+          </div>
+
+          <div class="card" data-name="SKU Table">
+            <div class="sec-title">规格 SKU 表（不填各店库存，默认 0）</div>
+            <table>
+              <thead><tr><th>尺寸</th><th>口味</th><th>原价</th><th>总部基准售价</th><th>SKU 编码</th></tr></thead>
+              <tbody>
+                <tr><td>6 寸</td><td>海盐橘子鲜奶</td><td>¥238.00</td><td><strong>¥198.00</strong></td><td>JZ-CAKE-6-ORG</td></tr>
+                <tr><td>8 寸</td><td>海盐橘子鲜奶</td><td>¥318.00</td><td><strong>¥268.00</strong></td><td>JZ-CAKE-8-ORG</td></tr>
+                <tr><td>10 寸</td><td>海盐橘子鲜奶</td><td>¥418.00</td><td><strong>¥368.00</strong></td><td>JZ-CAKE-10-ORG</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="dialog" data-name="Save & Sync Confirm Dialog">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;border-bottom:1px solid var(--border);margin-bottom:14px;">
+            <div style="font-size:15px;font-weight:700;">保存并同步确认（el-dialog）</div>
+            <div style="color:#969799;">×</div>
+          </div>
+
+          <div class="sync-tip">
+            <strong>将同步到 3 家已下发门店</strong>（静安寺烘焙坊、新天地手作店、徐家汇港汇店）。<br/>
+            默认规则：<strong>已被门店修改的字段不会覆盖</strong>（如静安寺烘焙坊已修改 6 寸售价为 ¥208，本次更新将保留其门店价）。
+          </div>
+
+          <div class="force-box" data-name="Force Overwrite Checkbox">
+            <div class="cb"></div>
+            <div>
+              <strong>强制覆盖门店修改（慎选）</strong><br/>
+              勾选后，所有门店副本中已手动改过的售价/上下架将被总部新值强制覆盖，且「已改」标记重置为跟随总部。
+            </div>
+          </div>
+
+          <div style="display:flex;justify-content:flex-end;gap:10px;padding-top:10px;border-top:1px solid var(--border);">
+            <div class="btn-def">取消</div>
+            <div class="btn-pri">确认保存并同步</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="flow-bar" data-name="Flow Spec">
+    <div class="flow-title">跳转关系 · 04 商品编辑（总部）</div>
+    <div>确认保存并同步 → 自动生成一条「更新」或「强制覆盖」任务，可跳转 05b 同步任务查看各店执行结果</div>
+  </div>
+</body>
+</html>

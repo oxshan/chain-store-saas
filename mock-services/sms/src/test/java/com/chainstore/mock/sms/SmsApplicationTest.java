@@ -187,4 +187,43 @@ class SmsApplicationTest {
                 .andExpect(content().string(containsString("这个手机号还没有收到短信")))
                 .andExpect(content().string(not(containsString("\"><b>x"))));
     }
+
+    @Test
+    void allFiveNotificationTemplatesRenderExpectedContent() throws Exception {
+        long now = System.currentTimeMillis();
+        mvc.perform(signed("{\"phone\":\"13800000101\",\"templateCode\":\"PICKUP_ORDER_PAID\","
+                        + "\"params\":{\"storeName\":\"静安店\",\"pickupTime\":\"12-16 14:00\",\"pickupCode\":\"824190\"}}",
+                SECRET, now)).andExpect(status().isOk());
+        mvc.perform(get("/api/messages/latest").param("phone", "13800000101"))
+                .andExpect(jsonPath("$.content").value(containsString("静安店")))
+                .andExpect(jsonPath("$.content").value(containsString("12-16 14:00")))
+                .andExpect(jsonPath("$.content").value(containsString("824190")));
+
+        mvc.perform(signed("{\"phone\":\"13800000102\",\"templateCode\":\"PICKUP_REMINDER\","
+                        + "\"params\":{\"storeName\":\"静安店\",\"pickupTime\":\"12-16 14:00\",\"pickupCode\":\"824190\"}}",
+                SECRET, now)).andExpect(status().isOk());
+        mvc.perform(get("/api/messages/latest").param("phone", "13800000102"))
+                .andExpect(jsonPath("$.content").value(containsString("提醒")))
+                .andExpect(jsonPath("$.content").value(containsString("824190")));
+
+        mvc.perform(signed("{\"phone\":\"13800000103\",\"templateCode\":\"EXPRESS_SHIPPED\","
+                        + "\"params\":{\"companyName\":\"顺丰速运\",\"waybillNo\":\"SF1234567890\"}}",
+                SECRET, now)).andExpect(status().isOk());
+        mvc.perform(get("/api/messages/latest").param("phone", "13800000103"))
+                .andExpect(jsonPath("$.content").value(containsString("顺丰速运")))
+                .andExpect(jsonPath("$.content").value(containsString("SF1234567890")));
+
+        mvc.perform(signed("{\"phone\":\"13800000104\",\"templateCode\":\"PICKUP_VERIFIED\","
+                        + "\"params\":{\"storeName\":\"静安店\",\"verifiedTime\":\"12-16 14:15\"}}",
+                SECRET, now)).andExpect(status().isOk());
+        mvc.perform(get("/api/messages/latest").param("phone", "13800000104"))
+                .andExpect(jsonPath("$.content").value(containsString("静安店")))
+                .andExpect(jsonPath("$.content").value(containsString("12-16 14:15")));
+
+        mvc.perform(signed("{\"phone\":\"13800000105\",\"templateCode\":\"REFUND_SUCCEEDED\","
+                        + "\"params\":{\"amount\":\"88.50\"}}",
+                SECRET, now)).andExpect(status().isOk());
+        mvc.perform(get("/api/messages/latest").param("phone", "13800000105"))
+                .andExpect(jsonPath("$.content").value(containsString("88.50")));
+    }
 }

@@ -54,7 +54,8 @@ class SchemaAndDocsTest extends IntegrationTest {
                 "V202612152330__member_create_member_points_ledger.sql",
                 "V202612152350__store_create_pickup_slot.sql",
                 "V202612152355__inventory_create_stock_and_ledger.sql",
-                "V202612160100__product_create_catalog.sql");
+                "V202612160100__product_create_catalog.sql",
+                "V202612160210__common_create_notification_log.sql");
     }
 
     @Test
@@ -140,6 +141,25 @@ class SchemaAndDocsTest extends IntegrationTest {
                 .containsEntry("code", "varchar(12)")
                 .containsEntry("parent_code", "varchar(12)");
         assertThat(uniqueIndexColumns("sys_region")).containsExactly("code");
+    }
+
+    @Test
+    void notificationLogTableMatchesTheDataModel() {
+        assertThat(columns("sys_notification_log")).containsOnlyKeys(
+                        "id", "event_id", "merchant_id", "receiver_phone", "template_code", "params",
+                        "status", "retry_count", "fail_reason", "created_at", "updated_at", "created_by", "updated_by")
+                .containsEntry("event_id", "varchar(64)")
+                .containsEntry("merchant_id", "bigint")
+                .containsEntry("receiver_phone", "varchar(20)")
+                .containsEntry("template_code", "varchar(64)")
+                .containsEntry("params", "json")
+                .containsEntry("status", "varchar(16)")
+                .containsEntry("retry_count", "int")
+                .containsEntry("fail_reason", "varchar(255)")
+                .containsEntry("created_at", "datetime(3)")
+                .containsEntry("updated_at", "datetime(3)");
+        assertThat(uniqueIndexColumns("sys_notification_log")).contains("event_id");
+        assertThat(indexColumns("sys_notification_log")).containsSubsequence("merchant_id", "created_at");
     }
 
     @Test
@@ -272,7 +292,7 @@ class SchemaAndDocsTest extends IntegrationTest {
                 + "FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name <> 'flyway_schema_history'")
                 .query().listOfRows();
 
-        assertThat(tables).hasSize(32).allSatisfy(row -> {
+        assertThat(tables).hasSize(33).allSatisfy(row -> {
             assertThat(row.get("e")).isEqualTo("InnoDB");
             assertThat(row.get("c")).isEqualTo("utf8mb4_0900_ai_ci");
         });

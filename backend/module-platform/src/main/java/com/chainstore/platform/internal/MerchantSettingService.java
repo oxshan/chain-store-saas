@@ -8,7 +8,7 @@ import com.chainstore.platform.api.InventoryModeLockedListener;
 import com.chainstore.platform.api.PlatformErrorCode;
 import com.chainstore.platform.internal.PlatformDtos.SettingsRequest;
 import com.chainstore.platform.internal.PlatformDtos.SettingsView;
-import java.util.List;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,10 +23,10 @@ class MerchantSettingService {
     private final MerchantSettingMapper settings;
     private final MerchantDirectory directory;
     private final PlanMapper plans;
-    private final List<InventoryModeLockedListener> inventoryModeLockedListeners;
+    private final ObjectProvider<InventoryModeLockedListener> inventoryModeLockedListeners;
 
     MerchantSettingService(MerchantMapper merchants, MerchantSettingMapper settings, MerchantDirectory directory,
-            PlanMapper plans, List<InventoryModeLockedListener> inventoryModeLockedListeners) {
+            PlanMapper plans, ObjectProvider<InventoryModeLockedListener> inventoryModeLockedListeners) {
         this.merchants = merchants;
         this.settings = settings;
         this.directory = directory;
@@ -95,8 +95,6 @@ class MerchantSettingService {
             throw new BizException(PlatformErrorCode.INVENTORY_MODE_LOCKED);
         }
         InventoryModeLocked event = new InventoryModeLocked(merchant.getId(), request.inventoryMode());
-        for (InventoryModeLockedListener listener : inventoryModeLockedListeners) {
-            listener.onInventoryModeLocked(event);
-        }
+        inventoryModeLockedListeners.orderedStream().forEach(listener -> listener.onInventoryModeLocked(event));
     }
 }

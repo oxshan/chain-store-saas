@@ -66,12 +66,29 @@ describe('店铺可用性守卫', () => {
     expect(await guard(route('shop-home', 'abcd2345'))).toBe(true)
   })
 
+  it('未完成开店初始化的店铺跳到「店铺筹备中」，且不缓存，完成后立即放行', async () => {
+    const fetchShop = vi
+      .fn()
+      .mockResolvedValueOnce({ setupCompleted: false })
+      .mockResolvedValueOnce({ setupCompleted: true })
+    const guard = createShopGate(fetchShop)
+
+    expect(await guard(route('shop-home', 'prep01'))).toEqual({
+      name: 'shop-preparing',
+      params: { shopCode: 'prep01' },
+      replace: true,
+    })
+    expect(await guard(route('shop-home', 'prep01'))).toBe(true)
+    expect(fetchShop).toHaveBeenCalledTimes(2)
+  })
+
   it('不带 shopCode 的页面和提示页本身不检查', async () => {
     const fetchShop = vi.fn().mockRejectedValue(apiError(111001))
     const guard = createShopGate(fetchShop)
 
     expect(await guard(route('apply'))).toBe(true)
     expect(await guard(route('shop-unavailable', 'abcd2345'))).toBe(true)
+    expect(await guard(route('shop-preparing', 'abcd2345'))).toBe(true)
     expect(fetchShop).not.toHaveBeenCalled()
   })
 })

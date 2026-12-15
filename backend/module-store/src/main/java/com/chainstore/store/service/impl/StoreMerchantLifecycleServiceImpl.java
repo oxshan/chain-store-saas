@@ -19,6 +19,7 @@ import com.chainstore.store.model.BranchRelation;
 import com.chainstore.store.model.Location;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -87,7 +88,12 @@ public class StoreMerchantLifecycleServiceImpl
         warehouse.setCode(code);
         warehouse.setPickupEnabled(false);
         warehouse.setStatus(LocationStatus.ACTIVE.name());
-        locations.insert(warehouse);
+        try {
+            locations.insert(warehouse);
+        } catch (DuplicateKeyException ignored) {
+            // 并发锁定场景下唯一索引兜底，总部仓已由另一事务创建
+            return;
+        }
 
         insertDirectRelation(warehouse.getId());
     }

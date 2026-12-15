@@ -1,5 +1,6 @@
 package com.chainstore.order.dto;
 
+import com.chainstore.order.convert.CartQuantityDeserializer;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -9,6 +10,7 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import tools.jackson.databind.annotation.JsonDeserialize;
 
 @Data
 @EqualsAndHashCode(callSuper = true)
@@ -21,6 +23,7 @@ public class CartAddReqDTO extends CartStoreReqDTO {
     @Positive(message = "总部 SKU ID 必须为正数")
     private Long hqSkuId;
 
+    @JsonDeserialize(using = CartQuantityDeserializer.class)
     @NotNull(message = "请填写商品件数")
     @Positive(message = "商品件数必须为正数")
     @Max(value = MAX_QTY, message = "商品件数不能超过 999")

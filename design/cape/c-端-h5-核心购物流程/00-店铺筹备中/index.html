@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<style>
+  :root {
+    --brand: #E8432E;
+    --brand-start: #F4664A;
+    --brand-soft: #FDEDEA;
+    --gold: #F7B500;
+    --text: #1F2329;
+    --text2: #4E5969;
+    --sub: #86909C;
+    --line: #E5E6EB;
+    --bg: #F2F3F5;
+    --card: #FFFFFF;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 375px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .status-bar {
+    height: 44px;
+    padding: 0 20px;
+    background: var(--card);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .shop-header {
+    background: var(--card);
+    padding: 12px 16px 14px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .shop-logo {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: var(--brand-soft);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .shop-name { font-size: 16px; font-weight: 700; color: var(--text); }
+  .shop-tag {
+    margin-top: 2px;
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 8px;
+    background: var(--brand-soft);
+    color: var(--brand);
+    font-size: 10px;
+    font-weight: 600;
+  }
+  .center-wrap {
+    padding: 36px 24px 32px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 14px;
+  }
+  .illus {
+    width: 132px;
+    height: 132px;
+    border-radius: 50%;
+    background: var(--card);
+    box-shadow: 0 8px 24px rgba(232, 67, 46, 0.08);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 6px;
+  }
+  .title { font-size: 18px; font-weight: 700; color: var(--text); }
+  .desc {
+    font-size: 13px;
+    color: var(--text2);
+    line-height: 20px;
+    max-width: 270px;
+  }
+  .info-card {
+    width: 100%;
+    background: var(--card);
+    border-radius: 12px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    text-align: left;
+    margin-top: 4px;
+  }
+  .info-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--text2);
+  }
+  .info-row strong { color: var(--text); font-weight: 600; }
+  .btn-group {
+    width: 100%;
+    display: flex;
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .btn-outline {
+    flex: 1;
+    height: 42px;
+    border-radius: 21px;
+    border: 1px solid var(--brand);
+    background: var(--card);
+    color: var(--brand);
+    font-size: 14px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .btn-primary {
+    flex: 1;
+    height: 42px;
+    border-radius: 21px;
+    background: linear-gradient(90deg, var(--brand-start), var(--brand));
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .anno-footer {
+    margin-top: 20px;
+    background: #1D2129;
+    border-top: 2px solid var(--brand);
+    padding: 10px 14px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .anno-title { font-size: 11px; font-weight: 600; color: var(--gold); }
+  .anno-text { font-size: 11px; color: #E5E6EB; line-height: 16px; }
+</style>
+<style data-cape-tokens>
+:root {
+  --purple: #7A4BB0;
+  --success: #00A870;
+  --warning: #F59A00;
+  --danger: #E8432E;
+  --link: #1677FF;
+  --brand-primary: #E86318;
+  --brand-dark: #C2410C;
+  --brand-light: #FFF0E3;
+  --bg-page: #FDF8F3;
+  --text-primary: #2B1B12;
+  --text-secondary: #6E5648;
+  --text-muted: #9C8476;
+  --border-line: #F1E6DC;
+  --bg-card: #FFFFFF;
+  --price-red: #EE0A24;
+  --warn-orange: #FF8917;
+  --text-2: #646566;
+  --text-3: #969799;
+  --border: #EBEDF0;
+  --warn: #D25F00;
+  --warn-soft: #FFF8E6;
+  --h5-brand: #E8432E;
+  --h5-brand-start: #F4664A;
+  --h5-brand-soft: #FDEDEA;
+  --h5-brand-border: #F7C6BE;
+  --h5-gold: #F7B500;
+  --h5-text: #1F2329;
+  --h5-text2: #4E5969;
+  --h5-sub: #86909C;
+  --h5-line: #E5E6EB;
+  --h5-bg: #F2F3F5;
+  --h5-surface: #F7F8FA;
+  --h5-card: #FFFFFF;
+  --h5-success: #00A870;
+  --h5-success-soft: #E8FFF3;
+  --h5-warn: #D25F00;
+  --h5-warn-soft: #FFF8E6;
+  --success-soft: #E8FFF3;
+  --link-soft: #EDF4FF;
+}
+</style>
+</head>
+<body>
+  <div class="status-bar" data-name="Status Bar"><span>9:41</span><span>5G</span></div>
+  <div class="shop-header" data-name="Shop Brand Header">
+    <div class="shop-logo">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="13" r="7.5" fill="#E8432E"/><ellipse cx="14.6" cy="5.2" rx="2.8" ry="1.4" transform="rotate(-25 14.6 5.2)" fill="#F7B500"/></svg>
+    </div>
+    <div>
+      <div class="shop-name">橘子蛋糕</div>
+      <span class="shop-tag">筹备中</span>
+    </div>
+  </div>
+
+  <div class="center-wrap" data-name="Preparing Empty State">
+    <div class="illus">
+      <svg width="74" height="74" viewBox="0 0 64 64" fill="none">
+        <rect x="10" y="26" width="44" height="26" rx="6" fill="#FDEDEA" stroke="#E8432E" stroke-width="2.4"/>
+        <path d="M8 26l5-12h38l5 12" fill="#F4664A"/>
+        <path d="M8 26c0 4 4 6 8 6s8-2 8-6c0 4 4 6 8 6s8-2 8-6c0 4 4 6 8 6s8-2 8-6" stroke="#E8432E" stroke-width="2.2" fill="#FFF"/>
+        <rect x="25" y="38" width="14" height="14" rx="2" fill="#FFFFFF" stroke="#E8432E" stroke-width="2"/>
+        <circle cx="32" cy="18" r="3" fill="#F7B500"/>
+      </svg>
+    </div>
+    <div class="title">店铺筹备中，敬请期待</div>
+    <div class="desc">「橘子蛋糕」正在为您精心准备新鲜手作蛋糕与线上商城，马上就好，稍后再来看看吧～</div>
+
+    <div class="info-card">
+      <div class="info-row"><span>联系门店</span><strong>400-820-6688</strong></div>
+      <div class="info-row"><span>门店地址</span><strong>上海市静安区南京西路 1688 号</strong></div>
+    </div>
+
+    <div class="btn-group">
+      <div class="btn-outline">联系门店</div>
+      <div class="btn-primary">刷新重试</div>
+    </div>
+  </div>
+
+  <div class="anno-footer" data-name="Flow Annotation">
+    <div class="anno-title">跳转关系 · 00 店铺筹备中（F18 C 端兜底页）</div>
+    <div class="anno-text">触发：商户尚未完成「02b 开店初始化引导向导」必需步骤时，访问 /mall/{shopCode} 展示本页｜开店完成后刷新 → 01 店铺首页</div>
+  </div>
+</body>
+</html>

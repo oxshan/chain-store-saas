@@ -9,3 +9,4 @@ com.chainstore.common.autoconfigure.CommonAuditAutoConfiguration
 com.chainstore.common.autoconfigure.CommonStorageAutoConfiguration
 com.chainstore.common.autoconfigure.CommonPlatformDataAutoConfiguration
 com.chainstore.common.autoconfigure.CommonGeoAutoConfiguration
+com.chainstore.common.autoconfigure.CommonNotificationAutoConfiguration

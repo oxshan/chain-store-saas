@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 总部商品 ↔ 门店副本（prd_product_relation）。merchant_id 条件由多租户插件自动加，这里不写。 -->
+<mapper namespace="com.chainstore.product.mapper.ProductRelationMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.product.model.ProductRelation">
+        <id column="id" property="id"/>
+        <result column="merchant_id" property="merchantId"/>
+        <result column="hq_product_id" property="hqProductId"/>
+        <result column="location_id" property="locationId"/>
+        <result column="branch_product_id" property="branchProductId"/>
+        <result column="synced_version" property="syncedVersion"/>
+        <result column="sync_status" property="syncStatus"/>
+        <result column="overridden_fields" property="overriddenFields"/>
+        <result column="last_synced_at" property="lastSyncedAt"/>
+        <result column="fail_reason" property="failReason"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, merchant_id, hq_product_id, location_id, branch_product_id, synced_version, sync_status, overridden_fields,
+        last_synced_at, fail_reason, created_at, updated_at, created_by, updated_by
+    </sql>
+
+    <select id="selectByHqAndLocation" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM prd_product_relation
+        WHERE hq_product_id = #{hqProductId} AND location_id = #{locationId}
+    </select>
+
+    <select id="selectByHqAndLocationForUpdate" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM prd_product_relation
+        WHERE hq_product_id = #{hqProductId} AND location_id = #{locationId} FOR UPDATE
+    </select>
+
+    <select id="selectByBranchProductId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM prd_product_relation WHERE branch_product_id = #{branchProductId}
+    </select>
+
+    <select id="selectByHqProductIds" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM prd_product_relation
+        WHERE hq_product_id IN
+        <foreach collection="hqProductIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY id
+    </select>
+
+    <select id="selectByHqAndLocations" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM prd_product_relation
+        WHERE hq_product_id IN
+        <foreach collection="hqProductIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        AND location_id IN
+        <foreach collection="locationIds" item="lid" open="(" separator="," close=")">#{lid}</foreach>
+        ORDER BY id
+    </select>
+
+    <select id="selectOverridden" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM prd_product_relation WHERE JSON_LENGTH(overridden_fields) &gt; 0
+    </select>
+
+    <select id="countByHqProduct" resultType="com.chainstore.product.bo.RelationCountBO">
+        SELECT hq_product_id AS groupId, COUNT(*) AS total,
+               SUM(sync_status = 'PENDING') AS pending, SUM(sync_status = 'FAILED') AS failed
+        FROM prd_product_relation
+        WHERE hq_product_id IN
+        <foreach collection="hqProductIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        GROUP BY hq_product_id
+    </select>
+
+    <select id="countByLocation" resultType="com.chainstore.product.bo.RelationCountBO">
+        SELECT location_id AS groupId, COUNT(*) AS total,
+               SUM(sync_status = 'PENDING') AS pending, SUM(sync_status = 'FAILED') AS failed
+        FROM prd_product_relation
+        GROUP BY location_id
+    </select>
+
+    <update id="markPending">
+        UPDATE prd_product_relation SET sync_status = 'PENDING' WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </update>
+</mapper>

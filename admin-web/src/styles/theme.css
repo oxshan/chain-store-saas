@@ -17,6 +17,15 @@
   --cs-on-brand-border-strong: rgba(255, 255, 255, 0.35);
   --cs-nav-bg: #1f2023;
   --cs-nav-text: #a6a8ad;
+  --cs-warn-bg: #fff8e6;
+  --cs-warn-border: #fde2b8;
+  --cs-warn-text: #d25f00;
+  --cs-success-bg: #e8fff3;
+  --cs-success-border: #b7ebce;
+  --cs-success-text: #00a870;
+  --cs-banner-bg: linear-gradient(90deg, #edf4ff 0%, #f6faff 100%);
+  --cs-banner-border: #c6dcff;
+  --cs-track-bg: #d9e8ff;
 }
 
 body {

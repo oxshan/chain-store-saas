@@ -1,6 +1,12 @@
 import type {
+  BranchLocationRsp,
+  BranchProductListRsp,
+  BranchProductPageReq,
+  BranchProductRsp,
+  BranchProductUpdateReq,
   CategoryRsp,
   CategorySaveReq,
+  DistributeTargetRsp,
   FilePresignRsp,
   HqProductListRsp,
   HqProductPageReq,
@@ -8,6 +14,13 @@ import type {
   HqProductSaveReq,
   HqProductStatusRsp,
   ProductStatus,
+  SyncPolicyOverrideRsp,
+  SyncPolicyRsp,
+  SyncPolicySaveReq,
+  SyncPolicySaveRsp,
+  SyncTaskDetailRsp,
+  SyncTaskIdRsp,
+  SyncTaskRsp,
 } from '@/types/product'
 import { merchantHttp, type PageResult } from './index'
 
@@ -29,6 +42,33 @@ export const hqProductApi = {
   update: (id: string, body: HqProductSaveReq) => merchantHttp.put<HqProductRsp>(`${HQ}/${id}`, body, { silent: true }),
   updateStatus: (ids: string[], status: ProductStatus) =>
     merchantHttp.patch<HqProductStatusRsp>(`${HQ}/status`, { ids, status }),
+  distributeTargets: () => merchantHttp.get<DistributeTargetRsp[]>(`${HQ}/distribute-targets`),
+  distribute: (hqProductIds: string[], locationIds: string[]) =>
+    merchantHttp.post<SyncTaskIdRsp>(`${HQ}/distribute`, { hqProductIds, locationIds }),
+}
+
+export const syncTaskApi = {
+  list: (pageNo: number, pageSize: number) =>
+    merchantHttp.get<PageResult<SyncTaskRsp>>('/sync-tasks', { params: { pageNo, pageSize } }),
+  get: (id: string) => merchantHttp.get<SyncTaskDetailRsp>(`/sync-tasks/${id}`),
+  retry: (id: string) => merchantHttp.post<SyncTaskIdRsp>(`/sync-tasks/${id}/retry`),
+}
+
+export const syncPolicyApi = {
+  get: () => merchantHttp.get<SyncPolicyRsp>('/sync-policy'),
+  save: (body: SyncPolicySaveReq) => merchantHttp.put<SyncPolicySaveRsp>('/sync-policy', body),
+  overrides: (fields: string[]) =>
+    merchantHttp.get<SyncPolicyOverrideRsp>('/sync-policy/overrides', { params: { fields: fields.join(',') } }),
+}
+
+export const branchProductApi = {
+  locations: () => merchantHttp.get<BranchLocationRsp[]>('/branch-products/locations'),
+  list: (query: BranchProductPageReq) => merchantHttp.get<PageResult<BranchProductListRsp>>('/branch-products', { params: query }),
+  get: (id: string) => merchantHttp.get<BranchProductRsp>(`/branch-products/${id}`),
+  update: (id: string, body: BranchProductUpdateReq) =>
+    merchantHttp.put<BranchProductRsp>(`/branch-products/${id}`, body, { silent: true }),
+  followHq: (id: string, fields?: string[]) =>
+    merchantHttp.post<BranchProductRsp>(`/branch-products/${id}/follow-hq`, fields ? { fields } : {}),
 }
 
 /** 对象存储未配置时 /files/presign 返回的错误码 */

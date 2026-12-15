@@ -2,6 +2,7 @@ package com.chainstore.app.support;
 
 import com.chainstore.common.security.LoginUser;
 import com.chainstore.common.security.TokenService;
+import org.junit.jupiter.api.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -17,6 +18,7 @@ import org.testcontainers.utility.DockerImageName;
  * 集成测试基类：真实的 MySQL 8 和 Redis（Testcontainers），完整的应用上下文和过滤器链。
  * 容器在整个测试 JVM 里只启动一次，所有测试类共用；各测试用自己的 merchantId，互不干扰。
  */
+@Tag("integration")
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")

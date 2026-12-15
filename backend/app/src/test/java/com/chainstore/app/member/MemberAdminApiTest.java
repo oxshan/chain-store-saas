@@ -21,6 +21,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -179,6 +180,40 @@ class MemberAdminApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.total").value(0))
                 .andExpect(jsonPath("$.data.list.length()").value(0));
+    }
+
+    @Test
+    @Transactional
+    void phoneSuffixFilterCanPagePastOneThousandMatchingCustomers() throws Exception {
+        jdbc.sql("""
+                INSERT INTO auth_customer (id, phone, nickname, status, created_at, updated_at)
+                WITH RECURSIVE numbers(seq) AS (
+                    SELECT 0 UNION ALL SELECT seq + 1 FROM numbers WHERE seq < 999
+                )
+                SELECT 82010000 + seq, CONCAT('188', LPAD(seq, 4, '0'), '0012'), CONCAT('会员', seq),
+                       'ACTIVE', NOW(3), NOW(3) FROM numbers
+                """).update();
+        jdbc.sql("""
+                INSERT INTO mbr_member (id, merchant_id, customer_id, phone_last4, joined_at, created_at, updated_at)
+                SELECT id, ?, id, RIGHT(phone, 4), NOW(3), NOW(3), NOW(3)
+                FROM auth_customer WHERE id BETWEEN 82010000 AND 82010999
+                """).param(A).update();
+        long lastCustomer = 82_011_000L;
+        customer(lastCustomer, "18810000012", "第 1001 位");
+        long lastMember = join(A, lastCustomer, "2026-12-01 10:00:00");
+        long otherMember = join(B, lastCustomer, "2026-12-01 10:00:00");
+
+        mvc.perform(get(BASE).param("phone", "0012").param("sort", "id,asc")
+                        .param("pageSize", "100").param("pageNo", "11").header("Authorization", merchantToken(A)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.total").value(1001))
+                .andExpect(jsonPath("$.data.list.length()").value(1))
+                .andExpect(jsonPath("$.data.list[0].id").value(Long.toString(lastMember)))
+                .andExpect(jsonPath("$.data.list[0].phone").value("188****0012"));
+        mvc.perform(get(BASE).param("phone", "0012").header("Authorization", merchantToken(B)))
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.list[0].id").value(Long.toString(otherMember)));
     }
 
     @Test

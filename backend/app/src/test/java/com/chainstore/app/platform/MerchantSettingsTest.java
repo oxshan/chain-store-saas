@@ -29,6 +29,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 
@@ -249,6 +250,23 @@ class MerchantSettingsTest extends PlatformTestSupport {
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    @Test
+    void staleSnapshotReadsTheWinningSettingsWithoutOverwritingThem() {
+        TransactionTemplate winner = new TransactionTemplate(tx.getTransactionManager());
+        winner.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        String count = "SELECT COUNT(*) FROM plat_merchant_setting WHERE merchant_id = ?";
+        tx.executeWithoutResult(caller -> {
+            assertThat(jdbc.sql(count).param(A).query(Integer.class).single()).isZero();
+            winner.executeWithoutResult(status -> jdbc.sql("""
+                    INSERT INTO plat_merchant_setting (merchant_id, unpaid_cancel_minutes, created_at, updated_at)
+                    VALUES (?, 42, NOW(3), NOW(3))
+                    """).param(A).update());
+            assertThat(jdbc.sql(count).param(A).query(Integer.class).single()).isZero();
+            assertThat(settingsOf(A).unpaidCancelMinutes()).isEqualTo(42);
+        });
+        assertThat(settingsOf(A).unpaidCancelMinutes()).isEqualTo(42);
     }
 
     @Test

@@ -58,7 +58,7 @@ class MerchantDirectoryTest {
     void requireOpenShopDistinguishesMissingFromClosed() {
         when(merchants.selectOne(any())).thenReturn(null);
         assertThatThrownBy(() -> directory.requireOpenShop("nope"))
-                .isInstanceOfSatisfying(BizException.class, e -> assertThat(e.code()).isEqualTo(113005));
+                .isInstanceOfSatisfying(BizException.class, e -> assertThat(e.code()).isEqualTo(113001));
 
         when(merchants.selectOne(any())).thenReturn(merchant(MerchantStatus.ACTIVE, NOW.minusSeconds(1)));
         assertThatThrownBy(() -> directory.requireOpenShop("abcd2345"))

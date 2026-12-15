@@ -46,7 +46,7 @@ describe('店铺可用性守卫', () => {
   })
 
   it('不存在的店铺跳到「店铺不存在」', async () => {
-    const guard = createShopGate(vi.fn().mockRejectedValue(apiError(113005)))
+    const guard = createShopGate(vi.fn().mockRejectedValue(apiError(113001)))
 
     expect(await guard(route('shop-home', 'nope'))).toMatchObject({ name: 'shop-unavailable', query: { reason: 'not-found' } })
   })

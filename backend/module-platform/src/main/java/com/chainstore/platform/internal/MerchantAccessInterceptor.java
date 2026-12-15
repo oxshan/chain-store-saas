@@ -20,7 +20,7 @@ import org.springframework.web.servlet.HandlerMapping;
  *
  * <ul>
  *   <li>商户后台（带商户 token 的请求）：商户不存在、已停用、套餐到期，或 token 是停用前签发的 → 401；</li>
- *   <li>C 端带 {@code {shopCode}} 的接口：店铺不存在 → {@code 113005}；已停用或套餐到期 → {@code 111001 店铺暂停营业}。</li>
+ *   <li>C 端带 {@code {shopCode}} 的接口：店铺不存在 → {@code 113001}；已停用或套餐到期 → {@code 111001 店铺暂停营业}。</li>
  * </ul>
  */
 @Component

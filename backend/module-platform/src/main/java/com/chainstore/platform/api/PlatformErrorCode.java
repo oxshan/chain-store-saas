@@ -22,11 +22,11 @@ public enum PlatformErrorCode implements ErrorCode {
     LICENSE_FILE_TYPE_INVALID(112009, "营业执照只支持 JPG、PNG、PDF"),
 
     // 类别 3：资源不存在 / 状态冲突
-    APPLICATION_NOT_FOUND(113001, "入驻申请不存在"),
+    SHOP_NOT_FOUND(113001, "店铺不存在"),
     APPLICATION_ALREADY_REVIEWED(113002, "该申请已审核，请刷新后查看"),
     MERCHANT_NOT_FOUND(113003, "商户不存在"),
     PLAN_NOT_FOUND(113004, "套餐不存在"),
-    SHOP_NOT_FOUND(113005, "店铺不存在"),
+    APPLICATION_NOT_FOUND(113005, "入驻申请不存在"),
     MERCHANT_STATUS_CONFLICT(113006, "商户当前状态不允许该操作，请刷新后查看"),
 
     // 类别 9：系统 / 第三方

@@ -250,7 +250,7 @@ class MerchantOnboardingTest extends PlatformTestSupport {
         asPlatform(get(APPLICATIONS).param("status", "APPROVED").param("keyword", shopName))
                 .andExpect(jsonPath("$.data.total").value(0)).andExpect(jsonPath("$.data.list").isEmpty());
         asPlatform(get(APPLICATIONS).param("sort", "companyName,asc")).andExpect(jsonPath("$.code").value(100005));
-        asPlatform(get(APPLICATIONS + "/987654321")).andExpect(jsonPath("$.code").value(113001));
+        asPlatform(get(APPLICATIONS + "/987654321")).andExpect(jsonPath("$.code").value(113005));
     }
 
     @Test
@@ -319,7 +319,7 @@ class MerchantOnboardingTest extends PlatformTestSupport {
     @Test
     void statusQueryForAnUnknownPhoneSaysNotFoundAndReviewApisNeedAPlatformToken() throws Exception {
         mvc.perform(jsonBody(post("/api/mall/v1/merchant-applications/status-query"), "{\"contactPhone\":\"" + randomPhone() + "\"}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(113001));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(113005));
         mvc.perform(jsonBody(post("/api/mall/v1/merchant-applications/status-query"), "{\"contactPhone\":\"abc\"}"))
                 .andExpect(jsonPath("$.code").value(100001));
 

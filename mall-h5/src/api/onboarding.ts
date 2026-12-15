@@ -51,7 +51,7 @@ export const STORAGE_UNAVAILABLE = 119001
 /** 后端错误码：没有上传营业执照（文件服务可用时必传）。 */
 export const LICENSE_FILE_REQUIRED = 112008
 /** 后端错误码：该手机号没有入驻申请。 */
-export const APPLICATION_NOT_FOUND = 113001
+export const APPLICATION_NOT_FOUND = 113005
 
 export const LICENSE_TYPES = ['image/jpeg', 'image/png', 'application/pdf']
 export const LICENSE_MAX_BYTES = 5 * 1024 * 1024

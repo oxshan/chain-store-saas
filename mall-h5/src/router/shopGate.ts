@@ -4,7 +4,7 @@ import { ApiError } from '@/api/http'
 /** 后端错误码：商户已停用或套餐到期。 */
 export const MERCHANT_SUSPENDED = 111001
 /** 后端错误码：店铺不存在。 */
-export const SHOP_NOT_FOUND = 113005
+export const SHOP_NOT_FOUND = 113001
 
 export type ShopState = 'open' | 'closed' | 'not-found'
 

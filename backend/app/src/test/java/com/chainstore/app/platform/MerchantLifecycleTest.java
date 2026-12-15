@@ -14,6 +14,8 @@ import com.chainstore.platform.api.MerchantApi;
 import com.chainstore.platform.api.MerchantInfo;
 import com.chainstore.platform.api.MerchantStatus;
 import com.chainstore.platform.api.PlanLimits;
+import com.chainstore.platform.api.ShopDirectory;
+import com.chainstore.platform.api.ShopRef;
 import com.chainstore.platform.internal.MerchantService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -29,6 +31,8 @@ class MerchantLifecycleTest extends PlatformTestSupport {
     MerchantApi merchantApi;
     @Autowired
     MerchantService merchantService;
+    @Autowired
+    ShopDirectory shops;
 
     private record Opened(long id, String shopCode, long planId) {
     }
@@ -160,6 +164,30 @@ class MerchantLifecycleTest extends PlatformTestSupport {
     }
 
     @Test
+    void shopDirectoryReportsSuspendedAndExpiredShopsAsInactive() throws Exception {
+        Opened m = open("目录里的店", "SINGLE");
+
+        assertThat(shops.findByShopCode(m.shopCode())).contains(new ShopRef(m.id(), m.shopCode(), "目录里的店", true));
+        // 不存在、格式不对的 shopCode：查不到（也不会把怪字符带进查询）
+        assertThat(shops.findByShopCode("no-such-shop")).isEmpty();
+        assertThat(shops.findByShopCode("a'; DROP TABLE plat_merchant; --")).isEmpty();
+        assertThat(shops.findByShopCode("x".repeat(33))).isEmpty();
+        assertThat(shops.findByShopCode("")).isEmpty();
+        assertThat(shops.findByShopCode(null)).isEmpty();
+        mvc.perform(get("/api/mall/v1/" + "x".repeat(33) + "/shop")).andExpect(jsonPath("$.code").value(113001));
+
+        // 套餐到期：状态还是 ACTIVE，但店铺已不可用
+        jdbc.sql("UPDATE plat_merchant SET plan_expire_at = NOW(3) - INTERVAL 1 SECOND WHERE id = ?").param(m.id()).update();
+        assertThat(shops.findByShopCode(m.shopCode())).get().extracting(ShopRef::active).isEqualTo(false);
+
+        // 续期后恢复可用；停用后又不可用
+        jdbc.sql("UPDATE plat_merchant SET plan_expire_at = NOW(3) + INTERVAL 1 DAY WHERE id = ?").param(m.id()).update();
+        assertThat(shops.findByShopCode(m.shopCode())).get().extracting(ShopRef::active).isEqualTo(true);
+        asPlatform(post(MERCHANTS + "/" + m.id() + "/suspend")).andExpect(jsonPath("$.code").value(0));
+        assertThat(shops.findByShopCode(m.shopCode())).contains(new ShopRef(m.id(), m.shopCode(), "目录里的店", false));
+    }
+
+    @Test
     void changingPlanUpdatesLimitsAndIsAudited() throws Exception {
         ensureAdmin();
         Opened m = open("麦田手作吐司", "CHAIN");
@@ -239,7 +267,7 @@ class MerchantLifecycleTest extends PlatformTestSupport {
         asPlatform(post(MERCHANTS + "/987654321/resume")).andExpect(jsonPath("$.code").value(113003));
         asPlatform(jsonBody(put(MERCHANTS + "/987654321/plan"), "{\"planId\":\"1\",\"planExpireAt\":\"%s\"}".formatted(oneYearLater())))
                 .andExpect(jsonPath("$.code").value(113003));
-        mvc.perform(get("/api/mall/v1/no-such-shop/shop")).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(113005));
+        mvc.perform(get("/api/mall/v1/no-such-shop/shop")).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(113001));
         // token 里的商户不存在：按登录失效处理
         mvc.perform(get("/api/merchant/v1/settings")
                         .header("Authorization", "Bearer " + tokens.issue(LoginUser.merchant(1L, 987654321L, "OWNER"))))

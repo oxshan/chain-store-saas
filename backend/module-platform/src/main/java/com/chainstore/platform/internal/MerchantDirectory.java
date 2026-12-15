@@ -11,12 +11,15 @@ import com.chainstore.platform.api.PlatformErrorCode;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
 /** 商户信息查询：给其他模块（{@link MerchantApi}）和本模块的访问校验用。 */
 @Service
 class MerchantDirectory implements MerchantApi {
+
+    static final Pattern SHOP_CODE = Pattern.compile("^[A-Za-z0-9_-]{1,32}$");
 
     private final MerchantMapper merchants;
     private final MerchantSettingMapper settings;
@@ -83,7 +86,9 @@ class MerchantDirectory implements MerchantApi {
 
     @Override
     public MerchantInfo requireOpenShop(String shopCode) {
-        Merchant merchant = merchants.selectOne(Wrappers.<Merchant>lambdaQuery().eq(Merchant::getShopCode, shopCode));
+        // shop_code 是 VARCHAR(32)；格式不对的直接当不存在，不查库
+        Merchant merchant = shopCode == null || !SHOP_CODE.matcher(shopCode).matches() ? null
+                : merchants.selectOne(Wrappers.<Merchant>lambdaQuery().eq(Merchant::getShopCode, shopCode));
         if (merchant == null) {
             throw new BizException(PlatformErrorCode.SHOP_NOT_FOUND);
         }

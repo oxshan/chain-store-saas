@@ -20,7 +20,7 @@ class MallShopController {
         this.merchants = merchants;
     }
 
-    @Operation(summary = "店铺基本信息（免登录）", description = "店铺不存在返回 113005；已停用或套餐到期返回 111001「店铺暂停营业」")
+    @Operation(summary = "店铺基本信息（免登录）", description = "店铺不存在返回 113001；已停用或套餐到期返回 111001「店铺暂停营业」")
     @SecurityRequirements
     @GetMapping("/api/mall/v1/{shopCode}/shop")
     ApiResponse<ShopView> shop(@PathVariable String shopCode) {

@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<style>
+  :root {
+    --brand: #E8432E;
+    --brand-start: #F4664A;
+    --brand-soft: #FDEDEA;
+    --link: #1677FF;
+    --link-soft: #EDF4FF;
+    --success: #00A870;
+    --gold: #F7B500;
+    --text: #1F2329;
+    --text2: #4E5969;
+    --sub: #86909C;
+    --line: #E5E6EB;
+    --bg: #F2F3F5;
+    --card: #FFFFFF;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 375px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .status-bar {
+    height: 44px;
+    padding: 0 20px;
+    background: var(--card);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .nav-bar {
+    height: 44px;
+    padding: 0 14px;
+    background: var(--card);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--line);
+  }
+  .nav-side { width: 44px; display: flex; align-items: center; }
+  .nav-title { font-size: 16px; font-weight: 600; }
+  .progress-hero {
+    background: linear-gradient(135deg, #F4664A, #E8432E);
+    color: #fff;
+    padding: 16px 14px 18px;
+  }
+  .hero-status { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+  .hero-sub { font-size: 11px; opacity: 0.9; margin-bottom: 14px; }
+  .steps {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+  .step {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    font-size: 10px;
+    text-align: center;
+    opacity: 0.72;
+  }
+  .step.done, .step.active { opacity: 1; font-weight: 600; }
+  .s-dot {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(255,255,255,0.8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+  }
+  .step.done .s-dot, .step.active .s-dot {
+    background: #fff;
+    color: var(--brand);
+    border-color: #fff;
+    font-weight: 800;
+  }
+  .content {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .card {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .card-title { font-size: 14px; font-weight: 600; }
+  .tag-red {
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: var(--brand-soft);
+    color: var(--brand);
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .tag-blue {
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: var(--link-soft);
+    color: var(--link);
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .addr-box {
+    background: #F7F8FA;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 12px;
+    color: var(--text2);
+    line-height: 18px;
+  }
+  .addr-box strong { color: var(--text); }
+  .form-row {
+    display: grid;
+    grid-template-columns: 118px 1fr;
+    gap: 8px;
+  }
+  .input-box {
+    height: 36px;
+    background: #F7F8FA;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 0 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--text);
+  }
+  .btn-primary {
+    height: 38px;
+    border-radius: 19px;
+    background: linear-gradient(90deg, var(--brand-start), var(--brand));
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .track-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--link-soft);
+    color: var(--link);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .timeline {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-left: 6px;
+  }
+  .tl-item {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+  .tl-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #C9CDD4;
+    margin-top: 5px;
+    flex-shrink: 0;
+  }
+  .tl-item.latest .tl-dot {
+    background: var(--brand);
+    box-shadow: 0 0 0 3px var(--brand-soft);
+  }
+  .tl-text { font-size: 12px; color: var(--text2); line-height: 17px; }
+  .tl-item.latest .tl-text { color: var(--text); font-weight: 600; }
+  .tl-time { font-size: 10px; color: var(--sub); margin-top: 2px; }
+  .item-mini {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .thumb {
+    width: 48px;
+    height: 48px;
+    border-radius: 8px;
+    background: #F3F0FA;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .kv-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--text2);
+  }
+  .kv-row strong { color: var(--text); font-weight: 600; }
+  .anno-footer {
+    background: #1D2129;
+    border-top: 2px solid var(--brand);
+    padding: 10px 14px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .anno-title { font-size: 11px; font-weight: 600; color: var(--gold); }
+  .anno-text { font-size: 11px; color: #E5E6EB; line-height: 16px; }
+</style>
+<style data-cape-tokens>
+:root {
+  --purple: #7A4BB0;
+  --warning: #F59A00;
+  --danger: #E8432E;
+  --brand-primary: #E86318;
+  --brand-dark: #C2410C;
+  --brand-light: #FFF0E3;
+  --bg-page: #FDF8F3;
+  --text-primary: #2B1B12;
+  --text-secondary: #6E5648;
+  --text-muted: #9C8476;
+  --border-line: #F1E6DC;
+  --bg-card: #FFFFFF;
+  --price-red: #EE0A24;
+  --warn-orange: #FF8917;
+  --text-2: #646566;
+  --text-3: #969799;
+  --border: #EBEDF0;
+  --warn: #D25F00;
+  --warn-soft: #FFF8E6;
+  --h5-brand: #E8432E;
+  --h5-brand-start: #F4664A;
+  --h5-brand-soft: #FDEDEA;
+  --h5-brand-border: #F7C6BE;
+  --h5-gold: #F7B500;
+  --h5-text: #1F2329;
+  --h5-text2: #4E5969;
+  --h5-sub: #86909C;
+  --h5-line: #E5E6EB;
+  --h5-bg: #F2F3F5;
+  --h5-surface: #F7F8FA;
+  --h5-card: #FFFFFF;
+  --h5-success: #00A870;
+  --h5-success-soft: #E8FFF3;
+  --h5-warn: #D25F00;
+  --h5-warn-soft: #FFF8E6;
+  --success-soft: #E8FFF3;
+}
+</style>
+</head>
+<body>
+  <div class="status-bar" data-name="Status Bar"><span>9:41</span><span>5G</span></div>
+  <div class="nav-bar" data-name="Nav Bar">
+    <div class="nav-side"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></div>
+    <div class="nav-title">售后详情</div>
+    <div class="nav-side"></div>
+  </div>
+
+  <div class="progress-hero" data-name="After-Sales Progress">
+    <div class="hero-status">商家已同意退货，请寄回商品</div>
+    <div class="hero-sub">售后单号：AS202612150042 · 请在 7 天内填写退货运单</div>
+    <div class="steps">
+      <div class="step done"><span class="s-dot">✓</span><span>提交申请</span></div>
+      <div class="step done"><span class="s-dot">✓</span><span>审核通过</span></div>
+      <div class="step active"><span class="s-dot">3</span><span>买家寄回</span></div>
+      <div class="step"><span class="s-dot">4</span><span>收货退款</span></div>
+    </div>
+  </div>
+
+  <div class="content">
+    <div class="card" data-name="State Awaiting Return">
+      <div class="card-head">
+        <span class="card-title">状态 ① · 待买家寄回</span>
+        <span class="tag-red">需填写运单</span>
+      </div>
+      <div class="addr-box">
+        <div><strong>退货收件：</strong>橘子蛋糕售后仓（林经理 · 139****6602）</div>
+        <div><strong>退货地址：</strong>上海市静安区南京西路 1688 号 2 楼烘焙工坊</div>
+      </div>
+      <div class="form-row">
+        <div class="input-box"><span>顺丰速运</span><span>▾</span></div>
+        <div class="input-box"><span>SF1682903411829</span></div>
+      </div>
+      <div class="btn-primary">提交退货运单号</div>
+    </div>
+
+    <div class="card" data-name="State Returned Logistics">
+      <div class="card-head">
+        <span class="card-title">状态 ② · 已寄回（退货物流轨迹）</span>
+        <span class="tag-blue">派件中</span>
+      </div>
+      <div class="track-meta">
+        <span>顺丰速运 · SF1682903411829</span>
+        <span>复制</span>
+      </div>
+      <div class="timeline">
+        <div class="tl-item latest">
+          <span class="tl-dot"></span>
+          <div>
+            <div class="tl-text">【派件】快件已到达静安南京西路营业点，正派送至商家售后仓</div>
+            <div class="tl-time">2026-12-16 09:20</div>
+          </div>
+        </div>
+        <div class="tl-item">
+          <span class="tl-dot"></span>
+          <div>
+            <div class="tl-text">【在途】快件已从上海虹桥中转场发出</div>
+            <div class="tl-time">2026-12-15 22:45</div>
+          </div>
+        </div>
+        <div class="tl-item">
+          <span class="tl-dot"></span>
+          <div>
+            <div class="tl-text">【揽收】顺丰速运已上门揽收退货包裹</div>
+            <div class="tl-time">2026-12-15 19:10</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="Refund Summary Card">
+      <div class="card-title">退款商品与汇总</div>
+      <div class="item-mini">
+        <div class="thumb"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><rect x="4" y="9" width="16" height="10" rx="2" fill="#D9C8F0"/><path d="M12 9v10M4 13h16" stroke="#fff" stroke-width="1.6"/></svg></div>
+        <div style="flex:1;">
+          <div style="font-size:13px;font-weight:600;">手工发酵黄油可颂礼盒装</div>
+          <div style="font-size:11px;color:#86909C;">6 枚礼盒装 · 退货数量 ×1</div>
+        </div>
+        <div style="font-size:14px;font-weight:700;color:#E8432E;">¥108.00</div>
+      </div>
+      <div class="kv-row"><span>售后类型</span><strong>退货退款</strong></div>
+      <div class="kv-row"><span>退款方式</span><strong>原路退回（微信支付）</strong></div>
+      <div class="kv-row"><span>积分变动</span><strong>退回 200 积分 · 扣回 108 积分</strong></div>
+    </div>
+  </div>
+
+  <div class="anno-footer" data-name="Flow Annotation">
+    <div class="anno-title">跳转关系 · 09b 售后列表与详情</div>
+    <div class="anno-text">入口：09a 提交售后 / 08 个人中心「退款/售后」｜提交运单后商户后台「11 售后详情」同步展示退货物流轨迹，商家确认收货后触发退款</div>
+  </div>
+</body>
+</html>

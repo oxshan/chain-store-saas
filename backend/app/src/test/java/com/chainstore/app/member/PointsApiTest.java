@@ -10,10 +10,10 @@ import com.chainstore.common.tenant.MissingMerchantContextException;
 import com.chainstore.member.api.MemberApi;
 import com.chainstore.member.api.MemberErrorCode;
 import com.chainstore.member.api.PointsApi;
-import com.chainstore.member.api.PointsApi.PointsChange;
-import com.chainstore.member.api.PointsApi.PointsQuote;
+import com.chainstore.member.api.dto.PointsChangeDTO;
+import com.chainstore.member.api.dto.PointsQuoteDTO;
 import com.chainstore.member.api.PointsBizType;
-import com.chainstore.member.internal.service.MemberJoinHandler;
+import com.chainstore.member.service.MemberJoinService;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -45,7 +45,7 @@ class PointsApiTest extends IntegrationTest {
     @Autowired
     PointsApi pointsApi;
     @Autowired
-    MemberJoinHandler joinHandler;
+    MemberJoinService joinService;
     @Autowired
     TransactionTemplate tx;
     @Autowired
@@ -128,8 +128,8 @@ class PointsApiTest extends IntegrationTest {
     @Test
     void loginEventFromTheOutboxMakesTheCustomerAMemberOfThatMerchantOnly() {
         // 与 F4 写进 sys_mq_outbox 的消息体同格式：ID 序列化成字符串
-        joinHandler.onMessage("{\"customerId\":\"" + CUSTOMER + "\",\"merchantId\":\"" + A + "\"}");
-        joinHandler.onMessage("{\"customerId\":\"" + CUSTOMER + "\",\"merchantId\":\"" + A + "\"}"); // 重复投递
+        joinService.onLoginEvent("{\"customerId\":\"" + CUSTOMER + "\",\"merchantId\":\"" + A + "\"}");
+        joinService.onLoginEvent("{\"customerId\":\"" + CUSTOMER + "\",\"merchantId\":\"" + A + "\"}"); // 重复投递
 
         assertThat(jdbc.sql("SELECT COUNT(*) FROM mbr_member WHERE merchant_id = ? AND customer_id = ?").params(A, CUSTOMER)
                 .query(Long.class).single()).isEqualTo(1);
@@ -139,8 +139,8 @@ class PointsApiTest extends IntegrationTest {
 
     @Test
     void malformedLoginEventsAreIgnored() {
-        joinHandler.onMessage("not json");
-        joinHandler.onMessage("{\"customerId\":\"" + CUSTOMER + "\"}");
+        joinService.onLoginEvent("not json");
+        joinService.onLoginEvent("{\"customerId\":\"" + CUSTOMER + "\"}");
 
         assertThat(jdbc.sql("SELECT COUNT(*) FROM mbr_member WHERE customer_id = ?").param(CUSTOMER)
                 .query(Long.class).single()).isZero();
@@ -169,8 +169,8 @@ class PointsApiTest extends IntegrationTest {
         assertThat(ledgerCount(inA)).isEqualTo(1);
 
         // 同一个业务单号在两个商户各记各的账
-        PointsChange inBChange = inTx(B, () -> pointsApi.earn(inB, 20_000, "PAY-ISO-1"));
-        assertThat(inBChange.duplicate()).isFalse();
+        PointsChangeDTO inBChange = inTx(B, () -> pointsApi.earn(inB, 20_000, "PAY-ISO-1"));
+        assertThat(inBChange.isDuplicate()).isFalse();
         assertThat(balance(inB)).isEqualTo(200);
     }
 
@@ -181,13 +181,13 @@ class PointsApiTest extends IntegrationTest {
         setRules(A, 2, 100, 50);
         long memberId = member(A, CUSTOMER);
 
-        PointsChange first = inTx(A, () -> pointsApi.earn(memberId, 12_345, "PAY-1"));
-        PointsChange again = inTx(A, () -> pointsApi.earn(memberId, 12_345, "PAY-1"));
+        PointsChangeDTO first = inTx(A, () -> pointsApi.earn(memberId, 12_345, "PAY-1"));
+        PointsChangeDTO again = inTx(A, () -> pointsApi.earn(memberId, 12_345, "PAY-1"));
 
-        assertThat(first.changePoints()).isEqualTo(246); // 123.45 元 × 2 = 246.9 → 246
-        assertThat(first.balanceAfter()).isEqualTo(246);
-        assertThat(first.duplicate()).isFalse();
-        assertThat(again).isEqualTo(new PointsChange(first.ledgerId(), memberId, PointsBizType.EARN, 246, 246, true));
+        assertThat(first.getChangePoints()).isEqualTo(246); // 123.45 元 × 2 = 246.9 → 246
+        assertThat(first.getBalanceAfter()).isEqualTo(246);
+        assertThat(first.isDuplicate()).isFalse();
+        assertThat(again).isEqualTo(new PointsChangeDTO(first.getLedgerId(), memberId, PointsBizType.EARN, 246, 246, true));
         assertThat(balance(memberId)).isEqualTo(246);
         assertThat(ledgerCount(memberId)).isEqualTo(1);
         var totals = jdbc.sql("SELECT total_paid_amount, order_count, last_order_at FROM mbr_member WHERE id = ?")
@@ -197,9 +197,9 @@ class PointsApiTest extends IntegrationTest {
         assertThat(totals.get("last_order_at")).isNotNull();
 
         // 实付不足 1 元：记一条 0 积分的发放，累计实付和订单数照样累加
-        PointsChange small = inTx(A, () -> pointsApi.earn(memberId, 49, "PAY-2"));
-        assertThat(small.changePoints()).isZero();
-        assertThat(small.balanceAfter()).isEqualTo(246);
+        PointsChangeDTO small = inTx(A, () -> pointsApi.earn(memberId, 49, "PAY-2"));
+        assertThat(small.getChangePoints()).isZero();
+        assertThat(small.getBalanceAfter()).isEqualTo(246);
         assertThat(jdbc.sql("SELECT order_count FROM mbr_member WHERE id = ?").param(memberId).query(Integer.class).single())
                 .isEqualTo(2);
     }
@@ -209,13 +209,13 @@ class PointsApiTest extends IntegrationTest {
         long memberId = member(A, CUSTOMER);
         givePoints(A, memberId, 100);
 
-        PointsChange used = inTx(A, () -> pointsApi.use(memberId, 60, "ORD-1"));
-        PointsChange replay = inTx(A, () -> pointsApi.use(memberId, 60, "ORD-1"));
+        PointsChangeDTO used = inTx(A, () -> pointsApi.use(memberId, 60, "ORD-1"));
+        PointsChangeDTO replay = inTx(A, () -> pointsApi.use(memberId, 60, "ORD-1"));
 
-        assertThat(used.changePoints()).isEqualTo(-60);
-        assertThat(used.balanceAfter()).isEqualTo(40);
-        assertThat(replay.duplicate()).isTrue();
-        assertThat(replay.ledgerId()).isEqualTo(used.ledgerId());
+        assertThat(used.getChangePoints()).isEqualTo(-60);
+        assertThat(used.getBalanceAfter()).isEqualTo(40);
+        assertThat(replay.isDuplicate()).isTrue();
+        assertThat(replay.getLedgerId()).isEqualTo(used.getLedgerId());
         assertThat(balance(memberId)).isEqualTo(40);
 
         assertBizError(() -> inTx(A, () -> pointsApi.use(memberId, 41, "ORD-2")), MemberErrorCode.POINTS_INSUFFICIENT);
@@ -223,7 +223,7 @@ class PointsApiTest extends IntegrationTest {
 
         // 余额已经不够第二次扣，但同一单号重放仍然返回第一次的结果，而不是"余额不足"
         inTx(A, () -> pointsApi.use(memberId, 40, "ORD-3"));
-        assertThat(inTx(A, () -> pointsApi.use(memberId, 40, "ORD-3")).duplicate()).isTrue();
+        assertThat(inTx(A, () -> pointsApi.use(memberId, 40, "ORD-3")).isDuplicate()).isTrue();
         assertThat(balance(memberId)).isZero();
     }
 
@@ -244,18 +244,18 @@ class PointsApiTest extends IntegrationTest {
         long memberId = member(A, CUSTOMER);
         givePoints(A, memberId, 30);
 
-        PointsChange full = inTx(A, () -> pointsApi.revokeEarned(memberId, 10, "RF-1"));
-        PointsChange partial = inTx(A, () -> pointsApi.revokeEarned(memberId, 50, "RF-2"));
-        PointsChange replay = inTx(A, () -> pointsApi.revokeEarned(memberId, 50, "RF-2"));
+        PointsChangeDTO full = inTx(A, () -> pointsApi.revokeEarned(memberId, 10, "RF-1"));
+        PointsChangeDTO partial = inTx(A, () -> pointsApi.revokeEarned(memberId, 50, "RF-2"));
+        PointsChangeDTO replay = inTx(A, () -> pointsApi.revokeEarned(memberId, 50, "RF-2"));
 
-        assertThat(full.changePoints()).isEqualTo(-10);
-        assertThat(partial.changePoints()).isEqualTo(-20);
-        assertThat(partial.balanceAfter()).isZero();
-        assertThat(replay.duplicate()).isTrue();
+        assertThat(full.getChangePoints()).isEqualTo(-10);
+        assertThat(partial.getChangePoints()).isEqualTo(-20);
+        assertThat(partial.getBalanceAfter()).isZero();
+        assertThat(replay.isDuplicate()).isTrue();
         assertThat(balance(memberId)).isZero();
-        assertThat(jdbc.sql("SELECT remark FROM mbr_points_ledger WHERE id = ?").param(partial.ledgerId())
+        assertThat(jdbc.sql("SELECT remark FROM mbr_points_ledger WHERE id = ?").param(partial.getLedgerId())
                 .query(String.class).single()).isEqualTo("应撤回 50 积分，余额不足，差额 30 积分未扣回");
-        assertThat(jdbc.sql("SELECT remark FROM mbr_points_ledger WHERE id = ?").param(full.ledgerId())
+        assertThat(jdbc.sql("SELECT remark FROM mbr_points_ledger WHERE id = ?").param(full.getLedgerId())
                 .query(String.class).optional()).isEmpty();
     }
 
@@ -315,7 +315,7 @@ class PointsApiTest extends IntegrationTest {
         assertThat(balance(memberId)).isZero();
         assertThat(ledgerCount(memberId)).isZero();
         // 回滚后同一单号可以重新记账
-        assertThat(inTx(A, () -> pointsApi.returnUsed(memberId, 10, "ORD-RB")).duplicate()).isFalse();
+        assertThat(inTx(A, () -> pointsApi.returnUsed(memberId, 10, "ORD-RB")).isDuplicate()).isFalse();
     }
 
     // ---------- 并发 ----------
@@ -353,11 +353,11 @@ class PointsApiTest extends IntegrationTest {
         long memberId = member(A, CUSTOMER);
         givePoints(A, memberId, 100);
 
-        List<PointsChange> results = runConcurrently(10, i -> inTx(A, () -> pointsApi.use(memberId, 30, "ORD-DUP")));
+        List<PointsChangeDTO> results = runConcurrently(10, i -> inTx(A, () -> pointsApi.use(memberId, 30, "ORD-DUP")));
 
-        assertThat(results).extracting(PointsChange::ledgerId).containsOnly(results.getFirst().ledgerId());
-        assertThat(results).extracting(PointsChange::balanceAfter).containsOnly(70);
-        assertThat(results.stream().filter(r -> !r.duplicate()).count()).isEqualTo(1);
+        assertThat(results).extracting(PointsChangeDTO::getLedgerId).containsOnly(results.getFirst().getLedgerId());
+        assertThat(results).extracting(PointsChangeDTO::getBalanceAfter).containsOnly(70);
+        assertThat(results.stream().filter(r -> !r.isDuplicate()).count()).isEqualTo(1);
         assertThat(balance(memberId)).isEqualTo(70);
         assertThat(jdbc.sql("SELECT COUNT(*) FROM mbr_points_ledger WHERE member_id = ? AND biz_type = 'USE'").param(memberId)
                 .query(Long.class).single()).isEqualTo(1);
@@ -389,16 +389,16 @@ class PointsApiTest extends IntegrationTest {
         givePoints(A, memberId, 5000);
 
         assertThat(MerchantContext.callAs(A, () -> pointsApi.quoteDeduction(memberId, 3333, Integer.MAX_VALUE)))
-                .isEqualTo(new PointsQuote(1666, 1666));
+                .isEqualTo(new PointsQuoteDTO(1666, 1666));
         assertThat(MerchantContext.callAs(A, () -> pointsApi.quoteDeduction(memberId, 100_000, Integer.MAX_VALUE)))
-                .isEqualTo(new PointsQuote(5000, 5000));
+                .isEqualTo(new PointsQuoteDTO(5000, 5000));
         assertThat(MerchantContext.callAs(A, () -> pointsApi.quoteDeduction(memberId, 100_000, 0)))
-                .isEqualTo(new PointsQuote(0, 0));
+                .isEqualTo(new PointsQuoteDTO(0, 0));
 
         jdbc.sql("UPDATE plat_merchant_setting SET points_per_yuan = 150, points_max_deduct_ratio = 100 WHERE merchant_id = ?")
                 .param(A).update();
         assertThat(MerchantContext.callAs(A, () -> pointsApi.quoteDeduction(memberId, 100_000, 1000)))
-                .isEqualTo(new PointsQuote(999, 666));
+                .isEqualTo(new PointsQuoteDTO(999, 666));
         assertBizError(() -> MerchantContext.runAs(A, () -> pointsApi.quoteDeduction(memberId, -1, 10)),
                 MemberErrorCode.AMOUNT_MUST_NOT_BE_NEGATIVE);
         // 试算不记账

@@ -9,7 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.chainstore.app.customer.CustomerTestSupport;
 import com.chainstore.common.tenant.MerchantContext;
 import com.chainstore.member.api.PointsApi;
-import com.chainstore.member.internal.service.MemberJoinHandler;
+import com.chainstore.member.service.MemberJoinService;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,7 +26,7 @@ class MallMemberTest extends CustomerTestSupport {
     private static final long B = 8302L;
 
     @Autowired
-    MemberJoinHandler joinHandler;
+    MemberJoinService joinService;
     @Autowired
     PointsApi pointsApi;
     @Autowired
@@ -49,7 +49,7 @@ class MallMemberTest extends CustomerTestSupport {
                         + "AND payload->>'$.customerId' = ? ORDER BY id")
                 .param(Long.toString(customerId)).query(String.class).list();
         assertThat(payloads).isNotEmpty();
-        payloads.forEach(joinHandler::onMessage);
+        payloads.forEach(joinService::onLoginEvent);
     }
 
     private long memberId(long merchantId, long customerId) {

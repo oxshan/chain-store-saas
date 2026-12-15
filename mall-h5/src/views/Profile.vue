@@ -3,16 +3,21 @@ import { showConfirmDialog, showSuccessToast, showToast } from 'vant'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { customerApi, type Customer } from '@/api/customer'
+import { memberApi } from '@/api/member'
+import type { MallMemberRsp } from '@/types/member'
 import { clearToken, isLoggedIn } from '@/api/session'
 import ShopTabbar from '@/components/ShopTabbar.vue'
+import { formatPoints } from '@/utils/points'
 
-// 个人中心（原型 08）：资料卡 + 地址入口；订单、优惠券、积分入口先占位，由后续功能接上。
+// 个人中心（原型 08）：资料卡、本店积分、地址入口；订单、优惠券入口先占位，由后续功能接上。
 const props = defineProps<{ shopCode: string }>()
 const router = useRouter()
 const api = computed(() => customerApi(props.shopCode))
 
 const customer = ref<Customer | null>(null)
 const addressCount = ref<number | null>(null)
+/** 本店会员信息；undefined = 未加载，null = 还不是本店会员 */
+const member = ref<MallMemberRsp | null | undefined>(undefined)
 const loggedIn = computed(() => isLoggedIn())
 
 const editing = ref(false)
@@ -31,11 +36,17 @@ const orderEntries = [
 async function load() {
   customer.value = null
   addressCount.value = null
+  member.value = undefined
   if (!loggedIn.value) return
   // 401 时请求层会清掉 token 并跳到登录页
-  const [me, addresses] = await Promise.all([api.value.me(), api.value.addresses()])
+  const [me, addresses, myMember] = await Promise.all([
+    api.value.me(),
+    api.value.addresses(),
+    memberApi(props.shopCode).member(),
+  ])
   customer.value = me
   addressCount.value = addresses.length
+  member.value = myMember
 }
 
 watch([() => props.shopCode, loggedIn], () => void load().catch(() => undefined), { immediate: true })
@@ -47,6 +58,25 @@ function toLogin() {
 function toAddresses() {
   void router.push({ name: 'address-list', params: { shopCode: props.shopCode } })
 }
+
+function toPoints() {
+  if (!loggedIn.value) {
+    toLogin()
+    return
+  }
+  void router.push({ name: 'points-ledger', params: { shopCode: props.shopCode } })
+}
+
+const pointsText = computed(() => {
+  if (member.value === undefined) return '--'
+  return formatPoints(member.value?.pointsBalance ?? 0)
+})
+
+const pointsCellValue = computed(() => {
+  if (!loggedIn.value) return '登录后查看'
+  if (member.value === undefined) return ''
+  return member.value ? `${formatPoints(member.value.pointsBalance)} 积分 · 下单可抵扣` : '暂无积分'
+})
 
 function comingSoon() {
   showToast('敬请期待')
@@ -93,7 +123,10 @@ async function logout() {
     <header class="header" data-name="Member Header">
       <div class="avatar"><van-icon name="user" /></div>
       <div v-if="customer" class="who">
-        <div class="name">{{ customer.nickname }}</div>
+        <div class="name-line">
+          <span class="name">{{ customer.nickname }}</span>
+          <span v-if="member" class="member-tag">本店会员</span>
+        </div>
         <div class="phone">{{ customer.phone }} · 平台通用账号</div>
       </div>
       <div v-else-if="loggedIn" class="who">
@@ -110,8 +143,8 @@ async function logout() {
 
     <main class="main">
       <section class="assets" data-name="Member Assets">
-        <button class="bare asset" type="button" @click="comingSoon">
-          <span class="num">--</span>
+        <button class="bare asset" type="button" data-name="My Points" @click="toPoints">
+          <span class="num">{{ pointsText }}</span>
           <span class="label">我的积分</span>
         </button>
         <button class="bare asset" type="button" @click="comingSoon">
@@ -145,7 +178,7 @@ async function logout() {
           @click="loggedIn ? toAddresses() : toLogin()"
         />
         <van-cell title="我的优惠券" is-link value="敬请期待" @click="comingSoon" />
-        <van-cell title="积分明细" is-link value="敬请期待" @click="comingSoon" />
+        <van-cell title="积分明细" is-link :value="pointsCellValue" @click="toPoints" />
       </van-cell-group>
 
       <div v-if="loggedIn" class="logout">
@@ -223,6 +256,21 @@ async function logout() {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.name-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.member-tag {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--gold);
 }
 .phone {
   font-size: 12px;

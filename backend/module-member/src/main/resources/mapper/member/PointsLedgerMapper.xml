@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 积分流水（mbr_points_ledger）。merchant_id 条件由多租户插件自动加，这里不写。 -->
+<mapper namespace="com.chainstore.member.mapper.PointsLedgerMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.member.model.PointsLedger">
+        <id column="id" property="id"/>
+        <result column="merchant_id" property="merchantId"/>
+        <result column="member_id" property="memberId"/>
+        <result column="change_points" property="changePoints"/>
+        <result column="balance_after" property="balanceAfter"/>
+        <result column="biz_type" property="bizType"/>
+        <result column="biz_no" property="bizNo"/>
+        <result column="remark" property="remark"/>
+        <result column="operator_id" property="operatorId"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, merchant_id, member_id, change_points, balance_after, biz_type, biz_no, remark, operator_id,
+        created_at, updated_at, created_by, updated_by
+    </sql>
+
+    <select id="selectByBiz" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM mbr_points_ledger WHERE biz_type = #{bizType} AND biz_no = #{bizNo}
+    </select>
+
+    <select id="selectByBizForShare" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM mbr_points_ledger
+        WHERE biz_type = #{bizType} AND biz_no = #{bizNo} FOR SHARE
+    </select>
+
+    <select id="selectPageByMember" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM mbr_points_ledger WHERE member_id = #{memberId}
+    </select>
+
+    <select id="selectVisibleByMember" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM mbr_points_ledger
+        WHERE member_id = #{memberId} AND change_points &lt;&gt; 0
+        <if test="beforeId != null">AND id &lt; #{beforeId}</if>
+        ORDER BY id DESC
+        LIMIT #{limit}
+    </select>
+</mapper>

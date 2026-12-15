@@ -3,13 +3,17 @@ package com.chainstore.app.mq;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.chainstore.app.support.IntegrationTest;
+import com.chainstore.auth.api.CustomerLoggedInShop;
 import com.chainstore.common.mq.MqOutbox;
 import com.chainstore.common.mq.MqSender;
+import com.chainstore.common.tenant.MerchantContext;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.apache.rocketmq.client.annotation.RocketMQMessageListener;
@@ -41,6 +45,13 @@ class RocketMqEndToEndTest extends IntegrationTest {
 
     static final String TOPIC = "foundation-e2e";
     static final String GROUP = "foundation-e2e-consumer";
+    /**
+     * 应用里业务监听器订阅的主题和消费组（与 deploy/docker-compose.yml 的 rocketmq-init 一致）。
+     * 开启 MQ 后这些监听器都会启动，RocketMQ 5 要求主题预先存在，所以这里一并建好。
+     */
+    static final List<String> APP_TOPICS = List.of(CustomerLoggedInShop.TOPIC);
+    static final List<String> APP_GROUPS = List.of("member-customer-logged-in-shop");
+
     static final int PROXY_PORT = freePort();
 
     /**
@@ -69,18 +80,33 @@ class RocketMqEndToEndTest extends IntegrationTest {
     }
 
     /**
-     * 建主题和消费组，并等到 namesrv 里能查到主题路由为止。
+     * 建主题和消费组，并等到 namesrv 里能查到全部主题路由为止。
      * 代理就绪时 broker 可能还没向 namesrv 注册完，这时建主题会失败或路由还查不到，所以带重试。
      */
     private static void createTopicAndGroup() throws IOException, InterruptedException {
+        List<String> topics = new ArrayList<>(APP_TOPICS);
+        topics.add(TOPIC);
+        List<String> groups = new ArrayList<>(APP_GROUPS);
+        groups.add(GROUP);
         String last = "";
         for (int attempt = 0; attempt < 60; attempt++) {
-            ROCKETMQ.execInContainer("sh", "mqadmin", "updateTopic", "-n", "localhost:9876", "-c", "DefaultCluster",
-                    "-t", TOPIC, "-a", "+message.type=NORMAL");
-            ROCKETMQ.execInContainer("sh", "mqadmin", "updateSubGroup", "-n", "localhost:9876", "-c", "DefaultCluster", "-g", GROUP);
-            var route = ROCKETMQ.execInContainer("sh", "mqadmin", "topicRoute", "-n", "localhost:9876", "-t", TOPIC);
-            last = route.getStdout() + route.getStderr();
-            if (route.getExitCode() == 0 && route.getStdout().contains("brokerDatas") && route.getStdout().contains("broker-a")) {
+            boolean ready = true;
+            for (String topic : topics) {
+                ROCKETMQ.execInContainer("sh", "mqadmin", "updateTopic", "-n", "localhost:9876", "-c", "DefaultCluster",
+                        "-t", topic, "-a", "+message.type=NORMAL");
+            }
+            for (String group : groups) {
+                ROCKETMQ.execInContainer("sh", "mqadmin", "updateSubGroup", "-n", "localhost:9876", "-c", "DefaultCluster", "-g", group);
+            }
+            for (String topic : topics) {
+                var route = ROCKETMQ.execInContainer("sh", "mqadmin", "topicRoute", "-n", "localhost:9876", "-t", topic);
+                if (route.getExitCode() != 0 || !route.getStdout().contains("brokerDatas") || !route.getStdout().contains("broker-a")) {
+                    last = topic + ": " + route.getStdout() + route.getStderr();
+                    ready = false;
+                    break;
+                }
+            }
+            if (ready) {
                 return;
             }
             Thread.sleep(1000);
@@ -169,5 +195,20 @@ class RocketMqEndToEndTest extends IntegrationTest {
         Awaitility.await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
                 assertThat(jdbc.sql("SELECT status FROM sys_mq_outbox WHERE msg_key IN (?, ?)").params(immediate, delayed)
                         .query(String.class).list()).containsExactly("SENT", "SENT"));
+    }
+
+    /** F8：F4 的登录事件经本地消息表 → 真实 RocketMQ → 会员模块的监听器，顾客自动成为该商户的会员。 */
+    @Test
+    void customerLoginEventMakesTheCustomerAMemberThroughRealRocketMq() {
+        long merchantId = 8401L;
+        long customerId = 84_000_000L + System.nanoTime() % 1_000_000;
+        ensureMerchant(merchantId);
+
+        MerchantContext.runAs(merchantId, () -> tx.executeWithoutResult(s -> outbox.publish(CustomerLoggedInShop.TOPIC, null,
+                CustomerLoggedInShop.TOPIC + ":e2e-" + customerId, new CustomerLoggedInShop(customerId, merchantId))));
+
+        Awaitility.await().atMost(Duration.ofSeconds(60)).untilAsserted(() ->
+                assertThat(jdbc.sql("SELECT COUNT(*) FROM mbr_member WHERE merchant_id = ? AND customer_id = ?")
+                        .params(merchantId, customerId).query(Long.class).single()).isEqualTo(1));
     }
 }

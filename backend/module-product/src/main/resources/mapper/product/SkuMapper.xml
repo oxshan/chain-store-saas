@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- SKU（prd_sku，总部 SKU + 门店副本 SKU）。merchant_id 条件由多租户插件自动加，这里不写。 -->
+<mapper namespace="com.chainstore.product.mapper.SkuMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.product.model.Sku">
+        <id column="id" property="id"/>
+        <result column="merchant_id" property="merchantId"/>
+        <result column="product_id" property="productId"/>
+        <result column="owner_type" property="ownerType"/>
+        <result column="location_id" property="locationId"/>
+        <result column="source_sku_id" property="sourceSkuId"/>
+        <result column="spec_json" property="specJson"/>
+        <result column="spec_text" property="specText"/>
+        <result column="sku_code" property="skuCode"/>
+        <result column="original_price" property="originalPrice"/>
+        <result column="price" property="price"/>
+        <result column="weight_grams" property="weightGrams"/>
+        <result column="status" property="status"/>
+        <result column="deleted" property="deleted"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, merchant_id, product_id, owner_type, location_id, source_sku_id, spec_json, spec_text, sku_code, original_price,
+        price, weight_grams, status, deleted, created_at, updated_at, created_by, updated_by
+    </sql>
+
+    <select id="selectByProductIds" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM prd_sku
+        WHERE deleted = 0 AND product_id IN
+        <foreach collection="productIds" item="pid" open="(" separator="," close=")">#{pid}</foreach>
+        ORDER BY id
+    </select>
+
+    <select id="selectByHqSkuIds" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM prd_sku
+        WHERE owner_type = #{ownerType} AND location_id = #{locationId} AND deleted = 0 AND
+        <choose>
+            <when test="ownerType.name() == 'HQ'">id</when>
+            <otherwise>source_sku_id</otherwise>
+        </choose>
+        IN <foreach collection="hqSkuIds" item="sid" open="(" separator="," close=")">#{sid}</foreach>
+    </select>
+</mapper>

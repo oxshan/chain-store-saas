@@ -8,15 +8,19 @@ import type { MerchantOption } from '@/types/merchantAuth'
 import { ROLE_LABELS } from '@/utils/staff'
 import { useMerchantContextStore } from '@/stores/useMerchantContextStore'
 import { planExpiredNotice } from '@/utils/format'
-import { MERCHANT_NAV, visibleNav } from './merchantNav'
+import { MERCHANT_NAV, type NavItem, visibleNav } from './merchantNav'
 
 // 商户后台的框架：左侧一级导航 + 二级菜单 + 顶栏。菜单按 /me/context 的权限点过滤（路由守卫已加载上下文）。
 const route = useRoute()
 const router = useRouter()
 const store = useMerchantContextStore()
 
+function isItemActive(item: NavItem) {
+  return item.name === route.name || (!!item.match && typeof route.name === 'string' && item.match.includes(route.name))
+}
+
 const groups = computed(() => visibleNav(MERCHANT_NAV, store.can))
-const activeGroup = computed(() => groups.value.find((g) => g.items.some((i) => i.name === route.name)) ?? groups.value[0])
+const activeGroup = computed(() => groups.value.find((g) => g.items.some((i) => isItemActive(i))) ?? groups.value[0])
 const context = computed(() => store.context)
 const roleLabel = computed(() => (context.value ? ROLE_LABELS[context.value.staff.role] : ''))
 /** 店长 / 店员只能在本店之间切换；只有一家可访问的门店时固定显示 */
@@ -97,7 +101,7 @@ function onUserCommand(command: string) {
         :key="item.name"
         type="button"
         class="submenu-item"
-        :class="{ active: item.name === route.name }"
+        :class="{ active: isItemActive(item) }"
         @click="go(item.name)"
       >
         {{ item.label }}

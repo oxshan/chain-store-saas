@@ -107,7 +107,7 @@
 | 列 | 类型 | 说明 |
 |---|---|---|
 | phone | VARCHAR(20) | UK |
-| password_hash | VARCHAR(100) | |
+| password_hash | VARCHAR(100) | 可空：NULL = 尚未设置密码（入驻审核通过时创建的老板账号，首次由短信验证码登录后设置，见 F2） |
 | name | VARCHAR(64) | |
 | status | VARCHAR(32) | ACTIVE / DISABLED |
 

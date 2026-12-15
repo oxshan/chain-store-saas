@@ -4,7 +4,6 @@ import com.chainstore.auth.api.AuthErrorCode;
 import com.chainstore.common.error.BizException;
 import com.chainstore.common.sms.SmsSendException;
 import com.chainstore.common.sms.SmsService;
-import com.chainstore.common.sms.SmsTemplate;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -139,7 +138,7 @@ public class VerificationCodeService {
                 "expireAt", Long.toString(nowMillis + properties.ttl().toMillis())));
         redis.expire(codeKey, properties.ttl().plusSeconds(60));
         try {
-            sms.send(phone, scene.name(), SmsTemplate.LOGIN_CODE,
+            sms.send(phone, scene.name(), scene.template(),
                     Map.of("code", code, "minutes", Long.toString(properties.ttl().toMinutes())));
         } catch (SmsSendException e) {
             // 没发出去：验证码作废，并放开发送间隔让用户可以马上重试（当日次数仍然计入，防止借失败刷通道）

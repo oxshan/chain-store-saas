@@ -88,6 +88,9 @@ chainstore:
       callback-url: ${LOGISTICS_CALLBACK_URL:http://localhost:8080/api/callback/v1/logistics/kuaidi100}
       callback-salt: ${LOGISTICS_CALLBACK_SALT:}
   security:
+    # 免登录的接口（/api/mall/**、/api/callback/** 已默认放行）
+    public-paths:
+      - /api/platform/v1/auth/login
     jwt:
       # 三端密钥必须不同，各至少 32 字节；没有默认值，缺失时启动失败
       platform:
@@ -99,3 +102,19 @@ chainstore:
       customer:
         secret: ${JWT_CUSTOMER_SECRET:}
         ttl: 30d
+  platform:
+    # 初始平台管理员：启动时这个账号不存在就创建（已存在时不改密码）。留空 = 不创建
+    bootstrap-admin:
+      username: ${PLATFORM_ADMIN_USERNAME:}
+      password: ${PLATFORM_ADMIN_PASSWORD:}
+  storage:
+    # 对象存储（缤纷云 Bitiful，S3 兼容）。access-key 留空 = 不启用：营业执照等上传接口返回「文件服务暂不可用」
+    endpoint: ${BITIFUL_ENDPOINT:https://s3.bitiful.net}
+    region: ${BITIFUL_REGION:cn-east-1}
+    access-key: ${BITIFUL_ACCESS_KEY:}
+    secret-key: ${BITIFUL_SECRET_KEY:}
+    public-bucket: ${BITIFUL_PUBLIC_BUCKET:}
+    private-bucket: ${BITIFUL_PRIVATE_BUCKET:}
+  dev:
+    # 仅 dev profile：为这些商户打印测试 token（逗号分隔的商户 ID），见 DevTokenPrinter
+    merchant-ids: ${DEV_MERCHANT_IDS:}

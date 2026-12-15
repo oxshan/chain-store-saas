@@ -20,6 +20,10 @@ public record SmsTemplate(String code, String content, Set<String> sensitivePara
     public static final SmsTemplate LOGIN_CODE = new SmsTemplate(
             "LOGIN_CODE", "您的登录验证码是 ${code}，${minutes} 分钟内有效，请勿泄露给他人。", Set.of("code"));
 
+    /** 通用验证码（登录以外的手机号验证）。参数：code（验证码）、minutes（有效分钟数）。 */
+    public static final SmsTemplate VERIFY_CODE = new SmsTemplate(
+            "VERIFY_CODE", "您的验证码是 ${code}，${minutes} 分钟内有效，请勿泄露给他人。", Set.of("code"));
+
     private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{([A-Za-z0-9_]+)}");
 
     public SmsTemplate {

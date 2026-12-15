@@ -1,38 +1,35 @@
-package com.chainstore.platform.internal;
+package com.chainstore.auth.internal;
 
-import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.chainstore.common.data.BaseEntity;
 
-/**
- * {@code plat_merchant} 的只读投影：只有按 shopCode 解析店铺需要的列。
- * 商户的完整实体与管理功能在 F1（platform-merchant）实现，届时可以把这里并进去。
- */
-@TableName("plat_merchant")
-public class ShopEntry {
+/** 员工账号（平台级：一个手机号一个账号，可属于多个商户）。 */
+@TableName("auth_staff_account")
+public class StaffAccount extends BaseEntity {
 
-    @TableId
-    private Long id;
-    private String shopCode;
+    private String phone;
+    /** bcrypt；null = 尚未设置密码 */
+    private String passwordHash;
     private String name;
     private String status;
     @TableLogic
     private Boolean deleted;
 
-    public Long getId() {
-        return id;
+    public String getPhone() {
+        return phone;
     }
 
-    public void setId(Long id) {
-        this.id = id;
+    public void setPhone(String phone) {
+        this.phone = phone;
     }
 
-    public String getShopCode() {
-        return shopCode;
+    public String getPasswordHash() {
+        return passwordHash;
     }
 
-    public void setShopCode(String shopCode) {
-        this.shopCode = shopCode;
+    public void setPasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
     }
 
     public String getName() {

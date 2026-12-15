@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 优惠券模板（mkt_coupon_template）。merchant_id 由多租户插件自动注入，不在此处手写。 -->
+<mapper namespace="com.chainstore.marketing.mapper.CouponTemplateMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.marketing.model.CouponTemplate">
+        <id column="id" property="id"/>
+        <result column="merchant_id" property="merchantId"/>
+        <result column="name" property="name"/>
+        <result column="type" property="type"/>
+        <result column="threshold_amount" property="thresholdAmount"/>
+        <result column="discount_amount" property="discountAmount"/>
+        <result column="discount_rate" property="discountRate"/>
+        <result column="max_discount_amount" property="maxDiscountAmount"/>
+        <result column="store_scope" property="storeScope"/>
+        <result column="product_scope" property="productScope"/>
+        <result column="valid_type" property="validType"/>
+        <result column="valid_start" property="validStart"/>
+        <result column="valid_end" property="validEnd"/>
+        <result column="valid_days" property="validDays"/>
+        <result column="total_qty" property="totalQty"/>
+        <result column="issued_qty" property="issuedQty"/>
+        <result column="per_customer_limit" property="perCustomerLimit"/>
+        <result column="status" property="status"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, merchant_id, name, type, threshold_amount, discount_amount, discount_rate, max_discount_amount,
+        store_scope, product_scope, valid_type, valid_start, valid_end, valid_days,
+        total_qty, issued_qty, per_customer_limit, status,
+        created_at, updated_at, created_by, updated_by
+    </sql>
+
+    <select id="selectTemplatePage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM mkt_coupon_template
+        <where>
+            <if test="status != null and status != ''">
+                AND status = #{status}
+            </if>
+            <if test="type != null and type != ''">
+                AND type = #{type}
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND name LIKE CONCAT('%', #{keyword}, '%')
+            </if>
+        </where>
+    </select>
+
+    <select id="selectByIdForUpdate" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM mkt_coupon_template
+        WHERE id = #{id}
+        FOR UPDATE
+    </select>
+
+    <update id="incrementIssuedQty">
+        UPDATE mkt_coupon_template
+        SET issued_qty = issued_qty + 1,
+            updated_at = #{now}
+        WHERE id = #{id}
+          AND status = 'ACTIVE'
+          AND issued_qty &lt; total_qty
+    </update>
+
+    <update id="updateStatusToStopped">
+        UPDATE mkt_coupon_template
+        SET status = 'STOPPED',
+            updated_at = #{now}
+        WHERE id = #{id}
+          AND status = 'ACTIVE'
+    </update>
+
+    <select id="selectClaimable" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM mkt_coupon_template
+        WHERE status = 'ACTIVE'
+          AND issued_qty &lt; total_qty
+          AND (valid_type = 'RELATIVE' OR valid_end &gt;= #{now})
+        ORDER BY id DESC
+    </select>
+
+    <select id="selectByIdList" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM mkt_coupon_template
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+</mapper>

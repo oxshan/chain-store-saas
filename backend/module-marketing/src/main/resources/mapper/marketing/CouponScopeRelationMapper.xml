@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 优惠券适用范围关联（mkt_coupon_scope_relation）。merchant_id 由多租户插件自动注入。 -->
+<mapper namespace="com.chainstore.marketing.mapper.CouponScopeRelationMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.marketing.model.CouponScopeRelation">
+        <id column="id" property="id"/>
+        <result column="merchant_id" property="merchantId"/>
+        <result column="template_id" property="templateId"/>
+        <result column="scope_type" property="scopeType"/>
+        <result column="target_id" property="targetId"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, merchant_id, template_id, scope_type, target_id,
+        created_at, updated_at, created_by, updated_by
+    </sql>
+
+    <select id="selectByTemplateId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM mkt_coupon_scope_relation
+        WHERE template_id = #{templateId}
+        ORDER BY id ASC
+    </select>
+
+    <select id="selectByTemplateIds" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM mkt_coupon_scope_relation
+        WHERE template_id IN
+        <foreach collection="templateIds" item="tid" open="(" separator="," close=")">#{tid}</foreach>
+        ORDER BY id ASC
+    </select>
+
+    <delete id="deleteByTemplateId">
+        DELETE FROM mkt_coupon_scope_relation
+        WHERE template_id = #{templateId}
+    </delete>
+</mapper>

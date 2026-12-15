@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<style>
+  :root {
+    --brand: #E8432E;
+    --brand-start: #F4664A;
+    --brand-soft: #FDEDEA;
+    --gold: #F7B500;
+    --warn: #D25F00;
+    --warn-soft: #FFF8E6;
+    --text: #1F2329;
+    --text2: #4E5969;
+    --sub: #86909C;
+    --line: #E5E6EB;
+    --bg: #F2F3F5;
+    --card: #FFFFFF;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 375px;
+    background: #E8EAEE;
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .status-bar {
+    height: 44px;
+    padding: 0 20px;
+    background: var(--card);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .nav-bar {
+    height: 44px;
+    padding: 0 14px;
+    background: var(--card);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--line);
+  }
+  .nav-side { width: 44px; display: flex; align-items: center; }
+  .nav-title { font-size: 16px; font-weight: 600; }
+  .wrap {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .sheet-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text2);
+    padding: 0 4px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .sheet {
+    background: var(--card);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 6px 20px rgba(31, 35, 41, 0.12);
+  }
+  .sheet-head {
+    height: 48px;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--line);
+  }
+  .sheet-title { font-size: 15px; font-weight: 700; }
+  .sheet-close { color: var(--sub); font-size: 18px; }
+  .notice-bar {
+    background: var(--warn-soft);
+    color: var(--warn);
+    padding: 8px 14px;
+    font-size: 11px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .slot-body {
+    display: flex;
+    min-height: 248px;
+  }
+  .date-col {
+    width: 116px;
+    background: #F7F8FA;
+    border-right: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+  }
+  .date-item {
+    padding: 12px 10px;
+    font-size: 12px;
+    color: var(--text2);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    border-left: 3px solid transparent;
+  }
+  .date-item.active {
+    background: var(--card);
+    color: var(--brand);
+    font-weight: 600;
+    border-left-color: var(--brand);
+  }
+  .date-item.disabled {
+    color: #B9C0CB;
+    background: #F2F3F5;
+  }
+  .date-sub { font-size: 10px; color: var(--sub); font-weight: 400; }
+  .date-item.active .date-sub { color: var(--brand); }
+  .time-col {
+    flex: 1;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .time-item {
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+  }
+  .time-item.active {
+    background: var(--brand-soft);
+    border-color: var(--brand);
+    color: var(--brand);
+    font-weight: 600;
+  }
+  .time-item.disabled {
+    background: #F7F8FA;
+    border-color: #EBEDF0;
+    color: #B9C0CB;
+  }
+  .time-badge {
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 10px;
+  }
+  .tb-full { background: #EBEDF0; color: var(--sub); }
+  .tb-sel { background: var(--brand); color: #fff; font-weight: 600; }
+  .tb-ok { background: #F2F3F5; color: var(--text2); }
+
+  .sheet-foot {
+    padding: 10px 14px 14px;
+    border-top: 1px solid var(--line);
+  }
+  .btn-primary {
+    height: 40px;
+    border-radius: 20px;
+    background: linear-gradient(90deg, var(--brand-start), var(--brand));
+    color: #FFFFFF;
+    font-size: 14px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .c-tabs {
+    display: flex;
+    border-bottom: 1px solid var(--line);
+    height: 42px;
+  }
+  .c-tab {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    color: var(--text2);
+    position: relative;
+  }
+  .c-tab.active {
+    color: var(--brand);
+    font-weight: 600;
+  }
+  .c-tab.active::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    width: 32px;
+    height: 2.5px;
+    border-radius: 2px;
+    background: var(--brand);
+  }
+  .c-list {
+    padding: 12px;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .c-card {
+    background: var(--card);
+    border-radius: 10px;
+    display: flex;
+    overflow: hidden;
+    border: 1px solid transparent;
+  }
+  .c-card.selected { border-color: var(--brand); }
+  .c-left {
+    width: 88px;
+    background: linear-gradient(135deg, #F4664A, #E8432E);
+    color: #fff;
+    padding: 12px 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .c-left.gray { background: #C9CDD4; }
+  .c-amt { font-size: 22px; font-weight: 800; line-height: 1; }
+  .c-amt small { font-size: 11px; font-weight: 600; }
+  .c-cond { font-size: 10px; margin-top: 4px; opacity: 0.92; }
+  .c-mid {
+    flex: 1;
+    padding: 10px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .c-title { font-size: 13px; font-weight: 600; color: var(--text); }
+  .c-sub { font-size: 11px; color: var(--sub); }
+  .c-reason {
+    font-size: 11px;
+    color: var(--brand);
+    background: var(--brand-soft);
+    padding: 3px 7px;
+    border-radius: 4px;
+    align-self: flex-start;
+  }
+  .c-radio {
+    width: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .r-circle {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 1.5px solid #C9CDD4;
+  }
+  .r-circle.checked {
+    background: var(--brand);
+    border-color: var(--brand);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .c-divider {
+    font-size: 11px;
+    color: var(--sub);
+    padding: 2px 2px 0;
+  }
+  .anno-footer {
+    background: #1D2129;
+    border-top: 2px solid var(--brand);
+    padding: 10px 14px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .anno-title { font-size: 11px; font-weight: 600; color: var(--gold); }
+  .anno-text { font-size: 11px; color: #E5E6EB; line-height: 16px; }
+</style>
+<style data-cape-tokens>
+:root {
+  --purple: #7A4BB0;
+  --success: #00A870;
+  --warning: #F59A00;
+  --danger: #E8432E;
+  --link: #1677FF;
+  --brand-primary: #E86318;
+  --brand-dark: #C2410C;
+  --brand-light: #FFF0E3;
+  --bg-page: #FDF8F3;
+  --text-primary: #2B1B12;
+  --text-secondary: #6E5648;
+  --text-muted: #9C8476;
+  --border-line: #F1E6DC;
+  --bg-card: #FFFFFF;
+  --price-red: #EE0A24;
+  --warn-orange: #FF8917;
+  --text-2: #646566;
+  --text-3: #969799;
+  --border: #EBEDF0;
+  --h5-brand: #E8432E;
+  --h5-brand-start: #F4664A;
+  --h5-brand-soft: #FDEDEA;
+  --h5-brand-border: #F7C6BE;
+  --h5-gold: #F7B500;
+  --h5-text: #1F2329;
+  --h5-text2: #4E5969;
+  --h5-sub: #86909C;
+  --h5-line: #E5E6EB;
+  --h5-bg: #F2F3F5;
+  --h5-surface: #F7F8FA;
+  --h5-card: #FFFFFF;
+  --h5-success: #00A870;
+  --h5-success-soft: #E8FFF3;
+  --h5-warn: #D25F00;
+  --h5-warn-soft: #FFF8E6;
+}
+</style>
+</head>
+<body>
+  <div class="status-bar" data-name="Status Bar"><span>9:41</span><span>5G</span></div>
+  <div class="nav-bar" data-name="Nav Bar">
+    <div class="nav-side"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></div>
+    <div class="nav-title">确认订单 · 底部弹层组</div>
+    <div class="nav-side"></div>
+  </div>
+
+  <div class="wrap">
+    <div class="sheet-label"><span>弹层 A：选择自提日期与时段（F11 自提态）</span><span>静安寺烘焙坊</span></div>
+    <div class="sheet" data-name="Pickup Slot Bottom Sheet">
+      <div class="sheet-head">
+        <span class="sheet-title">选择预约取货时间</span>
+        <span class="sheet-close">×</span>
+      </div>
+      <div class="notice-bar">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <span>含预订商品（需提前 4 小时），今日最早可取时间 14:00</span>
+      </div>
+      <div class="slot-body">
+        <div class="date-col">
+          <div class="date-item active">
+            <span>今天 12/15</span>
+            <span class="date-sub">周二 · 可预约</span>
+          </div>
+          <div class="date-item">
+            <span>明天 12/16</span>
+            <span class="date-sub">周三 · 可预约</span>
+          </div>
+          <div class="date-item">
+            <span>后天 12/17</span>
+            <span class="date-sub">周四 · 可预约</span>
+          </div>
+          <div class="date-item disabled">
+            <span>周五 12/18</span>
+            <span class="date-sub">门店店休不可约</span>
+          </div>
+        </div>
+        <div class="time-col">
+          <div class="time-item disabled">
+            <span>10:00 – 12:00</span>
+            <span class="time-badge tb-full">已满额</span>
+          </div>
+          <div class="time-item disabled">
+            <span>12:00 – 14:00</span>
+            <span class="time-badge tb-full">不可选</span>
+          </div>
+          <div class="time-item active">
+            <span>14:00 – 16:00</span>
+            <span class="time-badge tb-sel">剩 3 席 · 已选</span>
+          </div>
+          <div class="time-item">
+            <span>16:00 – 18:00</span>
+            <span class="time-badge tb-ok">剩 8 席</span>
+          </div>
+          <div class="time-item">
+            <span>18:00 – 20:00</span>
+            <span class="time-badge tb-ok">剩 12 席</span>
+          </div>
+        </div>
+      </div>
+      <div class="sheet-foot">
+        <div class="btn-primary">确认选择（今天 14:00–16:00）</div>
+      </div>
+    </div>
+
+    <div class="sheet-label"><span>弹层 B：选择优惠券（F11 单选，一单限用 1 张）</span><span>实付满减后 ¥218</span></div>
+    <div class="sheet" data-name="Coupon Picker Bottom Sheet">
+      <div class="sheet-head">
+        <span class="sheet-title">选择优惠券</span>
+        <span class="sheet-close">×</span>
+      </div>
+      <div class="c-tabs">
+        <div class="c-tab active">可用优惠券 (2)</div>
+        <div class="c-tab">不可用优惠券 (1)</div>
+      </div>
+      <div class="c-list">
+        <div class="c-card selected" data-name="Available Coupon Selected">
+          <div class="c-left">
+            <div class="c-amt"><small>¥</small>30</div>
+            <div class="c-cond">满200可用</div>
+          </div>
+          <div class="c-mid">
+            <div class="c-title">烘焙专享券（推荐最优）</div>
+            <div class="c-sub">全部门店 · 生日蛋糕/手工千层</div>
+            <div class="c-sub">有效期至 2026.12.30</div>
+          </div>
+          <div class="c-radio">
+            <div class="r-circle checked">
+              <svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2.2 6.2L4.8 8.8L9.8 3.4" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="c-card" data-name="Available Coupon 2">
+          <div class="c-left">
+            <div class="c-amt">8.8<small>折</small></div>
+            <div class="c-cond">最高减¥50</div>
+          </div>
+          <div class="c-mid">
+            <div class="c-title">生日蛋糕 8.8 折券</div>
+            <div class="c-sub">静安寺 / 新天地 · 本单可减 ¥26.16</div>
+            <div class="c-sub">有效期至 2026.12.31</div>
+          </div>
+          <div class="c-radio"><div class="r-circle"></div></div>
+        </div>
+
+        <div class="c-divider">不可用优惠券 Tab 示意（展示具体原因）</div>
+        <div class="c-card" data-name="Unavailable Coupon">
+          <div class="c-left gray">
+            <div class="c-amt"><small>¥</small>50</div>
+            <div class="c-cond">满250可用</div>
+          </div>
+          <div class="c-mid">
+            <div class="c-title" style="color:#86909C;">圣诞礼盒大额满减券</div>
+            <div class="c-reason">不可用原因：还差 ¥32.00 达到满减门槛</div>
+          </div>
+          <div class="c-radio"></div>
+        </div>
+      </div>
+      <div class="sheet-foot">
+        <div class="btn-primary">确认使用（已选 1 张，立减 ¥30.00）</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="anno-footer" data-name="Flow Annotation">
+    <div class="anno-title">跳转关系 · 05b 确认订单·自提时段与选券弹层</div>
+    <div class="anno-text">触发：05 确认订单点击「取货时间」弹出弹层 A；点击「优惠券」弹出弹层 B｜确认后关闭弹层并实时重算 05 订单合计</div>
+  </div>
+</body>
+</html>

@@ -6,7 +6,6 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import org.slf4j.Logger;
@@ -50,22 +49,21 @@ public class CallLogFilter extends OncePerRequestFilter {
             wrapper.copyBodyToResponse();
             try {
                 String path = request.getRequestURI();
-                callLogService.record(APIS.getOrDefault(path, path), decode(request.getQueryString()), request.getRemoteAddr(), body, durationMs);
+                callLogService.record(APIS.getOrDefault(path, path), describeParams(request), request.getRemoteAddr(), body, durationMs);
             } catch (RuntimeException e) {
                 log.warn("记录调用失败", e);
             }
         }
     }
 
-    /** 查询串解码后再记录，网页上好看。 */
-    private static String decode(String query) {
-        if (query == null) {
-            return "";
-        }
-        try {
-            return URLDecoder.decode(query, StandardCharsets.UTF_8);
-        } catch (IllegalArgumentException e) {
-            return query;
-        }
+    /** 参数按 "名=值" 用 & 连接（值是解码后的原文，网页上好看）。 */
+    private static String describeParams(HttpServletRequest request) {
+        StringBuilder sb = new StringBuilder();
+        request.getParameterMap().forEach((name, values) -> {
+            for (String value : values) {
+                sb.append(sb.isEmpty() ? "" : "&").append(name).append('=').append(value);
+            }
+        });
+        return sb.toString();
     }
 }

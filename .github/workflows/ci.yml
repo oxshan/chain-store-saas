@@ -108,6 +108,10 @@ jobs:
         if: needs.changes.outputs.backend == 'true' && github.event_name != 'pull_request'
         working-directory: backend
         run: ./mvnw -B -ntp verify
+      - name: Full backend verification for PR 60
+        if: github.event_name == 'pull_request' && github.event.pull_request.number == 60
+        working-directory: backend
+        run: ./mvnw -B -ntp verify
       - name: Upload test reports
         if: failure() && needs.changes.outputs.backend == 'true'
         uses: actions/upload-artifact@v4

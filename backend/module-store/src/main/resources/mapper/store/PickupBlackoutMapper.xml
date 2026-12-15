@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 多租户插件给 store_pickup_blackout 自动加 merchant_id 条件 -->
+<mapper namespace="com.chainstore.store.mapper.PickupBlackoutMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.store.model.PickupBlackout">
+        <id column="id" property="id"/>
+        <result column="merchant_id" property="merchantId"/>
+        <result column="location_id" property="locationId"/>
+        <result column="blackout_date" property="blackoutDate"/>
+        <result column="reason" property="reason"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, merchant_id, location_id, blackout_date, reason,
+        created_at, updated_at, created_by, updated_by
+    </sql>
+
+    <select id="selectByLocationId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM store_pickup_blackout
+        WHERE location_id = #{locationId}
+        ORDER BY blackout_date, id
+    </select>
+
+    <select id="selectByLocationAndDateRange" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM store_pickup_blackout
+        WHERE location_id = #{locationId}
+          AND blackout_date &gt;= #{startDate}
+          AND blackout_date &lt;= #{endDate}
+        ORDER BY blackout_date
+    </select>
+
+    <select id="selectByLocationAndDate" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM store_pickup_blackout
+        WHERE location_id = #{locationId}
+          AND blackout_date = #{blackoutDate}
+        LIMIT 1
+    </select>
+
+    <delete id="deleteByIdAndLocationId">
+        DELETE FROM store_pickup_blackout
+        WHERE id = #{id}
+          AND location_id = #{locationId}
+    </delete>
+</mapper>

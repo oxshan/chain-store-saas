@@ -3,7 +3,7 @@
 <!-- 多租户插件给 store_location 自动加 merchant_id 条件 -->
 <mapper namespace="com.chainstore.store.mapper.ShopSetupLocationMapper">
 
-    <resultMap id="BaseResultMap" type="com.chainstore.store.internal.Location">
+    <resultMap id="BaseResultMap" type="com.chainstore.store.model.Location">
         <id column="id" property="id"/>
         <result column="merchant_id" property="merchantId"/>
         <result column="type" property="type"/>

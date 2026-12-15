@@ -359,6 +359,20 @@ class SchemaAndDocsTest extends IntegrationTest {
     }
 
     @Test
+    void cartDocumentsAllOperationsAndRequiredWriteKeys() throws Exception {
+        JsonNode paths = docs("mall").get("paths");
+        String cart = "/api/mall/v1/{shopCode}/cart";
+        assertThat(paths.get(cart).has("get")).isTrue();
+        for (String operation : List.of("post /items", "put /items/{id}", "delete /items/{id}",
+                "patch /selection", "post /items/clear-invalid")) {
+            String[] parts = operation.split(" ");
+            JsonNode params = paths.get(cart + parts[1]).get(parts[0]).get("parameters");
+            assertThat(params.values()).anyMatch(parameter -> parameter.get("name").asString().equals("Idempotency-Key")
+                    && parameter.get("in").asString().equals("header") && parameter.get("required").asBoolean());
+        }
+    }
+
+    @Test
     void openApiIsGroupedByPlatformMerchantAndMall() throws Exception {
         JsonNode platform = docs("platform").get("paths");
         JsonNode merchant = docs("merchant").get("paths");

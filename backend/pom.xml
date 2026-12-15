@@ -177,7 +177,7 @@
                     <artifactId>maven-compiler-plugin</artifactId>
                     <configuration>
                         <parameters>true</parameters>
-                        <!-- JDK 23 起不再默认执行 classpath 上的注解处理器，Lombok 需要显式声明（CONVENTIONS 1.5） -->
+                        <!-- JDK 23+ 默认不再自动发现注解处理器，需要显式声明（CONVENTIONS 1.5：DTO / BO / 实体用 Lombok） -->
                         <annotationProcessorPaths>
                             <path>
                                 <groupId>org.projectlombok</groupId>

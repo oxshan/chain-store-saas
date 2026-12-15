@@ -10,6 +10,7 @@
 | 平台后台 | `/api/platform/v1/...` | admin-web（平台入口） | 平台 token |
 | 商户后台 | `/api/merchant/v1/...` | admin-web（商户入口） | 商户 token（含 merchantId、可访问门店） |
 | C 端 | `/api/mall/v1/{shopCode}/...` | mall-h5 | 顾客 token（可选，浏览类接口免登录） |
+| C 端平台级 | `/api/mall/v1/<资源>`（不带 shopCode） | mall-h5 | 与具体店铺无关的接口，**仅限白名单**：`merchant-applications`（入驻申请与进度查询）、`regions`（行政区划）、`logistics-companies`（物流公司）。新增需架构师确认并加入 `SchemaAndDocsTest` 白名单 |
 | 回调 | `/api/callback/v1/...` | 支付、物流等第三方 | 签名校验 |
 
 - 资源用复数名词、kebab-case：`/api/merchant/v1/products/{id}/skus`。

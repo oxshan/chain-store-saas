@@ -24,6 +24,11 @@
             <groupId>com.chainstore</groupId>
             <artifactId>module-platform</artifactId>
         </dependency>
+        <!-- store.api.LocationQueryApi：员工可访问门店的名称、校验分配的门店属于本商户 -->
+        <dependency>
+            <groupId>com.chainstore</groupId>
+            <artifactId>module-store</artifactId>
+        </dependency>
 
         <dependency>
             <groupId>org.springframework.boot</groupId>

@@ -7,9 +7,9 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** F1 用到的最小实现：审核通过时创建老板。登录、员工管理、门店范围权限由 F2 在此基础上扩展。 */
+/** 员工账号：审核通过时创建老板（F1），按手机号查找或新建账号（F2 员工管理复用）。 */
 @Service
-class StaffAccountService implements MerchantOpenedListener {
+public class StaffAccountService implements MerchantOpenedListener {
 
     private static final String ACTIVE = "ACTIVE";
     private static final String ROLE_OWNER = "OWNER";
@@ -60,7 +60,13 @@ class StaffAccountService implements MerchantOpenedListener {
         return staff.selectOne(Wrappers.<MerchantStaff>lambdaQuery().eq(MerchantStaff::getAccountId, accountId));
     }
 
-    private long findOrCreateAccount(String phone, String name) {
+    /**
+     * 按手机号找到员工账号，没有就新建一个未设置密码的账号（账号是平台级的，一个手机号可属于多个商户）。
+     * 已有账号时不改它的姓名。不要在长事务里调用：并发新建时靠唯一索引 uk_phone 兜底后重新查。
+     *
+     * @return 账号 ID
+     */
+    public long findOrCreateAccount(String phone, String name) {
         StaffAccount found = findAccount(phone);
         if (found != null) {
             return found.getId();
@@ -78,7 +84,7 @@ class StaffAccountService implements MerchantOpenedListener {
         return account.getId();
     }
 
-    private StaffAccount findAccount(String phone) {
+    public StaffAccount findAccount(String phone) {
         return accounts.selectOne(Wrappers.<StaffAccount>lambdaQuery().eq(StaffAccount::getPhone, phone));
     }
 }

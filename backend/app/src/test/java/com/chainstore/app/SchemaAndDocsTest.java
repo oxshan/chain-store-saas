@@ -47,7 +47,8 @@ class SchemaAndDocsTest extends IntegrationTest {
                 "V202612151830__common_create_region.sql",
                 "V202612151831__common_init_region_data.sql",
                 "V202612151832__common_create_sms_log.sql",
-                "V202612151833__auth_create_customer.sql");
+                "V202612151833__auth_create_customer.sql",
+                "V202612152000__auth_create_staff_location_relation.sql");
     }
 
     @Test

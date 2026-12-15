@@ -15,14 +15,16 @@ describe('visibleNav', () => {
     expect(labels(OWNER)).toEqual([
       ['概况', ['经营概况']],
       ['员工', ['员工管理']],
+      ['会员', ['会员列表']],
       ['设置', ['运费模板', '修改密码']],
     ])
   })
 
-  it('hides shop settings from store managers but keeps staff', () => {
+  it('hides shop settings from store managers but keeps staff and read-only members', () => {
     expect(labels(MANAGER)).toEqual([
       ['概况', ['经营概况']],
       ['员工', ['员工管理']],
+      ['会员', ['会员列表']],
       ['设置', ['修改密码']],
     ])
   })

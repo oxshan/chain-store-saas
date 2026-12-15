@@ -51,7 +51,7 @@ const platformRoutes: RouteRecordRaw[] = [
   },
 ]
 
-// 商户后台：登录与业务页面在 F2 及之后的功能分支实现
+// 商户后台：登录在 F2 实现；业务页面挂在 MerchantLayout 下，随各功能分支加入
 const merchantRoutes: RouteRecordRaw[] = [
   {
     path: '/merchant/login',
@@ -62,10 +62,16 @@ const merchantRoutes: RouteRecordRaw[] = [
   },
   {
     path: '/merchant',
-    name: 'merchant-home',
-    component: () => import('@/views/HomePlaceholder.vue'),
-    props: { portal: 'merchant', title: '商户后台' },
+    component: () => import('@/layouts/MerchantLayout.vue'),
     meta: { portal: 'merchant' },
+    children: [
+      { path: '', name: 'merchant-home', component: () => import('@/views/merchant/MerchantHome.vue') },
+      {
+        path: 'freight-templates',
+        name: 'merchant-freight-templates',
+        component: () => import('@/views/freight/FreightTemplates.vue'),
+      },
+    ],
   },
 ]
 

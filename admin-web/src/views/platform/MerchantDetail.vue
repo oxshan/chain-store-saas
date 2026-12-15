@@ -2,7 +2,7 @@
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { platformApi, type MerchantDetail, type PlanAssignment } from '@/api/platform'
+import { platformApi, type AuditLog, type MerchantDetail, type PlanAssignment } from '@/api/platform'
 import {
   BUSINESS_MODE_LABEL,
   INVENTORY_MODE_LABEL,
@@ -65,6 +65,14 @@ async function resume() {
     return
   }
   detail.value = await platformApi.resume(props.id).catch(() => detail.value)
+}
+
+function actorLabel(log: AuditLog): string {
+  if (log.actorType === 'PLATFORM') {
+    return log.actorName ?? '平台管理员'
+  }
+  // 重新提交是申请人自己在 H5 上操作的（免登录，没有操作人 ID）
+  return log.action === 'APPLICATION_RESUBMIT' ? '申请人' : '系统'
 }
 
 function percent(used: number | null, max: number | null): number {
@@ -169,7 +177,7 @@ watch(() => props.id, load)
           </el-table-column>
           <el-table-column label="操作人" width="140">
             <template #default="{ row }">
-              {{ row.actorType === 'PLATFORM' ? (row.actorName ?? '平台管理员') : row.actorType === 'SYSTEM' ? '系统' : '申请人' }}
+              {{ actorLabel(row) }}
             </template>
           </el-table-column>
           <el-table-column label="操作动作" width="180">

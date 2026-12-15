@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<style>
+  :root {
+    --brand: #E8432E;
+    --brand-start: #F4664A;
+    --brand-soft: #FDEDEA;
+    --warn: #D25F00;
+    --warn-soft: #FFF8E6;
+    --gold: #F7B500;
+    --text: #1F2329;
+    --text2: #4E5969;
+    --sub: #86909C;
+    --line: #E5E6EB;
+    --bg: #F2F3F5;
+    --card: #FFFFFF;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 375px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .status-bar {
+    height: 44px;
+    padding: 0 20px;
+    background: var(--card);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .nav-bar {
+    height: 44px;
+    padding: 0 14px;
+    background: var(--card);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--line);
+  }
+  .nav-side { width: 44px; display: flex; align-items: center; }
+  .nav-title { font-size: 16px; font-weight: 600; }
+  .content {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .card {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .card-title { font-size: 14px; font-weight: 600; }
+  .type-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .type-opt {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    background: #F7F8FA;
+  }
+  .type-opt.active {
+    border-color: var(--brand);
+    background: var(--brand-soft);
+  }
+  .type-name { font-size: 13px; font-weight: 600; color: var(--text); }
+  .type-opt.active .type-name { color: var(--brand); }
+  .type-sub { font-size: 10px; color: var(--sub); line-height: 14px; }
+  .type-opt.active .type-sub { color: #9E2A1C; }
+
+  .item-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .item-row:last-child { border-bottom: none; padding-bottom: 0; }
+  .chk {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 1.5px solid #C9CDD4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .chk.on { background: var(--brand); border-color: var(--brand); }
+  .thumb {
+    width: 52px;
+    height: 52px;
+    border-radius: 8px;
+    background: #FFF4F1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .i-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .i-name { font-size: 13px; font-weight: 600; }
+  .i-spec { font-size: 11px; color: var(--sub); }
+  .i-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 2px;
+  }
+  .i-price { font-size: 12px; font-weight: 600; color: var(--text); }
+  .stepper {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    overflow: hidden;
+    font-size: 12px;
+  }
+  .stepper span {
+    width: 22px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #F7F8FA;
+  }
+  .stepper strong {
+    width: 24px;
+    text-align: center;
+    font-size: 12px;
+  }
+  .kv-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 12px;
+    color: var(--text2);
+  }
+  .kv-row strong { color: var(--text); font-weight: 600; }
+  .refund-amt { font-size: 18px; font-weight: 800; color: var(--brand); }
+  .coupon-tip {
+    background: var(--warn-soft);
+    color: var(--warn);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 11px;
+    line-height: 16px;
+  }
+  .select-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 12px;
+    background: #F7F8FA;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    font-size: 13px;
+  }
+  .textarea {
+    background: #F7F8FA;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 12px;
+    color: var(--text2);
+    line-height: 18px;
+    min-height: 58px;
+  }
+  .photo-row {
+    display: flex;
+    gap: 10px;
+  }
+  .photo-box {
+    width: 68px;
+    height: 68px;
+    border-radius: 8px;
+    background: #FFF6F4;
+    border: 1px solid #F7C6BE;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font-size: 10px;
+    color: var(--brand);
+  }
+  .photo-add {
+    width: 68px;
+    height: 68px;
+    border-radius: 8px;
+    background: #F7F8FA;
+    border: 1px dashed #C9CDD4;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font-size: 10px;
+    color: var(--sub);
+  }
+  .submit-bar {
+    background: var(--card);
+    padding: 10px 14px 16px;
+    border-top: 1px solid var(--line);
+  }
+  .btn-primary {
+    height: 44px;
+    border-radius: 22px;
+    background: linear-gradient(90deg, var(--brand-start), var(--brand));
+    color: #fff;
+    font-size: 15px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .anno-footer {
+    background: #1D2129;
+    border-top: 2px solid var(--brand);
+    padding: 10px 14px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .anno-title { font-size: 11px; font-weight: 600; color: var(--gold); }
+  .anno-text { font-size: 11px; color: #E5E6EB; line-height: 16px; }
+</style>
+<style data-cape-tokens>
+:root {
+  --purple: #7A4BB0;
+  --success: #00A870;
+  --warning: #F59A00;
+  --danger: #E8432E;
+  --link: #1677FF;
+  --brand-primary: #E86318;
+  --brand-dark: #C2410C;
+  --brand-light: #FFF0E3;
+  --bg-page: #FDF8F3;
+  --text-primary: #2B1B12;
+  --text-secondary: #6E5648;
+  --text-muted: #9C8476;
+  --border-line: #F1E6DC;
+  --bg-card: #FFFFFF;
+  --price-red: #EE0A24;
+  --warn-orange: #FF8917;
+  --text-2: #646566;
+  --text-3: #969799;
+  --border: #EBEDF0;
+  --h5-brand: #E8432E;
+  --h5-brand-start: #F4664A;
+  --h5-brand-soft: #FDEDEA;
+  --h5-brand-border: #F7C6BE;
+  --h5-gold: #F7B500;
+  --h5-text: #1F2329;
+  --h5-text2: #4E5969;
+  --h5-sub: #86909C;
+  --h5-line: #E5E6EB;
+  --h5-bg: #F2F3F5;
+  --h5-surface: #F7F8FA;
+  --h5-card: #FFFFFF;
+  --h5-success: #00A870;
+  --h5-success-soft: #E8FFF3;
+  --h5-warn: #D25F00;
+  --h5-warn-soft: #FFF8E6;
+  --success-soft: #E8FFF3;
+  --link-soft: #EDF4FF;
+}
+</style>
+</head>
+<body>
+  <div class="status-bar" data-name="Status Bar"><span>9:41</span><span>5G</span></div>
+  <div class="nav-bar" data-name="Nav Bar">
+    <div class="nav-side"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></div>
+    <div class="nav-title">申请售后</div>
+    <div class="nav-side"></div>
+  </div>
+
+  <div class="content">
+    <div class="card" data-name="After-Sales Type">
+      <div class="card-title">选择售后类型</div>
+      <div class="type-grid">
+        <div class="type-opt">
+          <div class="type-name">仅退款</div>
+          <div class="type-sub">未发货免审极速原路退</div>
+        </div>
+        <div class="type-opt active">
+          <div class="type-name">退货退款</div>
+          <div class="type-sub">已发货需商家审核并寄回</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="Select Refund Items">
+      <div class="card-title">选择售后商品（支持部分退款）</div>
+      <div class="item-row">
+        <div class="chk on"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2.2 6.2L4.8 8.8L9.8 3.4" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="thumb"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><rect x="4" y="9" width="16" height="10" rx="2" fill="#D9C8F0"/><path d="M12 9v10M4 13h16" stroke="#fff" stroke-width="1.6"/></svg></div>
+        <div class="i-info">
+          <div class="i-name">手工发酵黄油可颂礼盒装</div>
+          <div class="i-spec">6 枚礼盒装 · 实付分摊 ¥108.00/件</div>
+          <div class="i-bottom">
+            <span class="i-price">可退 ¥108.00</span>
+            <div class="stepper"><span>−</span><strong>1</strong><span>+</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="item-row">
+        <div class="chk"></div>
+        <div class="thumb" style="background:#FFF6E8;"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><rect x="4" y="10" width="16" height="9" rx="2" fill="#F7C97E"/><path d="M4 14h16" stroke="#fff" stroke-width="1.6"/></svg></div>
+        <div class="i-info">
+          <div class="i-name">原味玛德琳礼袋</div>
+          <div class="i-spec">8 枚装 · 实付分摊 ¥48.00/件</div>
+          <div class="i-bottom">
+            <span class="i-price" style="color:#86909C;">未勾选</span>
+            <div class="stepper" style="opacity:0.5;"><span>−</span><strong>1</strong><span>+</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="Refund Breakdown">
+      <div class="card-title">退款明细（按商品行实付比例分摊）</div>
+      <div class="kv-row"><span>可退实付金额（上限 ¥108.00）</span><span class="refund-amt">¥108.00</span></div>
+      <div class="kv-row"><span>抵扣积分退回 / 赠送积分扣回</span><strong>退回 200 积分 · 扣回 108 积分</strong></div>
+      <div class="coupon-tip">优惠券说明：本次为部分退款，已使用的「满150减20券」不退回；仅当整单退完且券仍在有效期内时原路返还。</div>
+    </div>
+
+    <div class="card" data-name="Reason And Photos">
+      <div class="card-title">退款原因与凭证</div>
+      <div class="select-row">
+        <span>商品包装破损 / 运输压变形</span>
+        <span style="color:#86909C;">&gt;</span>
+      </div>
+      <div class="textarea">收到礼盒外箱一角受压，里面两枚可颂已压扁，希望能办理退货退款。</div>
+      <div>
+        <div style="font-size:12px;color:#4E5969;margin-bottom:8px;">上传凭证照片（1 / 4，最多 4 张）</div>
+        <div class="photo-row">
+          <div class="photo-box">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E8432E" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="M21 16l-5-5-6 6"/></svg>
+            <span>破损实拍</span>
+          </div>
+          <div class="photo-add">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+            <span>上传图片</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="submit-bar" data-name="Submit Bar">
+    <div class="btn-primary">提交售后申请（¥108.00）</div>
+  </div>
+
+  <div class="anno-footer" data-name="Flow Annotation">
+    <div class="anno-title">跳转关系 · 09a 申请售后</div>
+    <div class="anno-text">入口：06 快递订单详情「申请售后」｜提交成功后 → 09b 售后列表与详情（同步推送至商户后台「11 售后列表与详情」审核）</div>
+  </div>
+</body>
+</html>

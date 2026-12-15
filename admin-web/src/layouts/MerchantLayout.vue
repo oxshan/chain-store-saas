@@ -12,6 +12,8 @@ const router = useRouter()
 interface NavItem {
   label: string
   name: string
+  /** 也算作选中这个菜单的其他路由（例如列表下的编辑页） */
+  match?: string[]
 }
 
 interface NavGroup {
@@ -24,6 +26,15 @@ interface NavGroup {
 // 一级导航随各功能分支补充；图标用简单的内联 SVG path
 const groups: NavGroup[] = [
   { key: 'home', label: '概况', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z', items: [{ label: '经营概况', name: 'merchant-home' }] },
+  {
+    key: 'product',
+    label: '商品',
+    icon: 'M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01',
+    items: [
+      { label: '商品列表', name: 'merchant-products', match: ['merchant-product-create', 'merchant-product-edit'] },
+      { label: '商品分类', name: 'merchant-categories' },
+    ],
+  },
   {
     key: 'member',
     label: '会员',
@@ -38,7 +49,12 @@ const groups: NavGroup[] = [
   },
 ]
 
-const activeGroup = computed(() => groups.find((g) => g.items.some((i) => i.name === route.name)) ?? groups[0])
+function isActive(item: NavItem): boolean {
+  const name = String(route.name ?? '')
+  return item.name === name || (item.match?.includes(name) ?? false)
+}
+
+const activeGroup = computed(() => groups.find((g) => g.items.some(isActive)) ?? groups[0])
 
 // 套餐到期后仍可登录，顶部提示联系平台续期（issue #1）
 const planNotice = ref('')
@@ -84,7 +100,7 @@ function logout() {
         :key="item.name"
         type="button"
         class="submenu-item"
-        :class="{ active: item.name === route.name }"
+        :class="{ active: isActive(item) }"
         @click="go(item.name)"
       >
         {{ item.label }}

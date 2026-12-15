@@ -27,7 +27,13 @@ const router = createRouter({
     { path: '/', name: 'landing', component: () => import('@/views/Landing.vue') },
     { path: '/apply', name: 'apply', component: () => import('@/views/onboarding/Apply.vue') },
     { path: '/apply/progress', name: 'apply-progress', component: () => import('@/views/onboarding/ApplyProgress.vue') },
-    { path: '/s/:shopCode', name: 'shop-home', component: () => import('@/views/ShopHomePlaceholder.vue'), props: true },
+    { path: '/s/:shopCode', name: 'shop-home', component: () => import('@/views/product/ShopHome.vue'), props: true },
+    {
+      path: '/s/:shopCode/products/:id',
+      name: 'product-detail',
+      component: () => import('@/views/product/ProductDetail.vue'),
+      props: true,
+    },
     { path: '/s/:shopCode/login', name: 'login', component: () => import('@/views/Login.vue'), props: true },
     { path: '/s/:shopCode/me', name: 'profile', component: () => import('@/views/Profile.vue'), props: true },
     {

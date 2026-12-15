@@ -17,6 +17,12 @@ chainstore:
   payment:
     # 集成测试不装配真实的支付渠道（它需要证书和私钥）；渠道客户端本身在 module-payment 里测
     provider: none
+  logistics:
+    kuaidi100:
+      # 只是让客户端能装配；对接物流模拟服务的端到端测试自己建客户端（见 LogisticsMockEndToEndTest）
+      customer: TESTCUSTOMER0123456789ABCDEF0123
+      key: testKey123456789
+      callback-salt: test-callback-salt-0123456789
   security:
     jwt:
       platform:

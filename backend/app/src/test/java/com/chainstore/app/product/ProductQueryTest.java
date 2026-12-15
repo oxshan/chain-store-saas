@@ -100,14 +100,14 @@ class ProductQueryTest extends ProductTestSupport {
         assertThat(detail.get("productId").asLong()).isEqualTo(copy1);
         assertThat(detail.get("minPrice").asLong()).isEqualTo(20800);
         assertThat(detail.get("skus").get(0).get("hqSkuId").asLong()).isEqualTo(hqSku6);
-        assertThat(detail.get("skus").get(0).get("skuId").asLong()).isEqualTo(hqSku6 + STORE_1);
+        assertThat(detail.get("skus").get(0).get("skuId").asLong()).isEqualTo(copyIdOf(hqSku6, STORE_1));
         // 门店 2：副本下架；门店 3：没有副本
         mvc.perform(get(mall("/products/" + hqId)).param("locationId", String.valueOf(STORE_2))).andExpect(jsonPath("$.code").value(143001));
         mvc.perform(get(mall("/products/" + hqId)).param("locationId", "3")).andExpect(jsonPath("$.code").value(143001));
 
         MerchantContext.runAs(M, () -> {
             Map<Long, SellableSku> s1 = sellableSkuApi.resolve(List.of(hqSku6), STORE_1);
-            assertThat(s1.get(hqSku6).getSkuId()).isEqualTo(hqSku6 + STORE_1);
+            assertThat(s1.get(hqSku6).getSkuId()).isEqualTo(copyIdOf(hqSku6, STORE_1));
             assertThat(s1.get(hqSku6).getHqProductId()).isEqualTo(hqId);
             assertThat(s1.get(hqSku6).getPrice()).isEqualTo(20800);
             assertThat(s1.get(hqSku6).getOnSale()).isTrue();

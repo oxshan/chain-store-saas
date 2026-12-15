@@ -214,7 +214,7 @@ abstract class ProductTestSupport extends IntegrationTest {
      * @return 副本商品 ID
      */
     long insertBranchCopy(long merchantId, long hqProductId, long locationId, String status, long priceDelta) {
-        long copyId = hqProductId + locationId;
+        long copyId = copyIdOf(hqProductId, locationId);
         jdbc.sql("""
                 INSERT INTO prd_product (id, merchant_id, owner_type, location_id, source_product_id, category_id, title, subtitle,
                     main_image_key, image_keys, detail_html, fulfillment_type, presale_lead_minutes, seven_day_return,
@@ -227,16 +227,21 @@ abstract class ProductTestSupport extends IntegrationTest {
         jdbc.sql("""
                 INSERT INTO prd_sku (id, merchant_id, product_id, owner_type, location_id, source_sku_id, spec_json, spec_text,
                     sku_code, original_price, price, weight_grams, status, created_at, updated_at)
-                SELECT id + ?, merchant_id, ?, 'BRANCH', ?, id, spec_json, spec_text, sku_code, original_price, price + ?,
+                SELECT id * 10 + ?, merchant_id, ?, 'BRANCH', ?, id, spec_json, spec_text, sku_code, original_price, price + ?,
                     weight_grams, status, NOW(3), NOW(3)
                 FROM prd_sku WHERE product_id = ? AND merchant_id = ?
-                """).params(locationId, copyId, locationId, priceDelta, hqProductId, merchantId).update();
+                """).params(locationId % 10, copyId, locationId, priceDelta, hqProductId, merchantId).update();
         jdbc.sql("""
                 INSERT INTO prd_option (id, merchant_id, product_id, name, type, required, choices, source_option_id,
                     created_at, updated_at)
-                SELECT id + ?, merchant_id, ?, name, type, required, choices, id, NOW(3), NOW(3)
+                SELECT id * 10 + ?, merchant_id, ?, name, type, required, choices, id, NOW(3), NOW(3)
                 FROM prd_option WHERE product_id = ? AND merchant_id = ?
-                """).params(locationId, copyId, hqProductId, merchantId).update();
+                """).params(locationId % 10, copyId, hqProductId, merchantId).update();
         return copyId;
+    }
+
+    /** 测试副本（商品、SKU、加购项）的 ID：总部 ID × 10 + 门店 ID 个位，同一门店不会撞上别的行。 */
+    static long copyIdOf(long hqId, long locationId) {
+        return hqId * 10 + locationId % 10;
     }
 }

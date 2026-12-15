@@ -224,7 +224,8 @@ class MerchantLifecycleTest extends PlatformTestSupport {
                 .andExpect(jsonPath("$.data.maxProducts").value(20))
                 .andExpect(jsonPath("$.data.planExpireAt").value(expireAt))
                 .andExpect(jsonPath("$.data.usage.locationCount").value(0))
-                .andExpect(jsonPath("$.data.usage.productCount").value(org.hamcrest.Matchers.nullValue()))
+                // 商品模块（F5）已提供商品数用量：只统计总部商品
+                .andExpect(jsonPath("$.data.usage.productCount").value(0))
                 // 操作记录：最新的在前，含入驻审核那一条
                 .andExpect(jsonPath("$.data.auditLogs[0].action").value("MERCHANT_CHANGE_PLAN"))
                 .andExpect(jsonPath("$.data.auditLogs[0].actorName").value("测试管理员"))

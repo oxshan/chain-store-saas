@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { MERCHANT_NAV, permissionOfRoute, visibleNav } from './merchantNav'
-import { resolveStoreId } from '@/stores/merchantContext'
+import { resolveStoreId } from '@/stores/storeScope'
 import type { MeContext } from '@/api/merchantAuth'
 
 // 与后端 Permission 的角色映射一致（节选）

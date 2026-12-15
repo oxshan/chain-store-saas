@@ -1,45 +1,35 @@
 <script setup lang="ts">
+import { ElMessage } from 'element-plus'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { merchantApi } from '@/api/merchant'
-import { clearToken } from '@/api/session'
+import { merchantAuthApi, ROLE_LABELS, type MerchantOption } from '@/api/merchantAuth'
+import { useMerchantContext } from '@/stores/merchantContext'
 import { planExpiredNotice } from '@/utils/format'
+import { MERCHANT_NAV, visibleNav } from './merchantNav'
 
-// 商户后台的框架：左侧一级导航 + 二级菜单 + 顶栏。登录接入（F2）前沿用占位登录页的 token。
+// 商户后台的框架：左侧一级导航 + 二级菜单 + 顶栏。菜单按 /me/context 的权限点过滤（路由守卫已加载上下文）。
 const route = useRoute()
 const router = useRouter()
+const store = useMerchantContext()
 
-interface NavItem {
-  label: string
-  name: string
-}
-
-interface NavGroup {
-  key: string
-  label: string
-  icon: string
-  items: NavItem[]
-}
-
-// 一级导航随各功能分支补充；图标用简单的内联 SVG path
-const groups: NavGroup[] = [
-  { key: 'home', label: '概况', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z', items: [{ label: '经营概况', name: 'merchant-home' }] },
-  {
-    key: 'settings',
-    label: '设置',
-    icon: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
-    items: [{ label: '运费模板', name: 'merchant-freight-templates' }],
-  },
-]
-
-const activeGroup = computed(() => groups.find((g) => g.items.some((i) => i.name === route.name)) ?? groups[0])
+const groups = computed(() => visibleNav(MERCHANT_NAV, store.can))
+const activeGroup = computed(() => groups.value.find((g) => g.items.some((i) => i.name === route.name)) ?? groups.value[0])
+const context = computed(() => store.context)
+const roleLabel = computed(() => (context.value ? ROLE_LABELS[context.value.staff.role] : ''))
+/** 店长 / 店员只能在本店之间切换；只有一家可访问的门店时固定显示 */
+const storeLocked = computed(() => !!context.value && !context.value.allLocations && context.value.stores.length <= 1)
 
 // 套餐到期后仍可登录，顶部提示联系平台续期（issue #1）
 const planNotice = ref('')
+// 同一手机号属于多个商户时，顶部可以切换
+const merchants = ref<MerchantOption[]>([])
 onMounted(async () => {
-  const shop = await merchantApi.shopStatus().catch(() => null)
+  const [shop, list] = await Promise.all([merchantApi.shopStatus().catch(() => null), merchantAuthApi.merchants().catch(() => [])])
   planNotice.value = shop ? planExpiredNotice(shop) : ''
+  merchants.value = list
 })
+const otherMerchants = computed(() => merchants.value.filter((m) => m.merchantId !== context.value?.merchant.id))
 
 function go(name: string) {
   if (route.name !== name) {
@@ -47,22 +37,47 @@ function go(name: string) {
   }
 }
 
-function logout() {
-  clearToken('merchant')
+const storeValue = computed({
+  get: () => store.currentStoreId ?? '',
+  set: (value: string) => store.selectStore(value || null),
+})
+
+async function switchMerchant(option: MerchantOption) {
+  if (!option.selectable) {
+    ElMessage.warning(option.reason ?? '无法进入该商户')
+    return
+  }
+  const session = await merchantAuthApi.switchMerchant(option.merchantId)
+  store.startSession(session)
+  // 整页刷新：清掉上一个商户页面里的数据
+  window.location.assign('/merchant')
+}
+
+async function logout() {
+  await merchantAuthApi.logout().catch(() => null)
+  store.reset()
   void router.replace({ name: 'merchant-login' })
+}
+
+function onUserCommand(command: string) {
+  if (command === 'password') {
+    go('merchant-password')
+  } else if (command === 'logout') {
+    void logout()
+  }
 }
 </script>
 
 <template>
   <div class="shell">
     <nav class="rail" aria-label="一级导航">
-      <div class="logo">店</div>
+      <div class="logo">{{ context?.merchant.name.slice(0, 1) ?? '店' }}</div>
       <button
         v-for="group in groups"
         :key="group.key"
         type="button"
         class="rail-item"
-        :class="{ active: group.key === activeGroup.key }"
+        :class="{ active: group.key === activeGroup?.key }"
         @click="go(group.items[0].name)"
       >
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -71,7 +86,7 @@ function logout() {
         <span>{{ group.label }}</span>
       </button>
     </nav>
-    <aside class="submenu" aria-label="二级菜单">
+    <aside v-if="activeGroup" class="submenu" aria-label="二级菜单">
       <div class="submenu-title">{{ activeGroup.label }}</div>
       <button
         v-for="item in activeGroup.items"
@@ -86,8 +101,46 @@ function logout() {
     </aside>
     <div class="main">
       <header class="topbar">
-        <span class="brand">商户后台</span>
-        <el-button text @click="logout">退出登录</el-button>
+        <el-dropdown v-if="otherMerchants.length" trigger="click" @command="switchMerchant">
+          <span class="brand switchable">
+            {{ context?.merchant.name }}
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </span>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item v-for="m in otherMerchants" :key="m.merchantId" :command="m" :disabled="!m.selectable">
+                切换到 {{ m.name }}（{{ ROLE_LABELS[m.role] }}）<span v-if="m.reason" class="reason">{{ m.reason }}</span>
+              </el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+        <span v-else class="brand">{{ context?.merchant.name ?? '商户后台' }}</span>
+
+        <div v-if="context" class="store-switch">
+          <span class="store-label">门店</span>
+          <el-select v-model="storeValue" class="store-select" size="default" :disabled="storeLocked" placeholder="暂无可访问的门店">
+            <el-option v-if="context.allLocations" value="" :label="`全部门店（${context.stores.length} 家）`" />
+            <el-option v-for="s in context.stores" :key="s.id" :value="s.id" :label="s.status === 'ACTIVE' ? s.name : `${s.name}（已停用）`" />
+          </el-select>
+          <el-tag v-if="!context.allLocations" size="small" type="info" effect="plain">
+            {{ storeLocked ? '仅本店 · 不可切换' : '仅限所属门店' }}
+          </el-tag>
+        </div>
+
+        <span class="spacer" />
+        <el-dropdown v-if="context" trigger="click" @command="onUserCommand">
+          <span class="user">
+            <span class="avatar">{{ context.staff.name.slice(0, 1) }}</span>
+            {{ context.staff.name }}（{{ roleLabel }}）
+          </span>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item disabled>{{ context.staff.phone }}</el-dropdown-item>
+              <el-dropdown-item command="password">修改密码</el-dropdown-item>
+              <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
       </header>
       <el-alert v-if="planNotice" type="warning" :closable="false" show-icon :title="planNotice" />
       <main class="content">
@@ -189,12 +242,56 @@ function logout() {
   border-bottom: 1px solid var(--el-border-color-lighter);
   display: flex;
   align-items: center;
-  justify-content: space-between;
   padding: 0 24px;
 }
 .brand {
   font-size: 15px;
   font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.switchable {
+  cursor: pointer;
+}
+.reason {
+  margin-left: 6px;
+  color: #969799;
+  font-size: 12px;
+}
+.store-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 24px;
+}
+.store-label {
+  color: #969799;
+  font-size: 13px;
+}
+.store-select {
+  width: 220px;
+}
+.spacer {
+  flex: 1;
+}
+.user {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #323233;
+  cursor: pointer;
+}
+.avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--el-color-primary);
+  color: #fff;
+  font-size: 12px;
+  display: grid;
+  place-items: center;
 }
 .content {
   flex: 1;

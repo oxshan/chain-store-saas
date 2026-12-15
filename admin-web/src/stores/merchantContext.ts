@@ -2,20 +2,9 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { merchantAuthApi, type MeContext, type MerchantSession } from '@/api/merchantAuth'
 import { clearToken, setToken } from '@/api/session'
+import { resolveStoreId } from './storeScope'
 
 const STORE_KEY = (merchantId: string) => `chainstore.merchant.store.${merchantId}`
-
-/** 当前选中的门店：老板 / 管理员可以选「全部门店」（null），店长 / 店员只能在可访问的门店里选。 */
-export function resolveStoreId(context: MeContext, saved: string | null): string | null {
-  const ids = context.stores.map((s) => s.id)
-  if (saved && ids.includes(saved)) {
-    return saved
-  }
-  if (context.allLocations) {
-    return null
-  }
-  return ids[0] ?? null
-}
 
 /**
  * 商户后台的当前上下文（GET /me/context）：商户、角色、可访问门店、权限点，以及顶部选中的门店。

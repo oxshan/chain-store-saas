@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 会员（mbr_member）。merchant_id 条件由多租户插件自动加，这里不写。 -->
+<mapper namespace="com.chainstore.member.mapper.MemberMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.member.model.Member">
+        <id column="id" property="id"/>
+        <result column="merchant_id" property="merchantId"/>
+        <result column="customer_id" property="customerId"/>
+        <result column="points_balance" property="pointsBalance"/>
+        <result column="total_paid_amount" property="totalPaidAmount"/>
+        <result column="order_count" property="orderCount"/>
+        <result column="joined_at" property="joinedAt"/>
+        <result column="last_order_at" property="lastOrderAt"/>
+        <result column="version" property="version"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, merchant_id, customer_id, points_balance, total_paid_amount, order_count, joined_at, last_order_at, version,
+        created_at, updated_at, created_by, updated_by
+    </sql>
+
+    <select id="selectByCustomerId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM mbr_member WHERE customer_id = #{customerId}
+    </select>
+
+    <select id="selectByCustomerIdForShare" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM mbr_member WHERE customer_id = #{customerId} FOR SHARE
+    </select>
+
+    <select id="selectByIdForUpdate" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM mbr_member WHERE id = #{id} FOR UPDATE
+    </select>
+
+    <select id="selectMemberPage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM mbr_member
+        <where>
+            <if test="customerIds != null">
+                customer_id IN
+                <foreach collection="customerIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+            </if>
+            <if test="joinedFrom != null">AND joined_at &gt;= #{joinedFrom}</if>
+            <if test="joinedBefore != null">AND joined_at &lt; #{joinedBefore}</if>
+        </where>
+    </select>
+</mapper>

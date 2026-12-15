@@ -76,6 +76,23 @@ chainstore:
       app-key: ${SMS_MOCK_APP_KEY:chain-store}
       # 签名密钥，至少 16 字节，与短信模拟服务的配置一致；没有默认值，缺失时启动失败
       app-secret: ${SMS_MOCK_APP_SECRET:}
+  payment:
+    # 支付渠道：目前只有 wechat（微信支付 APIv3 服务商模式）
+    provider: ${PAYMENT_PROVIDER:wechat}
+    wechat:
+      # 本地和测试环境指向 mock-services/wechatpay；真实微信是 https://api.mch.weixin.qq.com
+      base-url: ${WECHATPAY_BASE_URL:http://localhost:8091}
+      # 服务商商户号和服务商 APPID；默认值是模拟服务用的
+      sp-mchid: ${WECHATPAY_SP_MCHID:1900000001}
+      sp-appid: ${WECHATPAY_SP_APPID:wxmock0000000000}
+      # 以下都没有默认值，缺失时启动失败。PEM 可以给原文，也可以给 PEM 文件内容的 Base64（单行）
+      # APIv3 密钥（32 字节）：解密回调报文
+      api-v3-key: ${WECHATPAY_API_V3_KEY:}
+      # 商户 API 私钥（PKCS#8）：给请求签名；商户 API 证书：取证书序列号
+      merchant-private-key: ${WECHATPAY_MCH_PRIVATE_KEY:}
+      merchant-certificate: ${WECHATPAY_MCH_CERT:}
+      # 微信支付平台证书：验证应答和回调的签名
+      platform-certificate: ${WECHATPAY_PLATFORM_CERT:}
   logistics:
     # 物流轨迹：快递 100 协议。第一期对接物流模拟服务（mock-services/logistics）；换成真实快递 100 时
     # base-url 改为 https://poll.kuaidi100.com，并填真实的 customer / key

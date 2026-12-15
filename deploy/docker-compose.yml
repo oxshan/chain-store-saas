@@ -120,6 +120,8 @@ services:
         condition: service_completed_successfully
       mock-sms:
         condition: service_started
+      mock-wechatpay:
+        condition: service_started
     environment:
       MYSQL_HOST: mysql
       MYSQL_DATABASE: chain_store
@@ -142,6 +144,14 @@ services:
       DEV_MERCHANT_IDS: ${DEV_MERCHANT_IDS:-}
       SMS_MOCK_URL: http://mock-sms:8092
       SMS_MOCK_APP_SECRET: ${SMS_MOCK_APP_SECRET:?请在 deploy/.env 里设置 SMS_MOCK_APP_SECRET}
+      # 微信支付（服务商模式）：现在指向模拟服务；接真实微信时改地址、商户号和证书
+      WECHATPAY_BASE_URL: http://mock-wechatpay:8091
+      WECHATPAY_SP_MCHID: ${WECHATPAY_SP_MCHID:-1900000001}
+      WECHATPAY_SP_APPID: ${WECHATPAY_SP_APPID:-wxmock0000000000}
+      WECHATPAY_API_V3_KEY: ${WECHATPAY_API_V3_KEY:?请在 deploy/.env 里设置 WECHATPAY_API_V3_KEY（scripts/gen-wechatpay-mock-keys.sh 可生成）}
+      WECHATPAY_MCH_PRIVATE_KEY: ${WECHATPAY_MCH_PRIVATE_KEY:?请在 deploy/.env 里设置 WECHATPAY_MCH_PRIVATE_KEY}
+      WECHATPAY_MCH_CERT: ${WECHATPAY_MCH_CERT:?请在 deploy/.env 里设置 WECHATPAY_MCH_CERT}
+      WECHATPAY_PLATFORM_CERT: ${WECHATPAY_PLATFORM_CERT:?请在 deploy/.env 里设置 WECHATPAY_PLATFORM_CERT}
       # 物流轨迹（快递 100 协议）：第一期对接 mock-logistics，换真实快递 100 时只改地址和凭证
       KUAIDI100_URL: http://mock-logistics:8093
       KUAIDI100_CUSTOMER: ${KUAIDI100_CUSTOMER:?请在 deploy/.env 里设置 KUAIDI100_CUSTOMER}
@@ -184,13 +194,28 @@ services:
       - "8082:80"
     restart: unless-stopped
 
+  # 微信支付模拟（APIv3 服务商模式）：后端的 WechatPartnerChannel 调它；浏览器打开 http://localhost:8091 看订单、退款、回调记录
   mock-wechatpay:
     build:
       context: ../mock-services
       args:
         SERVICE: wechatpay
+    depends_on:
+      mysql:
+        condition: service_healthy
     environment:
       PORT: "8091"
+      MYSQL_HOST: mysql
+      MYSQL_DATABASE: mock_wechatpay
+      MYSQL_USER: chain_store
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?}
+      # 浏览器访问模拟服务的地址，用来拼收银台地址
+      WECHATPAY_MOCK_PUBLIC_URL: ${WECHATPAY_MOCK_PUBLIC_URL:-http://localhost:8091}
+      WECHATPAY_SP_MCHID: ${WECHATPAY_SP_MCHID:-1900000001}
+      WECHATPAY_API_V3_KEY: ${WECHATPAY_API_V3_KEY:?请在 deploy/.env 里设置 WECHATPAY_API_V3_KEY（scripts/gen-wechatpay-mock-keys.sh 可生成）}
+      WECHATPAY_PLATFORM_PRIVATE_KEY: ${WECHATPAY_PLATFORM_PRIVATE_KEY:?请在 deploy/.env 里设置 WECHATPAY_PLATFORM_PRIVATE_KEY}
+      WECHATPAY_PLATFORM_CERT: ${WECHATPAY_PLATFORM_CERT:?请在 deploy/.env 里设置 WECHATPAY_PLATFORM_CERT}
+      WECHATPAY_MCH_CERT: ${WECHATPAY_MCH_CERT:?请在 deploy/.env 里设置 WECHATPAY_MCH_CERT}
       TZ: Asia/Shanghai
     ports:
       - "8091:8091"

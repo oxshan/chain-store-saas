@@ -252,18 +252,20 @@ onMounted(loadList)
 
         <div class="section-title">积分流水</div>
         <el-table v-loading="ledgerLoading" :data="ledger" row-key="id" size="small" empty-text="暂无积分流水">
-          <el-table-column label="时间" width="132">
-            <template #default="{ row }">{{ formatDateTime(row.createdAt) }}</template>
+          <el-table-column label="时间" width="96">
+            <template #default="{ row }">
+              <span :title="formatDateTime(row.createdAt)">{{ formatDateTime(row.createdAt).slice(5) }}</span>
+            </template>
           </el-table-column>
-          <el-table-column label="变动" width="80" align="right">
+          <el-table-column label="变动" width="70" align="right">
             <template #default="{ row }">
               <span :class="row.changePoints > 0 ? 'plus' : row.changePoints < 0 ? 'minus' : ''">{{ formatPointsChange(row.changePoints) }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="余额" width="72" align="right">
+          <el-table-column label="余额" width="64" align="right">
             <template #default="{ row }">{{ row.balanceAfter.toLocaleString('en-US') }}</template>
           </el-table-column>
-          <el-table-column label="说明" min-width="160">
+          <el-table-column label="说明" min-width="140">
             <template #default="{ row }">
               <div>{{ BIZ_TYPE_LABEL[row.bizType as PointsLedgerRsp['bizType']] }}</div>
               <div class="sub wrap">{{ row.remark || row.bizNo }}</div>

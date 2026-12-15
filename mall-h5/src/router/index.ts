@@ -65,6 +65,12 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/s/:shopCode/preparing',
+      name: 'shop-preparing',
+      component: () => import('@/views/ShopPreparing.vue'),
+      props: true,
+    },
+    {
       path: '/s/:shopCode/unavailable',
       name: 'shop-unavailable',
       component: () => import('@/views/ShopUnavailable.vue'),

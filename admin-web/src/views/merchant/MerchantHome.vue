@@ -1,11 +1,37 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { shopSetupApi } from '@/api/shopSetup'
 import { ROLE_LABELS } from '@/utils/staff'
 import { useMerchantContextStore } from '@/stores/useMerchantContextStore'
+import type { ShopSetupProgress } from '@/types/shopSetup'
+import { pendingStepTitles, progressPercent, SHOP_SETUP_DEFERRED_KEY } from './shopSetup/shopSetup'
 
-// 经营概况随各功能分支加入；这里先展示当前身份、门店范围和各模块的权限（对应原型 15「店长视角」的权限说明）
+// 经营概况随各功能分支加入；这里展示开店进度横幅（F18）、当前身份、门店范围和各模块的权限
+const router = useRouter()
 const store = useMerchantContextStore()
 const context = computed(() => store.context)
+const setupProgress = ref<ShopSetupProgress | null>(null)
+
+onMounted(async () => {
+  const data = await shopSetupApi.progress().catch(() => null)
+  setupProgress.value = data
+  if (
+    data &&
+    !data.completed &&
+    store.can('shop-settings:edit') &&
+    sessionStorage.getItem(SHOP_SETUP_DEFERRED_KEY) !== '1'
+  ) {
+    void router.replace({ name: 'merchant-shop-setup' })
+  }
+})
+
+const pendingText = computed(() => (setupProgress.value ? pendingStepTitles(setupProgress.value) : ''))
+const setupPercent = computed(() => (setupProgress.value ? progressPercent(setupProgress.value) : 0))
+
+function continueSetup() {
+  void router.push({ name: 'merchant-shop-setup' })
+}
 
 const MODULES: { label: string; view: string; edit: string }[] = [
   { label: '门店信息', view: 'store:view', edit: 'store:edit' },
@@ -42,6 +68,20 @@ const scopeText = computed(() => {
 
 <template>
   <div v-if="context" class="home">
+    <div v-if="setupProgress && !setupProgress.completed" class="setup-banner">
+      <div class="banner-body">
+        <div class="banner-title">
+          开店初始化进度 {{ setupProgress.completedStepCount }} / {{ setupProgress.totalStepCount }}
+          <span v-if="pendingText">（待完成：{{ pendingText }}）</span>
+        </div>
+        <div class="banner-desc">完成后 C 端商城将自动解除「店铺筹备中」状态</div>
+        <div class="progress-track">
+          <div class="progress-fill" :style="{ width: `${setupPercent}%` }" />
+        </div>
+      </div>
+      <el-button type="primary" @click="continueSetup">继续设置</el-button>
+    </div>
+
     <el-card shadow="never">
       <div class="welcome">
         <div>
@@ -87,6 +127,45 @@ const scopeText = computed(() => {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+.setup-banner {
+  background: var(--cs-banner-bg);
+  border: 1px solid var(--cs-banner-border);
+  border-radius: 8px;
+  padding: 14px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.banner-body {
+  flex: 1;
+  min-width: 0;
+}
+.banner-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--el-text-color-primary);
+}
+.banner-desc {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  margin-top: 3px;
+}
+.progress-track {
+  width: 100%;
+  max-width: 420px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--cs-track-bg);
+  margin-top: 8px;
+  overflow: hidden;
+}
+.progress-fill {
+  height: 100%;
+  background: var(--el-color-primary);
+  border-radius: 3px;
+  transition: width 0.25s ease;
 }
 .welcome {
   display: flex;

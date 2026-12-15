@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.chainstore.mock.map.mapper.RegionCenterMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.mock.map.model.RegionCenter">
+        <id column="adcode" property="adcode"/>
+        <result column="parent_adcode" property="parentAdcode"/>
+        <result column="name" property="name"/>
+        <result column="level" property="level"/>
+        <result column="pinyin" property="pinyin"/>
+        <result column="lng" property="lng"/>
+        <result column="lat" property="lat"/>
+        <result column="approximate" property="approximate"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">adcode, parent_adcode, name, level, pinyin, lng, lat, approximate</sql>
+
+    <select id="selectAllOrdered" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM region_center
+        ORDER BY adcode
+    </select>
+</mapper>

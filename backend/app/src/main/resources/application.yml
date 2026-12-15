@@ -104,6 +104,16 @@ chainstore:
       # 订阅时提交给物流服务的回调地址（物流服务必须能访问到）和验签随机串（至少 16 字节，没有默认值）
       callback-url: ${LOGISTICS_CALLBACK_URL:http://localhost:8080/api/callback/v1/logistics/kuaidi100}
       callback-salt: ${LOGISTICS_CALLBACK_SALT:}
+  geo:
+    # 地图服务：高德 Web 服务 API 协议。第一期对接地图模拟服务（mock-services/map）；换成真实高德时
+    # base-url 改为 https://restapi.amap.com，并填真实的 Web 服务 Key（开启了数字签名时再填私钥）
+    amap:
+      base-url: ${AMAP_URL:http://localhost:8094}
+      # Web 服务 Key；为空 = 地图服务未启用（调用时报"地图服务未启用"，不影响启动）
+      key: ${AMAP_KEY:}
+      # 数字签名私钥，可空
+      private-key: ${AMAP_PRIVATE_KEY:}
+      timeout: ${AMAP_TIMEOUT:5s}
   security:
     # 免登录的接口（/api/mall/**、/api/callback/** 已默认放行）
     public-paths:

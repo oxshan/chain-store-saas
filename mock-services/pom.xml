@@ -15,12 +15,13 @@
     <version>0.1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
     <name>mock-services</name>
-    <description>第三方模拟服务（微信支付、短信、物流）。与 backend 相互独立，只通过 HTTP 交互，不共享代码。</description>
+    <description>第三方模拟服务（微信支付、短信、物流、地图）。与 backend 相互独立，只通过 HTTP 交互，不共享代码。</description>
 
     <modules>
         <module>wechatpay</module>
         <module>sms</module>
         <module>logistics</module>
+        <module>map</module>
     </modules>
 
     <properties>

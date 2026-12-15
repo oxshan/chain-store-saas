@@ -59,6 +59,13 @@ public interface ProductMapper extends BaseMapper<Product> {
     /**
      * 按总部商品 ID 取实际售卖的商品（不过滤上下架）：HQ 直接按 ID，BRANCH 按门店 + 来源商品。
      */
+    /**
+     * 某个门店的副本分页（门店商品），按 sort 升序、总部商品 ID 倒序。
+     *
+     * @param keyword 标题包含，可为 null
+     */
+    IPage<Product> selectBranchPage(IPage<Product> page, @Param("locationId") long locationId, @Param("keyword") String keyword);
+
     List<Product> selectByHqIds(@Param("ownerType") OwnerType ownerType, @Param("locationId") long locationId,
             @Param("hqProductIds") Collection<Long> hqProductIds);
 }

@@ -34,7 +34,7 @@
 | 表名前缀 = 模块归属 | `plat_` 平台 · `auth_` 账号 · `store_` 门店 · `mall_` 店铺装修 · `prd_` 商品 · `inv_` 库存 · `ord_` 订单 · `ful_` 履约 · `pay_` 支付 · `mbr_` 会员 · `mkt_` 营销 · `sys_` 通用。**模块只能读写自己前缀的表**（ArchUnit + 代码审查保证） |
 | 外键 | 不建物理外键，靠应用层与索引保证 |
 
-**多租户插件忽略清单（平台级表，无 merchant_id）**：`plat_*`、`auth_staff_account`、`auth_customer`、`auth_customer_address`、`sys_region`、`sys_sms_log`、`ful_logistics_company`、`ful_track_notify_log`、`pay_notify_log`。
+**多租户插件忽略清单（平台级表，无 merchant_id）**：`plat_*`、`auth_staff_account`、`auth_customer`、`auth_customer_address`、`sys_region`、`sys_sms_log`、`sys_notification_log`、`ful_logistics_company`、`ful_track_notify_log`、`pay_notify_log`。
 
 下文表格省略公共列。`UK` = 唯一索引，`IDX` = 普通索引。
 
@@ -642,7 +642,7 @@ C 端首页的轮播、分类入口、公告（原型「01 店铺首页」）。
 
 ---
 
-**sys_notification_log** 通知记录（F19）：event_id（UK）、merchant_id（可空）、receiver_phone、template_code、status（SENT / FAILED / RETRYING）、retry_count、fail_reason、created_at。
+**sys_notification_log** 通知记录（F19，平台级表，merchant_id 可空由实体显式写入）：event_id（VARCHAR(64)，UK）、merchant_id（可空）、receiver_phone（VARCHAR(20)）、template_code（VARCHAR(64)）、params（JSON，可空）、status（VARCHAR(16)：SENT / FAILED / RETRYING）、retry_count（INT DEFAULT 0）、fail_reason（VARCHAR(255)，可空）、公共列（created_at / updated_at / created_by / updated_by）。IDX(merchant_id, created_at)。
 
 ---
 

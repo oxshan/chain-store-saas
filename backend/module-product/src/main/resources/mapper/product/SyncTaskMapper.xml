@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 同步任务（prd_sync_task）。merchant_id 条件由多租户插件自动加，这里不写。 -->
+<mapper namespace="com.chainstore.product.mapper.SyncTaskMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.product.model.SyncTask">
+        <id column="id" property="id"/>
+        <result column="merchant_id" property="merchantId"/>
+        <result column="task_type" property="taskType"/>
+        <result column="hq_product_ids" property="hqProductIds"/>
+        <result column="location_ids" property="locationIds"/>
+        <result column="status" property="status"/>
+        <result column="total" property="total"/>
+        <result column="success" property="success"/>
+        <result column="failed" property="failed"/>
+        <result column="operator_id" property="operatorId"/>
+        <result column="finished_at" property="finishedAt"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, merchant_id, task_type, hq_product_ids, location_ids, status, total, success, failed, operator_id, finished_at,
+        created_at, updated_at, created_by, updated_by
+    </sql>
+
+    <select id="selectTaskPage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM prd_sync_task ORDER BY created_at DESC, id DESC
+    </select>
+
+    <!-- MySQL 单表 UPDATE 的 SET 从左到右求值，后面的表达式看到的是已累加的 success / failed -->
+    <update id="addResult">
+        UPDATE prd_sync_task
+        SET success = success + #{success},
+            failed = failed + #{failed},
+            status = CASE WHEN success + failed &gt;= total
+                          THEN (CASE WHEN failed = 0 THEN 'SUCCESS' WHEN success = 0 THEN 'FAILED' ELSE 'PARTIAL_FAILED' END)
+                          ELSE 'RUNNING' END,
+            finished_at = CASE WHEN success + failed &gt;= total THEN #{now} ELSE NULL END,
+            updated_at = #{now}
+        WHERE id = #{id}
+    </update>
+</mapper>

@@ -4,26 +4,63 @@ import { resolveStoreId } from '@/utils/storeScope'
 import type { MeContext } from '@/types/merchantAuth'
 
 // 与后端 Permission 的角色映射一致（节选）
-const MANAGER = new Set(['dashboard:view', 'staff:view', 'staff:manage', 'member:view', 'marketing:view', 'shop-settings:view'])
-const CLERK = new Set(['dashboard:view', 'order:view', 'pickup:verify'])
-const OWNER = new Set([...MANAGER, 'product:edit', 'shop-settings:edit', 'member:adjust-points', 'marketing:edit'])
+const MANAGER = new Set([
+  'dashboard:view',
+  'store:view',
+  'inventory:view',
+  'inventory:edit',
+  'staff:view',
+  'staff:manage',
+  'product:store-edit',
+  'member:view',
+  'marketing:view',
+  'shop-settings:view',
+])
+const CLERK = new Set(['dashboard:view', 'store:view', 'inventory:view', 'order:view', 'pickup:verify'])
+const OWNER = new Set([...MANAGER, 'store:edit', 'product:edit', 'shop-settings:edit', 'member:adjust-points', 'marketing:edit'])
 
-const labels = (can: Set<string>) => visibleNav(MERCHANT_NAV, (p) => can.has(p)).map((g) => [g.label, g.items.map((i) => i.label)])
+const labels = (can: Set<string>, isChainCopyMode = false) =>
+  visibleNav(MERCHANT_NAV, (p) => can.has(p), isChainCopyMode).map((g) => [g.label, g.items.map((i) => i.label)])
 
 describe('visibleNav', () => {
   it('shows everything implemented to the owner', () => {
     expect(labels(OWNER)).toEqual([
       ['概况', ['经营概况']],
       ['商品', ['商品列表', '商品分类']],
+      ['门店', ['门店列表', '仓库管理']],
+      ['库存', ['库存管理']],
       ['员工', ['员工管理']],
       ['会员', ['会员列表']],
-      ['设置', ['运费模板', '修改密码']],
+      ['设置', ['开店引导', '运费模板', '修改密码']],
+    ])
+  })
+
+  it('shows sync and branch entries only in chain + independent inventory mode', () => {
+    expect(labels(OWNER, true)).toEqual([
+      ['概况', ['经营概况']],
+      ['商品', ['商品列表', '商品分类', '门店商品', '同步任务']],
+      ['门店', ['门店列表', '仓库管理']],
+      ['库存', ['库存管理']],
+      ['员工', ['员工管理']],
+      ['会员', ['会员列表']],
+      ['设置', ['开店引导', '同步策略', '运费模板', '修改密码']],
+    ])
+    expect(labels(MANAGER, true)).toEqual([
+      ['概况', ['经营概况']],
+      ['商品', ['门店商品']],
+      ['门店', ['门店列表', '仓库管理']],
+      ['库存', ['库存管理']],
+      ['员工', ['员工管理']],
+      ['会员', ['会员列表']],
+      ['设置', ['修改密码']],
     ])
   })
 
   it('hides shop settings from store managers but keeps staff and read-only members', () => {
     expect(labels(MANAGER)).toEqual([
       ['概况', ['经营概况']],
+      ['门店', ['门店列表', '仓库管理']],
+      ['库存', ['库存管理']],
       ['员工', ['员工管理']],
       ['会员', ['会员列表']],
       ['设置', ['修改密码']],
@@ -33,6 +70,8 @@ describe('visibleNav', () => {
   it('drops whole groups a clerk cannot see', () => {
     expect(labels(CLERK)).toEqual([
       ['概况', ['经营概况']],
+      ['门店', ['门店列表', '仓库管理']],
+      ['库存', ['库存管理']],
       ['设置', ['修改密码']],
     ])
   })

@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 库存流水（inv_stock_ledger）。merchant_id 条件由多租户插件自动加，这里不写。 -->
+<mapper namespace="com.chainstore.inventory.mapper.StockLedgerMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.inventory.model.StockLedger">
+        <id column="id" property="id"/>
+        <result column="merchant_id" property="merchantId"/>
+        <result column="location_id" property="locationId"/>
+        <result column="sku_id" property="skuId"/>
+        <result column="change_qty" property="changeQty"/>
+        <result column="balance_after" property="balanceAfter"/>
+        <result column="biz_type" property="bizType"/>
+        <result column="biz_no" property="bizNo"/>
+        <result column="reason" property="reason"/>
+        <result column="operator_id" property="operatorId"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, merchant_id, location_id, sku_id, change_qty, balance_after, biz_type, biz_no, reason, operator_id,
+        created_at, updated_at, created_by, updated_by
+    </sql>
+
+    <select id="selectExistingSkuIdsByBiz" resultType="java.lang.Long">
+        SELECT sku_id
+        FROM inv_stock_ledger
+        WHERE biz_type = #{bizType}
+          AND biz_no = #{bizNo}
+          AND sku_id IN
+          <foreach collection="skuIds" item="sid" open="(" separator="," close=")">#{sid}</foreach>
+    </select>
+
+    <select id="selectByBizAndSkuForShare" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM inv_stock_ledger
+        WHERE biz_type = #{bizType} AND biz_no = #{bizNo} AND sku_id = #{skuId}
+        FOR SHARE
+    </select>
+
+    <select id="selectLedgerPage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM inv_stock_ledger
+        <where>
+            <if test="locationId != null">
+                AND location_id = #{locationId}
+            </if>
+            <if test="locationIds != null">
+                AND location_id IN
+                <foreach collection="locationIds" item="lid" open="(" separator="," close=")">#{lid}</foreach>
+            </if>
+            <if test="skuId != null">
+                AND sku_id = #{skuId}
+            </if>
+            <if test="bizType != null">
+                AND biz_type = #{bizType}
+            </if>
+            <if test="bizNo != null and bizNo != ''">
+                AND biz_no = #{bizNo}
+            </if>
+            <if test="startAt != null">
+                AND created_at &gt;= #{startAt}
+            </if>
+            <if test="endAt != null">
+                AND created_at &lt;= #{endAt}
+            </if>
+        </where>
+    </select>
+</mapper>

@@ -62,6 +62,9 @@ public class HqProductSaveReqDTO {
     @Max(value = 999999, message = "排序值不能大于 999999")
     private Integer sort;
 
+    @Schema(description = "保存时强制覆盖所有门店改过的字段（生成 FORCE_OVERWRITE 同步任务）；默认 false，门店改过的字段不被覆盖")
+    private Boolean forceOverwrite;
+
     @Schema(description = "SKU 列表。修改时不在列表里的已有 SKU 会被停用（不删除，订单和购物车还在引用）")
     @NotEmpty(message = "至少要有一个 SKU")
     @Size(max = 100, message = "SKU 最多 100 个")

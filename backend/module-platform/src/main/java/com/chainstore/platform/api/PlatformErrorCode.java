@@ -20,6 +20,7 @@ public enum PlatformErrorCode implements ErrorCode {
     TOO_MANY_REQUESTS(112007, "操作过于频繁，请稍后再试"),
     LICENSE_FILE_INVALID(112008, "请上传营业执照"),
     LICENSE_FILE_TYPE_INVALID(112009, "营业执照只支持 JPG、PNG、PDF"),
+    LOGO_FILE_TYPE_INVALID(112010, "店铺 Logo 只支持 JPG、PNG、WEBP"),
 
     // 类别 3：资源不存在 / 状态冲突
     SHOP_NOT_FOUND(113001, "店铺不存在"),

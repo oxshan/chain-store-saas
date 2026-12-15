@@ -317,6 +317,7 @@ public final class PlatformDtos {
 
     // ---------- C 端店铺信息 ----------
 
-    public record ShopView(String shopCode, String name, BusinessMode businessMode, boolean expressEnabled, boolean pickupEnabled) {
+    public record ShopView(String shopCode, String name, BusinessMode businessMode, boolean expressEnabled,
+            boolean pickupEnabled, boolean setupCompleted, String logoUrl, String contactPhone, String contactAddress) {
     }
 }

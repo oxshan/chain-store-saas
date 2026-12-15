@@ -29,6 +29,12 @@ const router = createRouter({
     { path: '/apply/progress', name: 'apply-progress', component: () => import('@/views/onboarding/ApplyProgress.vue') },
     { path: '/s/:shopCode', name: 'shop-home', component: () => import('@/views/product/ShopHome.vue'), props: true },
     {
+      path: '/s/:shopCode/stores',
+      name: 'store-select',
+      component: () => import('@/views/store/StoreSelect.vue'),
+      props: true,
+    },
+    {
       path: '/s/:shopCode/products/:id',
       name: 'product-detail',
       component: () => import('@/views/product/ProductDetail.vue'),
@@ -63,6 +69,12 @@ const router = createRouter({
       component: () => import('@/views/points/PointsLedger.vue'),
       props: true,
       meta: { requiresAuth: true },
+    },
+    {
+      path: '/s/:shopCode/preparing',
+      name: 'shop-preparing',
+      component: () => import('@/views/ShopPreparing.vue'),
+      props: true,
     },
     {
       path: '/s/:shopCode/unavailable',

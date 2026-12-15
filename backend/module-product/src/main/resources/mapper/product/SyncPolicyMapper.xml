@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 商品同步字段策略（prd_sync_policy）。merchant_id 条件由多租户插件自动加，这里不写。 -->
+<mapper namespace="com.chainstore.product.mapper.SyncPolicyMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.product.model.SyncPolicy">
+        <id column="id" property="id"/>
+        <result column="merchant_id" property="merchantId"/>
+        <result column="branch_editable_fields" property="branchEditableFields"/>
+        <result column="auto_distribute_new" property="autoDistributeNew"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, merchant_id, branch_editable_fields, auto_distribute_new, created_at, updated_at, created_by, updated_by
+    </sql>
+
+    <select id="selectCurrent" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM prd_sync_policy LIMIT 1
+    </select>
+</mapper>

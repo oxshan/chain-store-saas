@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root {
+    --brand: #155BD4;
+    --brand-light: #EDF4FF;
+    --bg: #F7F8FA;
+    --text: #323233;
+    --text-2: #646566;
+    --text-3: #969799;
+    --border: #EBEDF0;
+    --success: #00A870;
+    --warn: #D25F00;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 1440px;
+    background: var(--bg);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+    color: var(--text);
+  }
+  .layout { display: flex; min-height: 916px; }
+  .nav-l1 {
+    width: 84px;
+    background: #222429;
+    color: #A6ACB8;
+    padding: 14px 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .l1-logo {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 14px;
+  }
+  .l1-item {
+    width: 68px;
+    height: 46px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+  }
+  .l1-item.active { background: var(--brand); color: #fff; font-weight: 700; }
+  .main-wrap { flex: 1; display: flex; flex-direction: column; }
+  .topbar {
+    height: 56px;
+    background: #fff;
+    border-bottom: 1px solid var(--border);
+    padding: 0 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .page-body {
+    padding: 20px 28px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .stepper-card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 18px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .stepper-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .steps {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .step {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--text-3);
+  }
+  .step-dot {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 1.5px solid #DCDFE6;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .step.done { color: var(--text); }
+  .step.done .step-dot { background: #E8FFF3; border-color: var(--success); color: var(--success); }
+  .step.active { color: var(--brand); font-weight: 700; }
+  .step.active .step-dot { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .step-line { flex: 1; height: 1px; background: var(--border); }
+  .step-line.done { background: var(--brand); }
+
+  .main-grid {
+    display: grid;
+    grid-template-columns: 1fr 410px;
+    gap: 18px;
+    align-items: start;
+  }
+  .card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 22px 24px;
+  }
+  .warn-box {
+    background: #FFF8E6;
+    border: 1px solid #FDE2B8;
+    border-radius: 6px;
+    padding: 11px 14px;
+    color: var(--warn);
+    font-size: 12px;
+    line-height: 18px;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin: 14px 0 18px;
+  }
+  .mode-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .mode-card {
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: #fff;
+  }
+  .mode-card.active {
+    border-color: var(--brand);
+    background: #F8FBFF;
+    box-shadow: 0 4px 14px rgba(21, 91, 212, 0.08);
+  }
+  .mode-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .mode-title { font-size: 16px; font-weight: 700; }
+  .mode-badge {
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 600;
+    background: var(--brand);
+    color: #fff;
+  }
+  .mode-badge-soft {
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 600;
+    background: #F2F3F5;
+    color: var(--text-2);
+  }
+  .mode-desc { font-size: 12px; color: var(--text-2); line-height: 19px; }
+  .mode-list {
+    list-style: none;
+    padding: 0;
+    margin: 2px 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text);
+  }
+  .mode-list li::before {
+    content: "• ";
+    color: var(--brand);
+    font-weight: 700;
+  }
+  .wizard-foot {
+    margin-top: 22px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .btn-pri {
+    height: 36px;
+    padding: 0 18px;
+    border-radius: 6px;
+    background: var(--brand);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn-def {
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 6px;
+    border: 1px solid #DCDFE6;
+    background: #fff;
+    color: var(--text-2);
+    font-size: 13px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .side-col {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .side-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-3);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    margin-bottom: 8px;
+  }
+  .done-card {
+    background: #fff;
+    border: 1px solid #B7EBCE;
+    border-radius: 8px;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .done-top {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .done-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: #E8FFF3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .link-row {
+    background: #F7F8FA;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+  }
+  .qr-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: #FAFCFF;
+    border: 1px dashed #C6DCFF;
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .qr-box {
+    width: 60px;
+    height: 60px;
+    border-radius: 6px;
+    background: #fff;
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .banner-preview {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .home-banner {
+    background: linear-gradient(90deg, #EDF4FF, #F6FAFF);
+    border: 1px solid #C6DCFF;
+    border-radius: 8px;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .progress-track {
+    width: 100%;
+    height: 6px;
+    border-radius: 3px;
+    background: #D9E8FF;
+    margin-top: 6px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    width: 60%;
+    height: 100%;
+    background: var(--brand);
+    border-radius: 3px;
+  }
+  .flow-bar {
+    background: #222429;
+    color: #E5E7EB;
+    padding: 10px 24px;
+    font-size: 12px;
+    display: flex;
+    justify-content: space-between;
+    border-top: 2px solid var(--brand);
+  }
+  .flow-title { font-weight: 700; color: #93C5FD; }
+</style>
+<style data-cape-tokens>
+:root {
+  --brand-soft: #FDEDEA;
+  --gold: #F7B500;
+  --purple: #7A4BB0;
+  --warning: #F59A00;
+  --danger: #E8432E;
+  --link: #1677FF;
+  --text2: #4E5969;
+  --sub: #86909C;
+  --line: #E5E6EB;
+  --brand-primary: #E86318;
+  --brand-dark: #C2410C;
+  --bg-page: #FDF8F3;
+  --text-primary: #2B1B12;
+  --text-secondary: #6E5648;
+  --text-muted: #9C8476;
+  --border-line: #F1E6DC;
+  --bg-card: #FFFFFF;
+  --price-red: #EE0A24;
+  --warn-orange: #FF8917;
+  --brand-start: #F4664A;
+  --card: #FFFFFF;
+  --warn-soft: #FFF8E6;
+  --h5-brand: #E8432E;
+  --h5-brand-start: #F4664A;
+  --h5-brand-soft: #FDEDEA;
+  --h5-brand-border: #F7C6BE;
+  --h5-gold: #F7B500;
+  --h5-text: #1F2329;
+  --h5-text2: #4E5969;
+  --h5-sub: #86909C;
+  --h5-line: #E5E6EB;
+  --h5-bg: #F2F3F5;
+  --h5-surface: #F7F8FA;
+  --h5-card: #FFFFFF;
+  --h5-success: #00A870;
+  --h5-success-soft: #E8FFF3;
+  --h5-warn: #D25F00;
+  --h5-warn-soft: #FFF8E6;
+  --success-soft: #E8FFF3;
+  --link-soft: #EDF4FF;
+}
+</style>
+</head>
+<body>
+  <div class="layout" data-name="Onboarding Wizard Layout">
+    <div class="nav-l1" data-name="Primary Sidebar">
+      <div class="l1-logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="13" r="7.5" fill="#E86318"/><ellipse cx="14.6" cy="5.2" rx="2.8" ry="1.4" transform="rotate(-25 14.6 5.2)" fill="#FBBF24"/></svg></div>
+      <div class="l1-item active">概况</div><div class="l1-item">商品</div><div class="l1-item">门店</div><div class="l1-item">库存</div><div class="l1-item">订单</div><div class="l1-item">核销</div><div class="l1-item">售后</div><div class="l1-item">会员</div><div class="l1-item">营销</div><div class="l1-item">设置</div>
+    </div>
+
+    <div class="main-wrap">
+      <div class="topbar" data-name="Top Bar">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span style="font-size:16px;font-weight:700;">开店初始化引导</span>
+          <span style="padding:2px 8px;border-radius:4px;background:var(--brand-light);color:var(--brand);font-size:11px;font-weight:600;">连锁商户 · 橘子蛋糕</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:14px;font-size:12px;color:var(--text-2);">
+          <span>支持随时暂存退出，下次从概况首页继续</span>
+          <div class="btn-def" style="height:30px;font-size:12px;">暂存并退出</div>
+        </div>
+      </div>
+
+      <div class="page-body">
+        <div class="stepper-card" data-name="5-Step Wizard Progress">
+          <div class="stepper-head">
+            <span style="font-size:14px;font-weight:700;">完成以下 5 步即可正式对外营业（已完成 1 / 5）</span>
+            <span style="font-size:12px;color:var(--text-3);">未完成必需步骤前，C 端店铺将展示「00 店铺筹备中」占位页</span>
+          </div>
+          <div class="steps">
+            <div class="step done"><span class="step-dot">✓</span><span>1 经营信息</span></div>
+            <div class="step-line done"></div>
+            <div class="step active"><span class="step-dot">2</span><span>2 库存模式</span></div>
+            <div class="step-line"></div>
+            <div class="step"><span class="step-dot">3</span><span>3 履约方式</span></div>
+            <div class="step-line"></div>
+            <div class="step"><span class="step-dot">4</span><span>4 门店设置</span></div>
+            <div class="step-line"></div>
+            <div class="step"><span class="step-dot">5</span><span>5 运费模板</span></div>
+          </div>
+        </div>
+
+        <div class="main-grid">
+          <div class="card" data-name="Step 2 Inventory Mode Selection">
+            <div style="font-size:16px;font-weight:700;">第 2 步：选择库存模式（连锁商户）</div>
+            <div style="font-size:12px;color:var(--text-2);margin-top:4px;">请根据您的门店备货与定价方式选择，本步骤为开店核心配置。</div>
+
+            <div class="warn-box">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style="flex-shrink:0;margin-top:1px;"><circle cx="12" cy="12" r="10" fill="#F59A00"/><path d="M12 7v6" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="16.5" r="1.2" fill="#fff"/></svg>
+              <span><strong>重要提示：</strong>确认提交后库存模式将永久锁定，第一期不可更改；选择「共享库存」时系统将自动为您创建默认「总部仓」。</span>
+            </div>
+
+            <div class="mode-grid">
+              <div class="mode-card" data-name="Shared Inventory Option">
+                <div class="mode-top">
+                  <span class="mode-title">共享库存</span>
+                  <span class="mode-badge-soft">总部统一管理</span>
+                </div>
+                <div class="mode-desc">总部仓统一维护商品价格与库存，所有门店共用同一套商品池，适合中央工厂或统一发货品牌。</div>
+                <ul class="mode-list">
+                  <li>自动创建默认「总部仓」，无需按店录库存</li>
+                  <li>全门店售价与上下架完全一致</li>
+                  <li>隐藏「商品下发 / 门店副本」等复杂入口</li>
+                </ul>
+              </div>
+
+              <div class="mode-card active" data-name="Independent Inventory Option">
+                <div class="mode-top">
+                  <span class="mode-title" style="color:var(--brand);">独立库存</span>
+                  <span class="mode-badge">已选择 · 推荐烘焙连锁</span>
+                </div>
+                <div class="mode-desc">总部建品后下发至各门店生成副本，各门店独立维护库存，并可按同步策略调整本店售价与上下架。</div>
+                <ul class="mode-list">
+                  <li>支持顾客在 C 端切换门店查看实时库存</li>
+                  <li>支持总部批量下发与强制覆盖同步任务</li>
+                  <li>适合现烤蛋糕、区域差异定价的连锁门店</li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="wizard-foot">
+              <div class="btn-def">← 上一步：经营信息</div>
+              <div style="display:flex;align-items:center;gap:12px;">
+                <span style="font-size:12px;color:var(--text-3);">已选：独立库存</span>
+                <div class="btn-pri">确认锁定并进入下一步 →</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="side-col">
+            <div class="done-card" data-name="Completion Success Preview">
+              <div class="side-label">状态示意 ① · 全部完成后</div>
+              <div class="done-top">
+                <div class="done-icon">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#00A870" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+                </div>
+                <div>
+                  <div style="font-size:14px;font-weight:700;">开店配置已完成，店铺正式营业！</div>
+                  <div style="font-size:11px;color:var(--text-3);margin-top:2px;">顾客现在可访问您的线上商城下单</div>
+                </div>
+              </div>
+              <div class="link-row">
+                <span style="color:var(--text-2);font-family:ui-monospace,monospace;">https://mall.chainstore.cn/JZDG01</span>
+                <span style="color:var(--brand);font-weight:600;white-space:nowrap;">一键复制</span>
+              </div>
+              <div class="qr-row">
+                <div class="qr-box">
+                  <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#323233" stroke-width="1.6"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 20h2"/></svg>
+                </div>
+                <div style="flex:1;">
+                  <div style="font-size:12px;font-weight:600;">店铺专属二维码（shopCode: JZDG01）</div>
+                  <div style="font-size:11px;color:var(--text-3);margin-top:2px;">可用于门店海报、收银台立牌扫码下单</div>
+                </div>
+                <div class="btn-def" style="height:28px;padding:0 10px;font-size:11px;color:var(--brand);border-color:var(--brand);">下载</div>
+              </div>
+            </div>
+
+            <div class="banner-preview" data-name="Overview Incomplete Banner Preview">
+              <div class="side-label">状态示意 ② · 未完成时在「02 概况首页」顶部展示</div>
+              <div class="home-banner">
+                <div style="flex:1;">
+                  <div style="font-size:13px;font-weight:700;color:var(--text);">开店初始化进度 3 / 5（待完成门店与运费）</div>
+                  <div style="font-size:11px;color:var(--text-2);margin-top:2px;">完成后 C 端商城将自动解除「店铺筹备中」状态</div>
+                  <div class="progress-track"><div class="progress-fill"></div></div>
+                </div>
+                <div class="btn-pri" style="height:30px;padding:0 12px;font-size:12px;flex-shrink:0;">继续设置</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="flow-bar" data-name="Flow Spec">
+    <div class="flow-title">跳转关系 · 02b 开店初始化引导向导</div>
+    <div>新商户首次登录 /「02 概况首页」进度横幅进入｜未完成前 C 端访问显示「00 店铺筹备中」｜全部完成后开放正式商城</div>
+  </div>
+</body>
+</html>

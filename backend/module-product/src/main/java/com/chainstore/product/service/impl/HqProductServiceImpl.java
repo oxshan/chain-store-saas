@@ -12,6 +12,7 @@ import com.chainstore.platform.api.MerchantApi;
 import com.chainstore.platform.api.PlanLimits;
 import com.chainstore.product.api.ProductErrorCode;
 import com.chainstore.product.api.dto.OptionType;
+import com.chainstore.product.bo.RelationCountBO;
 import com.chainstore.product.convert.HqProductConvert;
 import com.chainstore.product.convert.SpecConvert;
 import com.chainstore.product.dto.HqProductListRspDTO;
@@ -28,6 +29,7 @@ import com.chainstore.product.enums.SkuStatus;
 import com.chainstore.product.mapper.CategoryMapper;
 import com.chainstore.product.mapper.OptionMapper;
 import com.chainstore.product.mapper.ProductMapper;
+import com.chainstore.product.mapper.ProductRelationMapper;
 import com.chainstore.product.mapper.SkuMapper;
 import com.chainstore.product.model.Category;
 import com.chainstore.product.model.Option;
@@ -35,6 +37,7 @@ import com.chainstore.product.model.Product;
 import com.chainstore.product.model.Sku;
 import com.chainstore.product.service.CategoryService;
 import com.chainstore.product.service.HqProductService;
+import com.chainstore.product.service.ProductSyncService;
 import com.chainstore.product.service.ProductImageService;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -68,10 +71,14 @@ public class HqProductServiceImpl implements HqProductService {
     private final FreightApi freight;
     private final AuditLogger audit;
     private final SellableSkuNotifier notifier;
+    private final ProductRelationMapper relations;
+    private final ProductSyncService sync;
 
     public HqProductServiceImpl(ProductMapper products, SkuMapper skus, OptionMapper options, CategoryMapper categories,
             CategoryService categoryService, ProductImageService images, MerchantApi merchants, FreightApi freight,
-            AuditLogger audit, SellableSkuNotifier notifier) {
+            AuditLogger audit, SellableSkuNotifier notifier, ProductRelationMapper relations, ProductSyncService sync) {
+        this.relations = relations;
+        this.sync = sync;
         this.products = products;
         this.skus = skus;
         this.options = options;
@@ -95,8 +102,19 @@ public class HqProductServiceImpl implements HqProductService {
                 : skus.selectByProductIds(ids).stream().collect(Collectors.groupingBy(Sku::getProductId));
         Map<Long, Category> categoryById = categories.selectAll().stream()
                 .collect(Collectors.toMap(Category::getId, Function.identity()));
-        return PageResult.of(result, p -> HqProductConvert.toListRsp(p, skusByProduct.getOrDefault(p.getId(), List.of()),
-                categoryById, images::urlOf));
+        Map<Long, RelationCountBO> distribution = ids.isEmpty() ? Map.of()
+                : relations.countByHqProduct(ids).stream().collect(Collectors.toMap(RelationCountBO::getGroupId, Function.identity()));
+        return PageResult.of(result, p -> {
+            HqProductListRspDTO dto = HqProductConvert.toListRsp(p, skusByProduct.getOrDefault(p.getId(), List.of()),
+                    categoryById, images::urlOf);
+            RelationCountBO counts = distribution.get(p.getId());
+            if (counts != null) {
+                dto.setDistributedCount(counts.getTotal());
+                dto.setSyncPendingCount(counts.getPending());
+                dto.setSyncFailedCount(counts.getFailed());
+            }
+            return dto;
+        });
     }
 
     @Override
@@ -138,7 +156,10 @@ public class HqProductServiceImpl implements HqProductService {
             options.insert(option);
         }
         notifier.hqSkusAdded(product.getId(), added);
-        return get(product.getId());
+        Long taskId = sync.onHqCreated(product.getId());
+        HqProductRspDTO rsp = get(product.getId());
+        rsp.setSyncTaskId(taskId);
+        return rsp;
     }
 
     @Override
@@ -225,7 +246,11 @@ public class HqProductServiceImpl implements HqProductService {
             audit.record("PRODUCT_PRICE_CHANGE", "PRODUCT", id, Map.of("title", product.getTitle(), "changes", priceChanges));
         }
         notifier.hqSkusAdded(id, added);
-        return get(id);
+        // 内容版本已 +1：按同步策略把变更同步到各门店副本（强制覆盖时清空门店改过的字段）
+        Long taskId = sync.onHqSaved(id, Boolean.TRUE.equals(req.getForceOverwrite()));
+        HqProductRspDTO rsp = get(id);
+        rsp.setSyncTaskId(taskId);
+        return rsp;
     }
 
     @Override

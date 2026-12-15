@@ -105,6 +105,13 @@
         LIMIT #{limit}
     </select>
 
+    <select id="selectBranchPage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM prd_product
+        WHERE owner_type = 'BRANCH' AND location_id = #{locationId} AND deleted = 0
+        <if test="keyword != null and keyword != ''">AND title LIKE CONCAT('%', #{keyword}, '%')</if>
+        ORDER BY sort ASC, source_product_id DESC
+    </select>
+
     <select id="selectByHqIds" resultMap="BaseResultMap">
         SELECT <include refid="Prefixed_Column_List"/> FROM prd_product p
         WHERE p.owner_type = #{ownerType} AND p.location_id = #{locationId} AND p.deleted = 0

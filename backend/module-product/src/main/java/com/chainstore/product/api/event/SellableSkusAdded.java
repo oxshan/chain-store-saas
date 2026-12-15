@@ -1,6 +1,11 @@
 package com.chainstore.product.api.event;
 
+import java.util.ArrayList;
 import java.util.List;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
 /**
  * 某些库存点上新增了可售 SKU，需要为它们初始化 0 库存（data-model M3「下发：分店库存初始化为 0」）。
@@ -12,16 +17,17 @@ import java.util.List;
  *   <li>独立库存模式：总部<b>新增 SKU</b> 后同步到副本，副本补建 SKU；</li>
  *   <li>共享库存模式：新建总部商品或新增总部 SKU，为总部仓建库存（还没有总部仓时不发）。</li>
  * </ul>
- *
- * @param hqProductId 总部商品 ID
- * @param skus        新增的可售 SKU，至少一条
  */
-public record SellableSkusAdded(long hqProductId, List<LocationSku> skus) {
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class SellableSkusAdded {
 
-    public SellableSkusAdded {
-        if (skus == null || skus.isEmpty()) {
-            throw new IllegalArgumentException("skus 不能为空");
-        }
-        skus = List.copyOf(skus);
-    }
+    /** 总部商品 ID */
+    private Long hqProductId;
+
+    /** 新增的可售 SKU，至少一条（发出方保证） */
+    @Builder.Default
+    private List<LocationSku> skus = new ArrayList<>();
 }

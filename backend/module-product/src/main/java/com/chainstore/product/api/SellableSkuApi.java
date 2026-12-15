@@ -18,7 +18,7 @@ public interface SellableSkuApi {
      *   <li>独立库存模式（含单店商户）：取该门店的副本 SKU（{@code prd_sku.source_sku_id = hqSkuId 且 location_id = storeId}）；</li>
      *   <li>共享库存模式：直接取总部 SKU，{@code storeId} 不影响结果（所有门店同价同货）。</li>
      * </ul>
-     * 已下架的也会返回（{@link SellableSku#onSale()} = false），由调用方决定提示「已下架」还是从结算里剔除。
+     * 已下架的也会返回（{@code SellableSku.onSale = false}），由调用方决定提示「已下架」还是从结算里剔除。
      *
      * @param hqSkuIds 总部 SKU ID，可重复（按去重处理）；为空时返回空 Map
      * @param storeId  顾客当前选择的门店（{@code store_location.id}，类型为 STORE）

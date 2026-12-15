@@ -52,7 +52,7 @@ public interface PickupSlotApi {
      *
      * @param locationId 自提门店（共享库存模式下是顾客选的门店，即订单的 {@code pickup_location_id}，不是总部仓）
      * @param date       时段日期
-     * @param slotStart  时段开始时间，必须与 {@link #listAvailable} 返回的某个 {@link PickupSlot#start()} 一致
+     * @param slotStart  时段开始时间，必须与 {@link #listAvailable} 返回的某个 {@code PickupSlot.start} 一致
      * @param bizNo      店铺订单号，≤ 64 字符；幂等键
      * @throws com.chainstore.common.error.BizException {@link StoreErrorCode#LOCATION_NOT_FOUND} 门店不存在或属于别的商户；
      *         {@link StoreErrorCode#PICKUP_NOT_ENABLED} 门店已停用或未开启自提；

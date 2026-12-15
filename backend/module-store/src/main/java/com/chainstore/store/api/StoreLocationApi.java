@@ -52,7 +52,7 @@ public interface StoreLocationApi {
 
     /**
      * 共享库存模式的总部仓。独立库存模式、或共享库存模式下还没建总部仓时为空。
-     * 已停用的总部仓也会返回，由调用方按 {@link LocationInfo#active()} 判断。
+     * 已停用的总部仓也会返回，由调用方按 {@code LocationInfo.status} 判断。
      */
     Optional<LocationInfo> hqWarehouse();
 

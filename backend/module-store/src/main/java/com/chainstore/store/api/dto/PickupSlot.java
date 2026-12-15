@@ -2,19 +2,32 @@ package com.chainstore.store.api.dto;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
 /**
- * 一个自提时段。
- *
- * @param date      日期（Asia/Shanghai）
- * @param start     开始时间；与 {@code date} 一起作为预约 / 释放时段的标识
- * @param end       结束时间
- * @param capacity  接单上限
- * @param remaining 剩余可约数，≥ 0；为 0 表示已约满（C 端置灰）
+ * 一个自提时段。{@code date + start} 是预约时段的标识。
  */
-public record PickupSlot(LocalDate date, LocalTime start, LocalTime end, int capacity, int remaining) {
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class PickupSlot {
 
-    public boolean available() {
-        return remaining > 0;
-    }
+    /** 日期（Asia/Shanghai） */
+    private LocalDate date;
+
+    /** 开始时间 */
+    private LocalTime start;
+
+    /** 结束时间 */
+    private LocalTime end;
+
+    /** 接单上限 */
+    private Integer capacity;
+
+    /** 剩余可约数，≥ 0；为 0 表示已约满（C 端置灰） */
+    private Integer remaining;
 }

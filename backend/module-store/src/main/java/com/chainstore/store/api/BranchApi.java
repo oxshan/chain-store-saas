@@ -26,7 +26,7 @@ public interface BranchApi {
     /**
      * 可以接收商品下发 / 同步的分店（扁平列表，按编码升序）：总分关系 {@link BranchStatus#ACTIVE}、
      * 库存点类型 {@link LocationType#STORE}、库存点 {@link LocationStatus#ACTIVE}。
-     * 「自动下发到全部分店」和同步消费者按它取目标，按 {@link BranchInfo#productSyncMode()} 决定是否自动同步。
+     * 「自动下发到全部分店」和同步消费者按它取目标，按 {@code BranchInfo.productSyncMode} 决定是否自动同步。
      *
      * @return 没有时为空列表
      */

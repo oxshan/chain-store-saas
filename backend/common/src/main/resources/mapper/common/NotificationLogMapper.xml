@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 短信通知记录（sys_notification_log，平台级表，在多租户插件忽略清单内）。 -->
+<mapper namespace="com.chainstore.common.notification.mapper.NotificationLogMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.common.notification.model.NotificationLog">
+        <id column="id" property="id"/>
+        <result column="event_id" property="eventId"/>
+        <result column="merchant_id" property="merchantId"/>
+        <result column="receiver_phone" property="receiverPhone"/>
+        <result column="template_code" property="templateCode"/>
+        <result column="params" property="params"/>
+        <result column="status" property="status"/>
+        <result column="retry_count" property="retryCount"/>
+        <result column="fail_reason" property="failReason"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, event_id, merchant_id, receiver_phone, template_code, params, status, retry_count, fail_reason,
+        created_at, updated_at, created_by, updated_by
+    </sql>
+
+    <insert id="insertIgnore">
+        INSERT IGNORE INTO sys_notification_log
+            (id, event_id, merchant_id, receiver_phone, template_code, params, status, retry_count, fail_reason,
+             created_at, updated_at, created_by, updated_by)
+        VALUES
+            (#{id}, #{eventId}, #{merchantId}, #{receiverPhone}, #{templateCode}, #{params}, #{status}, #{retryCount},
+             #{failReason}, #{createdAt}, #{updatedAt}, #{createdBy}, #{updatedBy})
+    </insert>
+
+    <select id="selectByEventId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_notification_log
+        WHERE event_id = #{eventId}
+    </select>
+
+    <select id="selectByEventIdForUpdate" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_notification_log
+        WHERE event_id = #{eventId}
+        FOR UPDATE
+    </select>
+
+    <update id="updateResult">
+        UPDATE sys_notification_log
+        SET status = #{status},
+            retry_count = #{retryCount},
+            fail_reason = #{failReason},
+            updated_at = #{updatedAt}
+        WHERE id = #{id}
+    </update>
+</mapper>

@@ -21,6 +21,7 @@ public record TenantProperties(String column, List<String> ignoreTables) {
             "auth_customer_address",
             "sys_region",
             "sys_sms_log",
+            "sys_notification_log",
             "ful_logistics_company",
             "ful_track_notify_log",
             "pay_notify_log");

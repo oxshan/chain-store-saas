@@ -1,0 +1,205 @@
+# 单机部署 / 本地一键启动：MySQL、Redis、RocketMQ（namesrv + broker）、后端、两个前端、三个模拟服务。
+# 用法见根目录 README。只起中间件做本地开发：docker compose up -d mysql redis rocketmq-namesrv rocketmq-broker rocketmq-init
+name: chain-store
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请在 deploy/.env 里设置 MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: chain_store
+      MYSQL_USER: chain_store
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?请在 deploy/.env 里设置 MYSQL_PASSWORD}
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-time-zone=+08:00
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./mysql:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:3306:3306"
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.4-alpine
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?请在 deploy/.env 里设置 REDIS_PASSWORD}
+    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    volumes:
+      - redis-data:/data
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  rocketmq-namesrv:
+    image: apache/rocketmq:5.5.0
+    command: sh mqnamesrv
+    environment:
+      JAVA_OPT_EXT: -Xms256m -Xmx256m
+    healthcheck:
+      test: ["CMD-SHELL", "sh mqadmin clusterList -n localhost:9876 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 18
+      start_period: 10s
+    restart: unless-stopped
+
+  # 一次性任务：RocketMQ 镜像以 uid 3000 运行，新建的数据卷属主是 root，先把目录交给它
+  rocketmq-store-init:
+    image: apache/rocketmq:5.5.0
+    user: "0:0"
+    entrypoint: ["sh", "-c", "chown -R 3000:3000 /home/rocketmq/store"]
+    volumes:
+      - rocketmq-store:/home/rocketmq/store
+    restart: "no"
+
+  rocketmq-broker:
+    image: apache/rocketmq:5.5.0
+    depends_on:
+      rocketmq-namesrv:
+        condition: service_healthy
+      rocketmq-store-init:
+        condition: service_completed_successfully
+    environment:
+      NAMESRV_ADDR: rocketmq-namesrv:9876
+      JAVA_OPT_EXT: -Xms512m -Xmx512m
+    # --enable-proxy：同一进程里带 gRPC 代理（8081），RocketMQ 5 客户端只连这个端口
+    command: sh mqbroker -c /home/rocketmq/broker.conf --enable-proxy
+    volumes:
+      - ./rocketmq/broker.conf:/home/rocketmq/broker.conf:ro
+      - rocketmq-store:/home/rocketmq/store
+    healthcheck:
+      test: ["CMD-SHELL", "sh mqadmin clusterList -n rocketmq-namesrv:9876 2>/dev/null | grep -q broker-a"]
+      interval: 10s
+      timeout: 10s
+      retries: 24
+      start_period: 20s
+    restart: unless-stopped
+
+  # 一次性任务：建主题和消费组（RocketMQ 5 的 gRPC 客户端要求主题预先存在并声明消息类型）。
+  # 新功能需要新的主题 / 消费组时在这里加一行。
+  rocketmq-init:
+    image: apache/rocketmq:5.5.0
+    depends_on:
+      rocketmq-broker:
+        condition: service_healthy
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        set -e
+        topic() { sh mqadmin updateTopic -n rocketmq-namesrv:9876 -c DefaultCluster -t "$$1" -a +message.type=NORMAL; }
+        group() { sh mqadmin updateSubGroup -n rocketmq-namesrv:9876 -c DefaultCluster -g "$$1"; }
+        topic foundation-demo
+        group foundation-demo-consumer
+    restart: "no"
+
+  backend:
+    build:
+      context: ../backend
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rocketmq-init:
+        condition: service_completed_successfully
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_DATABASE: chain_store
+      MYSQL_USER: chain_store
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?}
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+      ROCKETMQ_ENDPOINTS: rocketmq-broker:8081
+      JWT_PLATFORM_SECRET: ${JWT_PLATFORM_SECRET:?请在 deploy/.env 里设置 JWT_PLATFORM_SECRET}
+      JWT_MERCHANT_SECRET: ${JWT_MERCHANT_SECRET:?请在 deploy/.env 里设置 JWT_MERCHANT_SECRET}
+      JWT_CUSTOMER_SECRET: ${JWT_CUSTOMER_SECRET:?请在 deploy/.env 里设置 JWT_CUSTOMER_SECRET}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
+      TZ: Asia/Shanghai
+    ports:
+      - "8080:8080"
+    healthcheck:
+      # JRE 镜像没有 wget / curl，用 bash 的 /dev/tcp 发 HTTP 请求
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && grep -q '\"status\":\"UP\"' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 40s
+    restart: unless-stopped
+
+  admin-web:
+    build:
+      context: ../admin-web
+    depends_on:
+      - backend
+    environment:
+      BACKEND_URL: http://backend:8080
+    ports:
+      - "8081:80"
+    restart: unless-stopped
+
+  mall-h5:
+    build:
+      context: ../mall-h5
+    depends_on:
+      - backend
+    environment:
+      BACKEND_URL: http://backend:8080
+    ports:
+      - "8082:80"
+    restart: unless-stopped
+
+  mock-wechatpay:
+    build:
+      context: ../mock-services
+      args:
+        SERVICE: wechatpay
+    environment:
+      PORT: "8091"
+      TZ: Asia/Shanghai
+    ports:
+      - "8091:8091"
+    restart: unless-stopped
+
+  mock-sms:
+    build:
+      context: ../mock-services
+      args:
+        SERVICE: sms
+    environment:
+      PORT: "8092"
+      TZ: Asia/Shanghai
+    ports:
+      - "8092:8092"
+    restart: unless-stopped
+
+  mock-logistics:
+    build:
+      context: ../mock-services
+      args:
+        SERVICE: logistics
+    environment:
+      PORT: "8093"
+      TZ: Asia/Shanghai
+    ports:
+      - "8093:8093"
+    restart: unless-stopped
+
+volumes:
+  mysql-data:
+  redis-data:
+  rocketmq-store:

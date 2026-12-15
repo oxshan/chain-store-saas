@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- ArchUnit 规则的测试夹具：订单模块的 XML 里访问了库存模块的表。不在 mapper/ 目录下，不会被 MyBatis 加载。 -->
+<mapper namespace="com.chainstore.app.arch.fixture.order.internal.OrderFixtureMapper">
+    <select id="ledger" resultType="long">
+        SELECT o.id
+        FROM ord_order o
+        <where>
+            o.id IN (SELECT l.biz_no FROM inv_stock_ledger l WHERE l.change_qty &lt; 0)
+        </where>
+    </select>
+</mapper>

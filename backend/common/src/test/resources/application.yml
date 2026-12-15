@@ -1,0 +1,19 @@
+spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
+      - org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration
+  web:
+    locale: zh_CN
+    locale-resolver: fixed
+chainstore:
+  web:
+    max-request-size: 2KB
+  security:
+    jwt:
+      platform:
+        secret: test-only-platform-jwt-secret-0123456789
+      merchant:
+        secret: test-only-merchant-jwt-secret-0123456789
+      customer:
+        secret: test-only-customer-jwt-secret-0123456789

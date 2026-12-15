@@ -1,0 +1,80 @@
+spring:
+  application:
+    name: chain-store-app
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:chain_store}?useUnicode=true&characterEncoding=utf8&connectionTimeZone=Asia/Shanghai&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true&useSSL=false
+    username: ${MYSQL_USER:chain_store}
+    password: ${MYSQL_PASSWORD:}
+    hikari:
+      # 数据库会话时区固定为业务时区（data-model 第 0 节：应用层统一 Asia/Shanghai），不依赖 JDBC URL 参数
+      connection-init-sql: SET time_zone = '+08:00'
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+  flyway:
+    # 各功能分支并行开发，迁移脚本的合并顺序不一定等于版本号顺序
+    out-of-order: true
+  jackson:
+    time-zone: Asia/Shanghai
+  web:
+    # 校验提示统一用中文
+    locale: zh_CN
+    locale-resolver: fixed
+  mvc:
+    problemdetails:
+      enabled: false
+  threads:
+    virtual:
+      enabled: true
+
+server:
+  port: 8080
+  shutdown: graceful
+  tomcat:
+    max-http-form-post-size: 1MB
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    default-enum-type-handler: org.apache.ibatis.type.EnumTypeHandler
+  global-config:
+    banner: false
+    db-config:
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    enabled: ${SWAGGER_ENABLED:true}
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:true}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+chainstore:
+  mq:
+    # RocketMQ 5 代理的 gRPC 地址（默认端口 8081）。留空 = 不启用 RocketMQ，本地消息表里的消息停在 PENDING
+    endpoints: ${ROCKETMQ_ENDPOINTS:}
+  time-zone: Asia/Shanghai
+  id:
+    # 多实例部署时每个实例必须不同（0–1023）
+    worker-id: ${WORKER_ID:0}
+  security:
+    jwt:
+      # 三端密钥必须不同，各至少 32 字节；没有默认值，缺失时启动失败
+      platform:
+        secret: ${JWT_PLATFORM_SECRET:}
+        ttl: 12h
+      merchant:
+        secret: ${JWT_MERCHANT_SECRET:}
+        ttl: 12h
+      customer:
+        secret: ${JWT_CUSTOMER_SECRET:}
+        ttl: 30d

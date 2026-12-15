@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.chainstore</groupId>
+        <artifactId>chain-store-backend</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>module-store</artifactId>
+    <name>module-store</name>
+    <description>M2 门店与库存点</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.chainstore</groupId>
+            <artifactId>common</artifactId>
+        </dependency>
+        <!-- 依赖其他业务模块时只能使用对方的 api 包（ArchUnit 强制，见 app 模块的 ModuleBoundaryTest） -->
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

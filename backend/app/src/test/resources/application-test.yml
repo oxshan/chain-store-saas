@@ -1,0 +1,12 @@
+chainstore:
+  outbox:
+    # 测试里手动调用投递器，不启动定时扫描
+    enabled: false
+  security:
+    jwt:
+      platform:
+        secret: test-only-platform-jwt-key-0123456789abcdef
+      merchant:
+        secret: test-only-merchant-jwt-key-0123456789abcdef
+      customer:
+        secret: test-only-customer-jwt-key-0123456789abcdef

@@ -1,0 +1,120 @@
+# chain-store-saas
+
+面向多商户的线上开店 SaaS：商户可选单店或连锁经营，线上商城支持快递发货和到店自提。
+
+- 需求：[docs/requirements/PRD-v1.md](docs/requirements/PRD-v1.md)
+- 架构：[技术选型](docs/architecture/tech-selection.md) · [接口规范](docs/architecture/api-conventions.md) · [数据模型](docs/architecture/data-model.md)
+- 计划与流程：[功能拆分](docs/plan/backlog.md) · [Git 流程](docs/plan/git-workflow.md)
+- 编码规范（开发者和 AI 都要读）：[AGENTS.md](AGENTS.md)
+
+## 目录
+
+| 目录 | 内容 |
+|---|---|
+| `backend/` | 后端，Java 25 + Spring Boot 4.2，Maven 多模块：`common`、各业务模块 `module-*`、启动模块 `app` |
+| `admin-web/` | 平台后台 + 商户后台，Vue 3 + Vite + Element Plus |
+| `mall-h5/` | C 端 H5，Vue 3 + Vite + Vant |
+| `mock-services/` | 第三方模拟服务：`wechatpay`、`sms`、`logistics`（目前是可运行的空骨架） |
+| `deploy/` | `docker-compose.yml`：MySQL、Redis、RocketMQ、后端、前端、模拟服务 |
+| `docs/` | 需求、架构、计划 |
+
+## 环境要求
+
+| 工具 | 版本 |
+|---|---|
+| JDK | **25**（必须；`java -version` 不是 25 时先把 `JAVA_HOME` 指到 JDK 25，否则构建会被 enforcer 拒绝） |
+| Maven | 3.9.9。`backend/` 和 `mock-services/` 自带 Maven Wrapper（`./mvnw`）；本机已装 Maven 3.9.x 也可以直接用（见下方说明） |
+| Node.js | 22+ |
+| pnpm | 9+ |
+| Docker | 带 Compose v2（跑后端测试和本地中间件都需要） |
+
+**JDK 与 Maven 的注意事项**
+
+```bash
+export JAVA_HOME=/path/to/jdk-25     # 例如 macOS：export JAVA_HOME=$(/usr/libexec/java_home -v 25)
+cd backend && ./mvnw -v              # 确认输出里的 Java version 是 25
+```
+
+- `./mvnw` 会自己下载一份 Maven 3.9.9 到 `~/.m2/wrapper`，**只读 `~/.m2/settings.xml`，读不到你本机 Maven 安装目录里的 `conf/settings.xml`**。如果你的镜像源和本地仓库配置写在 Maven 安装目录（例如 `apache-maven-3.9.9/conf/settings.xml`），二选一：
+  - 直接用本机的 Maven 3.9.x（`mvn verify`），前提是 `JAVA_HOME` 指向 JDK 25；
+  - 或把那份 `settings.xml` 复制 / 软链到 `~/.m2/settings.xml`，再用 `./mvnw`。
+- CI 一律用 `./mvnw`。
+- 本地仓库位置和镜像源沿用各自机器的 Maven `settings.xml`。**项目里不提交 `settings.xml`，也不在项目里改 `localRepository`**。
+- 本机同时装了多个 Docker 运行时（Docker Desktop、OrbStack 等）时，Testcontainers 和 `docker compose` 用的是当前 docker context；`docker context ls` 确认一下。
+
+## 本地启动
+
+### 方式一：全部用 docker-compose（最省事）
+
+```bash
+cd deploy
+cp .env.example .env      # 填上各个密码和三个 JWT 密钥（都没有默认值；密钥可用 openssl rand -base64 48 生成）
+docker compose up -d --build
+docker compose ps         # 等 backend 变成 healthy
+```
+
+| 服务 | 地址 |
+|---|---|
+| 后端 | http://localhost:8080 ，健康检查 `/actuator/health`，接口文档 `/swagger-ui.html` |
+| 管理后台 | http://localhost:8081 （商户后台 `/merchant`，平台后台 `/platform`） |
+| C 端 H5 | http://localhost:8082/s/{shopCode} |
+| 微信支付模拟 | http://localhost:8091 |
+| 短信模拟 | http://localhost:8092 |
+| 物流模拟 | http://localhost:8093 |
+| MySQL / Redis | 只绑定本机 `127.0.0.1:3306` / `127.0.0.1:6379` |
+
+停止：`docker compose down`；连数据一起清掉：`docker compose down -v`。
+
+### 方式二：中间件用 docker，代码在本机跑（日常开发）
+
+```bash
+# 1. 中间件
+cd deploy && cp .env.example .env    # 同上，填好密码和密钥
+docker compose up -d mysql redis rocketmq-namesrv rocketmq-broker rocketmq-init
+
+# 2. 后端（另开一个终端；环境变量的值与 deploy/.env 保持一致）
+cd backend
+export MYSQL_PASSWORD=... REDIS_PASSWORD=...
+export JWT_PLATFORM_SECRET=... JWT_MERCHANT_SECRET=... JWT_CUSTOMER_SECRET=...
+export SPRING_PROFILES_ACTIVE=dev
+./mvnw -q install -DskipTests
+./mvnw -pl app spring-boot:run
+
+# 3. 前端（各开一个终端；/api 自动代理到 localhost:8080）
+cd admin-web && pnpm install && pnpm dev     # http://localhost:5173
+cd mall-h5   && pnpm install && pnpm dev     # http://localhost:5174
+
+# 4. 模拟服务（按需）
+(cd mock-services && ./mvnw -pl wechatpay spring-boot:run)
+```
+
+说明：
+
+- 数据库表由 Flyway 在后端启动时自动创建，不需要手工执行 SQL。
+- 方式二里后端默认**不连 RocketMQ**（本地消息表里的消息会停在 `PENDING`）。要连的话需要让本机能按 broker 登记的地址访问到它，最简单的办法是用方式一；细节见 `backend/common` 的 `MqEnvironmentPostProcessor` 说明。
+- 登录功能（F1 / F2 / F4）还没做。`dev` profile 下后端启动日志会打印平台、商户 A、商户 B、顾客各一个**测试 token**，可以粘贴到 Swagger 的 Authorize 或管理后台的占位登录页里。正式环境不要启用 `dev`。
+
+### 试一下示例接口
+
+地基附带一组示例接口（`/api/merchant/v1/demo-notes`），演示统一响应、分页、错误码、幂等和商户隔离：
+
+```bash
+TOKEN=<启动日志里的 商户 A token>
+curl -s -X POST localhost:8080/api/merchant/v1/demo-notes \
+  -H "Authorization: Bearer $TOKEN" -H "Idempotency-Key: $(uuidgen)" -H 'Content-Type: application/json' \
+  -d '{"title":"hello","priceAmount":1999}'
+curl -s "localhost:8080/api/merchant/v1/demo-notes?pageNo=1&pageSize=10&sort=createdAt,desc" -H "Authorization: Bearer $TOKEN"
+```
+
+换成商户 B 的 token 再查，看不到商户 A 的数据。
+
+## 测试与检查
+
+```bash
+cd backend       && ./mvnw verify                      # 单元 + 集成测试（Testcontainers 起 MySQL / Redis / RocketMQ，需要 Docker）
+cd mock-services && ./mvnw verify
+cd admin-web     && pnpm lint && pnpm test && pnpm build
+cd mall-h5       && pnpm lint && pnpm test && pnpm build
+```
+
+CI（GitHub Actions，`.github/workflows/ci.yml`）在每个 PR 上跑同样的检查。

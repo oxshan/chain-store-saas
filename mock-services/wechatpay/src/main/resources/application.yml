@@ -1,0 +1,14 @@
+spring:
+  application:
+    name: mock-wechatpay
+
+server:
+  port: ${PORT:8091}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+# 独立库 mock_wechatpay（同一个 MySQL 实例，docker-compose 已创建）；骨架阶段还没有接数据库，实现业务时再加数据源与迁移。

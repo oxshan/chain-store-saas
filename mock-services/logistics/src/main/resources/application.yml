@@ -1,0 +1,14 @@
+spring:
+  application:
+    name: mock-logistics
+
+server:
+  port: ${PORT:8093}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+# 独立库 mock_logistics（同一个 MySQL 实例，docker-compose 已创建）；骨架阶段还没有接数据库，实现业务时再加数据源与迁移。

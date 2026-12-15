@@ -5,3 +5,5 @@ com.chainstore.common.autoconfigure.CommonMybatisAutoConfiguration
 com.chainstore.common.autoconfigure.CommonRedisAutoConfiguration
 com.chainstore.common.autoconfigure.CommonIdempotencyAutoConfiguration
 com.chainstore.common.autoconfigure.CommonMqAutoConfiguration
+com.chainstore.common.autoconfigure.CommonAuditAutoConfiguration
+com.chainstore.common.autoconfigure.CommonStorageAutoConfiguration

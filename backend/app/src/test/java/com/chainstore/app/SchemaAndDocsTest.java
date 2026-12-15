@@ -39,7 +39,11 @@ class SchemaAndDocsTest extends IntegrationTest {
         assertThat(scripts).containsExactly(
                 "V202612150001__platform_create_merchant.sql",
                 "V202612150002__common_create_demo_note.sql",
-                "V202612150003__common_create_mq_outbox.sql");
+                "V202612150003__common_create_mq_outbox.sql",
+                "V202612151600__platform_create_admin_plan_application_setting.sql",
+                "V202612151601__common_create_audit_log.sql",
+                "V202612151602__auth_create_staff_account.sql",
+                "V202612151603__store_create_location.sql");
     }
 
     @Test
@@ -90,7 +94,7 @@ class SchemaAndDocsTest extends IntegrationTest {
                 + "FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name <> 'flyway_schema_history'")
                 .query().listOfRows();
 
-        assertThat(tables).hasSize(3).allSatisfy(row -> {
+        assertThat(tables).hasSize(12).allSatisfy(row -> {
             assertThat(row.get("e")).isEqualTo("InnoDB");
             assertThat(row.get("c")).isEqualTo("utf8mb4_0900_ai_ci");
         });
@@ -116,7 +120,17 @@ class SchemaAndDocsTest extends IntegrationTest {
         assertThat(platform.propertyNames()).isNotEmpty().allMatch(p -> p.startsWith("/api/platform/v1/"));
         assertThat(merchant.propertyNames()).contains("/api/merchant/v1/demo-notes", "/api/merchant/v1/demo-notes/{id}")
                 .allMatch(p -> p.startsWith("/api/merchant/v1/"));
-        assertThat(mall.propertyNames()).isNotEmpty().allMatch(p -> p.startsWith("/api/mall/v1/{shopCode}/"));
+        // C 端接口都在某个店铺下；唯一的例外是入驻申请（issue #1）：申请时还没有店铺
+        assertThat(mall.propertyNames()).contains("/api/mall/v1/{shopCode}/shop", "/api/mall/v1/merchant-applications")
+                .allMatch(p -> p.startsWith("/api/mall/v1/{shopCode}/") || p.startsWith("/api/mall/v1/merchant-applications"));
+        assertThat(platform.propertyNames()).contains(
+                "/api/platform/v1/auth/login", "/api/platform/v1/plans", "/api/platform/v1/plans/{id}",
+                "/api/platform/v1/plans/{id}/status", "/api/platform/v1/merchant-applications",
+                "/api/platform/v1/merchant-applications/{id}", "/api/platform/v1/merchant-applications/{id}/approve",
+                "/api/platform/v1/merchant-applications/{id}/reject", "/api/platform/v1/merchants",
+                "/api/platform/v1/merchants/{id}", "/api/platform/v1/merchants/{id}/suspend",
+                "/api/platform/v1/merchants/{id}/resume", "/api/platform/v1/merchants/{id}/plan");
+        assertThat(merchant.propertyNames()).contains("/api/merchant/v1/settings");
 
         // 分页参数以查询参数形式出现在文档里
         List<String> params = new java.util.ArrayList<>();

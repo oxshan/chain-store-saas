@@ -1,6 +1,13 @@
 spring:
   application:
     name: mock-wechatpay
+  datasource:
+    # 独立库 mock_wechatpay（与主库同一个 MySQL 实例，由 deploy/mysql/01-create-databases.sh 创建）
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:mock_wechatpay}?useUnicode=true&characterEncoding=utf8&connectionTimeZone=Asia/Shanghai&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true&useSSL=false
+    username: ${MYSQL_USER:chain_store}
+    password: ${MYSQL_PASSWORD:}
+  jackson:
+    time-zone: Asia/Shanghai
 
 server:
   port: ${PORT:8091}
@@ -11,4 +18,28 @@ management:
       exposure:
         include: health
 
-# 独立库 mock_wechatpay（同一个 MySQL 实例，docker-compose 已创建）；骨架阶段还没有接数据库，实现业务时再加数据源与迁移。
+mock-wechatpay:
+  # 浏览器访问本服务的地址，用来拼收银台地址（h5_url）
+  public-url: ${WECHATPAY_MOCK_PUBLIC_URL:http://localhost:8091}
+  # 服务商商户号：只接受这个商户号签名的请求
+  sp-mchid: ${WECHATPAY_SP_MCHID:1900000001}
+  # 以下密钥都没有默认值，缺失时启动失败。PEM 可以直接给原文，也可以给 PEM 文件内容的 Base64（单行，方便写进 .env）。
+  # 用 deploy/gen-wechatpay-mock-keys.sh 生成一套本地测试用的。
+  # APIv3 密钥：32 字节，加密回调报文
+  api-v3-key: ${WECHATPAY_API_V3_KEY:}
+  # 平台私钥与平台证书：给应答和回调签名
+  platform-private-key: ${WECHATPAY_PLATFORM_PRIVATE_KEY:}
+  platform-certificate: ${WECHATPAY_PLATFORM_CERT:}
+  # 商户 API 证书：验证调用方的请求签名
+  merchant-certificate: ${WECHATPAY_MCH_CERT:}
+  # 请求时间戳允许的偏差
+  timestamp-tolerance: 5m
+  callback:
+    # 是否启动后台任务（推送回调、完成退款）；测试里关掉，手动触发
+    scheduler-enabled: true
+    # 对方多久不应答算超时
+    timeout: 5s
+    # 首次推送失败后的重试间隔，与微信支付官方一致；用完后不再推送
+    retry-intervals: 15s,15s,30s,3m,10m,20m,30m,30m,30m,60m,3h,3h,3h,6h,6h
+  # 申请退款后多久变成退款成功
+  refund-delay: 1s

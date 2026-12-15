@@ -1,13 +1,29 @@
 package com.chainstore.mock.wechatpay;
 
+import java.time.Clock;
+import java.time.ZoneId;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
-/** 微信支付服务商接口模拟 + 模拟收银台。目前只是可运行的空骨架，待实现的接口见本目录 README。 */
+/** 微信支付 APIv3 服务商接口模拟 + 模拟收银台 + 查看页。接口见本目录 README。 */
 @SpringBootApplication
+@EnableScheduling
+@EnableConfigurationProperties(WechatPayProperties.class)
 public class WechatPayApplication {
+
+    public static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
 
     public static void main(String[] args) {
         SpringApplication.run(WechatPayApplication.class, args);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    Clock clock() {
+        return Clock.system(ZONE);
     }
 }

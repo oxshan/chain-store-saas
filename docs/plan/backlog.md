@@ -23,12 +23,12 @@
 | F2 | `staff-auth` | M1 | F1 | 员工账号、商户员工与角色、门店范围权限、商户后台登录、店铺切换 |
 | F3 | `store-location` | M2 | F2 | 门店/仓库、营业时间、自提时段规则、不可预约日期、时段占用 |
 | F4 | `sms-mock-and-customer-login` | M7b、M1 | F0 | 短信模拟服务 + C 端手机号验证码登录、顾客与收货地址、行政区划数据 |
-| F5 | `product-catalog` | M3 | F3 | 分类、商品、SKU、加购选项、Bitiful 图片上传、门店上下架与覆盖价 |
+| F5 | `product-catalog` | M3 | F3 | 分类、总部商品与 SKU、加购选项、Bitiful 图片上传、复制模式（下发、同步、门店改价 / 上下架、同步策略与任务） |
 | F6 | `inventory` | M4 | F5 | 库存、出入库、流水、预警 |
 | F7 | `freight` | M6b | F4、F5 | 物流公司字典、运费模板与计算 |
 | F8 | `member-points` | M8 | F4 | 会员自动入会、积分流水、手动调整 |
 | F9 | `marketing` | M9 | F5、F8 | 券模板、领券、满减活动 |
-| F10 | `mall-browse` | M10 | F5、F6、F3 | C 端店铺首页、选门店、商品列表与详情（按库存模式取价取库存） |
+| F10 | `mall-browse` | M10 | F5、F6、F3 | 店铺装修（mall_home_config，后台页 + C 端首页）、选门店、商品列表与详情（按库存模式取总部商品或门店副本） |
 | F11 | `cart-pricing-order` | M5 | F6、F7、F8、F9、F10 | 购物车、计价引擎、确认订单、下单（扣库存、占时段、锁券、扣积分） |
 | F12 | `payment-wechat-mock` | M7 | F11 | 微信支付模拟服务 + 支付渠道抽象 + 回调 + 查单补偿 |
 | F13 | `order-timers` | M5 | F12 | RocketMQ 延时消息：超时取消、自动确认收货；outbox 投递器 |

@@ -2,6 +2,10 @@ chainstore:
   outbox:
     # 测试里手动调用投递器，不启动定时扫描
     enabled: false
+  sms:
+    mock:
+      # 集成测试用内存里的假通道（见 CustomerTestSupport）；这里只是让默认通道能装配
+      app-secret: test-sms-mock-secret-0123456789
   security:
     jwt:
       platform:

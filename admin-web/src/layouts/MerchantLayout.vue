@@ -37,9 +37,11 @@ function go(name: string) {
   }
 }
 
+// 「全部门店」用一个固定值表示（el-select 把空字符串当作未选择）
+const ALL_STORES = 'ALL'
 const storeValue = computed({
-  get: () => store.currentStoreId ?? '',
-  set: (value: string) => store.selectStore(value || null),
+  get: () => store.currentStoreId ?? (context.value?.allLocations ? ALL_STORES : ''),
+  set: (value: string) => store.selectStore(value === ALL_STORES ? null : value || null),
 })
 
 async function switchMerchant(option: MerchantOption) {
@@ -119,7 +121,7 @@ function onUserCommand(command: string) {
         <div v-if="context" class="store-switch">
           <span class="store-label">门店</span>
           <el-select v-model="storeValue" class="store-select" size="default" :disabled="storeLocked" placeholder="暂无可访问的门店">
-            <el-option v-if="context.allLocations" value="" :label="`全部门店（${context.stores.length} 家）`" />
+            <el-option v-if="context.allLocations" :value="ALL_STORES" :label="`全部门店（${context.stores.length} 家）`" />
             <el-option v-for="s in context.stores" :key="s.id" :value="s.id" :label="s.status === 'ACTIVE' ? s.name : `${s.name}（已停用）`" />
           </el-select>
           <el-tag v-if="!context.allLocations" size="small" type="info" effect="plain">

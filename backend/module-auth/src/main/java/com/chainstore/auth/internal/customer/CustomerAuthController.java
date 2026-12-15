@@ -4,6 +4,8 @@ import com.chainstore.auth.internal.customer.CustomerDtos.LoginBySmsRequest;
 import com.chainstore.auth.internal.customer.CustomerDtos.LoginResponse;
 import com.chainstore.auth.internal.customer.CustomerDtos.SendSmsCodeRequest;
 import com.chainstore.auth.internal.customer.CustomerDtos.SendSmsCodeResponse;
+import com.chainstore.common.error.BizException;
+import com.chainstore.common.error.CommonErrorCode;
 import com.chainstore.common.web.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -37,6 +39,10 @@ public class CustomerAuthController {
     public ApiResponse<SendSmsCodeResponse> sendSmsCode(@PathVariable String shopCode,
             @Valid @RequestBody SendSmsCodeRequest request, HttpServletRequest http) {
         shops.require(shopCode);
+        // 这个接口只发顾客登录的验证码；其他场景（如入驻申请）有各自的接口
+        if (request.scene() != SmsScene.LOGIN) {
+            throw new BizException(CommonErrorCode.REQUEST_MALFORMED);
+        }
         int retryAfter = codes.send(request.scene(), request.phone(), http.getRemoteAddr());
         return ApiResponse.ok(new SendSmsCodeResponse(retryAfter));
     }

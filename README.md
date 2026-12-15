@@ -96,22 +96,25 @@ cd mall-h5   && pnpm install && pnpm dev     # http://localhost:5174
 
 - 数据库表由 Flyway 在后端启动时自动创建，不需要手工执行 SQL。
 - 方式二里后端默认**不连 RocketMQ**（本地消息表里的消息会停在 `PENDING`）。要连的话需要让本机能按 broker 登记的地址访问到它，最简单的办法是用方式一；细节见 `backend/common` 的 `MqEnvironmentPostProcessor` 说明。
-- **C 端登录**（F4）：打开 `http://localhost:8082/s/{shopCode}/login`（方式二是 5174），输入手机号获取验证码，到短信模拟服务的页面（8092）看验证码后登录。店铺由 `plat_merchant.shop_code` 决定；商户管理（F1）合并前需要手工插入一条商户记录。
-- 平台、商户后台的登录功能（F1 / F2）还没做。`dev` profile 下后端启动日志会打印平台、商户 A、商户 B、顾客各一个**测试 token**，可以粘贴到 Swagger 的 Authorize 或管理后台的占位登录页里。正式环境不要启用 `dev`。
+- **平台后台**（`/platform`）用账号密码登录。初始管理员由 `deploy/.env` 的 `PLATFORM_ADMIN_USERNAME` / `PLATFORM_ADMIN_PASSWORD` 指定，后端启动时自动创建（方式二里 `export` 这两个变量）。
+- **开一家店**：打开 C 端的入驻申请页 http://localhost:8082/apply 提交申请 → 平台后台「入驻审核」里审核通过（先在「套餐」里建一个套餐）→ 得到店铺编码 `shopCode` 和商户 ID。进度查询要短信验证码，到短信模拟服务的页面（8092）看。
+- **C 端登录**（F4）：打开 `http://localhost:8082/s/{shopCode}/login`（方式二是 5174），输入手机号获取验证码，到短信模拟服务的页面（8092）看验证码后登录。
+- 商户后台登录（F2）还没做。把审核通过的商户 ID 填到 `DEV_MERCHANT_IDS`（逗号分隔）后以 `dev` profile 重启，启动日志会打印这些商户的 OWNER **测试 token**（以及一个顾客 token），可以粘贴到 Swagger 的 Authorize 或商户后台的占位登录页里。正式环境不要启用 `dev`。
+- 营业执照上传走对象存储（缤纷云 Bitiful）。没配置 `BITIFUL_ACCESS_KEY` 时入驻申请不收营业执照文件，其余流程不受影响。
 
 ### 试一下示例接口
 
 地基附带一组示例接口（`/api/merchant/v1/demo-notes`），演示统一响应、分页、错误码、幂等和商户隔离：
 
 ```bash
-TOKEN=<启动日志里的 商户 A token>
+TOKEN=<启动日志里的商户 token>
 curl -s -X POST localhost:8080/api/merchant/v1/demo-notes \
   -H "Authorization: Bearer $TOKEN" -H "Idempotency-Key: $(uuidgen)" -H 'Content-Type: application/json' \
   -d '{"title":"hello","priceAmount":1999}'
 curl -s "localhost:8080/api/merchant/v1/demo-notes?pageNo=1&pageSize=10&sort=createdAt,desc" -H "Authorization: Bearer $TOKEN"
 ```
 
-换成商户 B 的 token 再查，看不到商户 A 的数据。
+换成另一个商户的 token 再查，看不到这个商户的数据。
 
 ## 测试与检查
 

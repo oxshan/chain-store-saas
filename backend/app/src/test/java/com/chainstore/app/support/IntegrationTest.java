@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.containers.GenericContainer;
@@ -40,8 +41,32 @@ public abstract class IntegrationTest {
     @Autowired
     protected TokenService tokens;
 
+    @Autowired
+    private JdbcClient fixtureJdbc;
+
+    /** 商户 OWNER 的 token。商户后台接口会校验商户存在且可用，所以顺带保证这个测试商户已建好。 */
     protected String merchantToken(long merchantId) {
-        return "Bearer " + tokens.issue(LoginUser.merchant(merchantId * 10, merchantId, "OWNER"));
+        return merchantToken(merchantId, "OWNER");
+    }
+
+    protected String merchantToken(long merchantId, String role) {
+        ensureMerchant(merchantId);
+        return "Bearer " + tokens.issue(LoginUser.merchant(merchantId * 10, merchantId, role));
+    }
+
+    /** 测试商户的店铺编码，用于 {@code /api/mall/v1/{shopCode}/...}。 */
+    protected String shopCode(long merchantId) {
+        ensureMerchant(merchantId);
+        return "t" + merchantId;
+    }
+
+    /** 建一个正常营业、连锁、库存模式未锁定的测试商户（已存在则不动）。 */
+    protected void ensureMerchant(long merchantId) {
+        fixtureJdbc.sql("""
+                INSERT IGNORE INTO plat_merchant
+                    (id, shop_code, name, business_mode, inventory_mode, inventory_mode_locked, status, created_at, updated_at)
+                VALUES (?, ?, ?, 'CHAIN', 'PER_STORE', 0, 'ACTIVE', NOW(3), NOW(3))
+                """).params(merchantId, "t" + merchantId, "测试商户 " + merchantId).update();
     }
 
     protected String platformToken() {

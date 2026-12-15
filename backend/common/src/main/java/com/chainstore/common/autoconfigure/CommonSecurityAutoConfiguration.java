@@ -83,7 +83,10 @@ public class CommonSecurityAutoConfiguration {
                 user.roles().forEach(role -> authorities.add(new SimpleGrantedAuthority("ROLE_" + role)));
                 return UsernamePasswordAuthenticationToken.authenticated(user, jwt, authorities);
             });
-            managers.put(realm, new ProviderManager(provider));
+            ProviderManager manager = new ProviderManager(provider);
+            // 保留已验签的 JWT 作为 credentials：业务侧要读签发时间（例如商户停用后让之前签发的 token 失效）
+            manager.setEraseCredentialsAfterAuthentication(false);
+            managers.put(realm, manager);
         }
         return request -> managers.get(realmOf(request));
     }

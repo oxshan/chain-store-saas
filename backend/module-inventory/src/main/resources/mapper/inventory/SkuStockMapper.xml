@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 库存点 SKU 库存（inv_sku_stock）。merchant_id 条件由多租户插件自动加，这里不写。 -->
+<mapper namespace="com.chainstore.inventory.mapper.SkuStockMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.inventory.model.SkuStock">
+        <id column="id" property="id"/>
+        <result column="merchant_id" property="merchantId"/>
+        <result column="location_id" property="locationId"/>
+        <result column="sku_id" property="skuId"/>
+        <result column="available" property="available"/>
+        <result column="warn_threshold" property="warnThreshold"/>
+        <result column="version" property="version"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+        <result column="deleted" property="deleted"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, merchant_id, location_id, sku_id, available, warn_threshold, version,
+        created_at, updated_at, created_by, updated_by, deleted
+    </sql>
+
+    <select id="selectByLocationAndSku" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM inv_sku_stock
+        WHERE location_id = #{locationId} AND sku_id = #{skuId} AND deleted = 0
+    </select>
+
+    <select id="selectByLocationAndSkuForShare" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM inv_sku_stock
+        WHERE location_id = #{locationId} AND sku_id = #{skuId} AND deleted = 0
+        FOR SHARE
+    </select>
+
+    <select id="selectByLocationAndSkuIds" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM inv_sku_stock
+        WHERE location_id = #{locationId}
+          AND sku_id IN
+          <foreach collection="skuIds" item="sid" open="(" separator="," close=")">#{sid}</foreach>
+          AND deleted = 0
+    </select>
+
+    <update id="deductAvailable">
+        UPDATE inv_sku_stock
+        SET available = available - #{quantity},
+            version = version + 1,
+            updated_at = #{now},
+            updated_by = #{operatorId}
+        WHERE location_id = #{locationId}
+          AND sku_id = #{skuId}
+          AND available &gt;= #{quantity}
+          AND deleted = 0
+    </update>
+
+    <update id="addAvailable">
+        UPDATE inv_sku_stock
+        SET available = available + #{quantity},
+            version = version + 1,
+            updated_at = #{now},
+            updated_by = #{operatorId}
+        WHERE location_id = #{locationId}
+          AND sku_id = #{skuId}
+          AND deleted = 0
+    </update>
+
+    <update id="addAvailableAndWarnThreshold">
+        UPDATE inv_sku_stock
+        SET available = available + #{quantity},
+            warn_threshold = #{warnThreshold},
+            version = version + 1,
+            updated_at = #{now},
+            updated_by = #{operatorId}
+        WHERE location_id = #{locationId}
+          AND sku_id = #{skuId}
+          AND deleted = 0
+    </update>
+
+    <update id="updateWarnThreshold">
+        UPDATE inv_sku_stock
+        SET warn_threshold = #{warnThreshold},
+            version = version + 1,
+            updated_at = #{now},
+            updated_by = #{operatorId}
+        WHERE location_id = #{locationId}
+          AND sku_id = #{skuId}
+          AND deleted = 0
+    </update>
+
+    <select id="selectStockPage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM inv_sku_stock
+        <where>
+            deleted = 0
+            <if test="locationId != null">
+                AND location_id = #{locationId}
+            </if>
+            <if test="locationIds != null">
+                AND location_id IN
+                <foreach collection="locationIds" item="lid" open="(" separator="," close=")">#{lid}</foreach>
+            </if>
+            <if test="skuId != null">
+                AND sku_id = #{skuId}
+            </if>
+            <if test="lowStockOnly != null and lowStockOnly">
+                AND warn_threshold &gt; 0 AND available &lt;= warn_threshold
+            </if>
+        </where>
+    </select>
+</mapper>

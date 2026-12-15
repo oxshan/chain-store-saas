@@ -203,7 +203,7 @@ class MerchantSettingsTest extends PlatformTestSupport {
     void singleStoreMerchantIsLockedToPerStoreFromTheStart() throws Exception {
         long planId = createPlan(unique("单店版"), 1, 10);
         long merchantId = Long.parseLong(openMerchant(randomPhone(), "单店", "SINGLE", planId).get("merchantId").asString());
-        String token = "Bearer " + tokens.issue(com.chainstore.common.security.LoginUser.merchant(1L, merchantId, "OWNER"));
+        String token = ownerTokenOf(merchantId);
 
         mvc.perform(jsonBody(put(SETTINGS), body(true, true, "SHARED", 15)).header("Authorization", token))
                 .andExpect(jsonPath("$.code").value(112004));

@@ -89,8 +89,8 @@ class MemberAdminApiTest extends IntegrationTest {
     }
 
     private String role(long merchantId, String role) {
-        ensureMerchant(merchantId);
-        return "Bearer " + tokens.issue(LoginUser.merchant(merchantId * 10 + 7, merchantId, role));
+        // 员工 token 要对应真实的员工记录（F2 每个请求都会校验员工存在且启用）
+        return merchantToken(merchantId, role);
     }
 
     private ResultActions adjust(String token, long memberId, String body) throws Exception {
@@ -178,7 +178,7 @@ class MemberAdminApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$.data.changePoints").value(200))
                 .andExpect(jsonPath("$.data.balanceAfter").value(1380))
                 .andExpect(jsonPath("$.data.remark").value("老客生日月关怀赠送"))
-                .andExpect(jsonPath("$.data.operatorId").value(Long.toString(A * 10 + 7)));
+                .andExpect(jsonPath("$.data.operatorId").value(Long.toString(ensureStaff(A, "OWNER"))));
         adjust(role(A, "ADMIN"), linInA, "{\"points\":-380,\"remark\":\"误发扣回\"}")
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.balanceAfter").value(1000));
@@ -191,7 +191,7 @@ class MemberAdminApiTest extends IntegrationTest {
         assertThat(audits).hasSize(2);
         Map<String, Object> first = audits.getFirst();
         assertThat(first.get("actor_type")).isEqualTo("STAFF");
-        assertThat(first.get("actor_id")).isEqualTo(A * 10 + 7);
+        assertThat(first.get("actor_id")).isEqualTo(ensureStaff(A, "OWNER"));
         assertThat(first.get("action")).isEqualTo("POINTS_ADJUST");
         JsonNode detail = json.readTree(first.get("detail").toString());
         assertThat(detail.get("points").asInt()).isEqualTo(200);

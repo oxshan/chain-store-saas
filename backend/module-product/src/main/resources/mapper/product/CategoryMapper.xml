@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 商品分类（prd_category）。merchant_id 条件由多租户插件自动加，这里不写。 -->
+<mapper namespace="com.chainstore.product.mapper.CategoryMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.product.model.Category">
+        <id column="id" property="id"/>
+        <result column="merchant_id" property="merchantId"/>
+        <result column="parent_id" property="parentId"/>
+        <result column="name" property="name"/>
+        <result column="sort" property="sort"/>
+        <result column="deleted" property="deleted"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, merchant_id, parent_id, name, sort, deleted, created_at, updated_at, created_by, updated_by
+    </sql>
+
+    <select id="selectAll" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM prd_category WHERE deleted = 0 ORDER BY sort, id
+    </select>
+
+    <select id="countChildren" resultType="long">
+        SELECT COUNT(*) FROM prd_category WHERE parent_id = #{parentId} AND deleted = 0
+    </select>
+</mapper>

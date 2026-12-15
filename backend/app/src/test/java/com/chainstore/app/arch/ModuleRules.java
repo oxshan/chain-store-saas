@@ -120,12 +120,30 @@ final class ModuleRules {
                 .because("模块之间只能依赖对方的 api 包（tech-selection 第 2 节）");
     }
 
-    /** api 包是给别的模块用的，不能反过来引用本模块的 internal。 */
+    /**
+     * api 包是给别的模块用的，只能依赖本模块的 api 包自身（和 common、第三方库），不能把本模块的实现类型
+     * （旧结构的 internal，新结构的 model / dto / service 等，CONVENTIONS 1.2）带出去。
+     */
     ArchRule apiDoesNotDependOnInternal() {
-        return ArchRuleDefinition.noClasses().that().resideInAPackage(root + ".*.api..")
-                .should().dependOnClassesThat().resideInAPackage(root + ".*.internal..")
+        return ArchRuleDefinition.classes().that().resideInAPackage(root + ".*.api..")
+                .should(new ArchCondition<>("只依赖本模块的 api 包") {
+                    @Override
+                    public void check(JavaClass item, ConditionEvents events) {
+                        String unit = unitOf(item);
+                        if (unit == null || !isModule(unit)) {
+                            return;
+                        }
+                        for (Dependency dependency : item.getDirectDependenciesFromSelf()) {
+                            JavaClass target = dependency.getTargetClass();
+                            if (unit.equals(unitOf(target)) && !isApi(target, unit)) {
+                                events.add(SimpleConditionEvent.violated(dependency,
+                                        "api 不能依赖本模块的实现：" + dependency.getDescription()));
+                            }
+                        }
+                    }
+                })
                 .allowEmptyShould(true)
-                .because("api 包暴露给其他模块，不能把 internal 的类型带出去");
+                .because("api 包暴露给其他模块，不能把本模块的实现类型带出去");
     }
 
     private boolean isApi(JavaClass target, String module) {
@@ -155,10 +173,13 @@ final class ModuleRules {
                 .because("表名前缀 = 模块归属，模块只能读写自己前缀的表（data-model 第 0 节）");
     }
 
-    /** Mapper 放在本模块的 internal 包里，注解里手写的 SQL 只能出现本模块前缀的表。 */
+    /**
+     * Mapper 放在本模块的 mapper 包（CONVENTIONS 1.1）或旧结构的 internal 包里（重构见 issue #33），
+     * 注解里手写的 SQL 只能出现本模块前缀的表。
+     */
     ArchRule mappersOnlyTouchOwnTables() {
         return ArchRuleDefinition.classes().that().areAnnotatedWith(Mapper.class).or().areAssignableTo(BaseMapper.class)
-                .should(new ArchCondition<>("位于本模块 internal 包且只访问本模块前缀的表") {
+                .should(new ArchCondition<>("位于本模块 mapper / internal 包且只访问本模块前缀的表") {
                     @Override
                     public void check(JavaClass item, ConditionEvents events) {
                         if (item.isEquivalentTo(BaseMapper.class)) {
@@ -169,8 +190,13 @@ final class ModuleRules {
                             events.add(SimpleConditionEvent.violated(item, item.getName() + " 不在任何模块的包里"));
                             return;
                         }
-                        if (isModule(unit) && !item.getPackageName().startsWith(root + "." + unit + ".internal")) {
-                            events.add(SimpleConditionEvent.violated(item, item.getName() + " 必须放在 " + unit + ".internal 包里"));
+                        String pkg = item.getPackageName();
+                        String mapperPkg = root + "." + unit + ".mapper";
+                        String internalPkg = root + "." + unit + ".internal";
+                        boolean placed = pkg.equals(mapperPkg) || pkg.startsWith(mapperPkg + ".")
+                                || pkg.equals(internalPkg) || pkg.startsWith(internalPkg + ".");
+                        if (isModule(unit) && !placed) {
+                            events.add(SimpleConditionEvent.violated(item, item.getName() + " 必须放在 " + unit + ".mapper 包里"));
                         }
                         for (JavaMethod method : item.getMethods()) {
                             for (JavaAnnotation<JavaMethod> annotation : method.getAnnotations()) {

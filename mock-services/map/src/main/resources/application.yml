@@ -1,0 +1,38 @@
+spring:
+  application:
+    name: mock-map
+  datasource:
+    # 独立库 mock_map（与主库同一个 MySQL 实例，由 deploy/mysql/01-create-databases.sh 创建）
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:mock_map}?useUnicode=true&characterEncoding=utf8&connectionTimeZone=Asia/Shanghai&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true&useSSL=false
+    username: ${MYSQL_USER:chain_store}
+    password: ${MYSQL_PASSWORD:}
+  jackson:
+    time-zone: Asia/Shanghai
+
+server:
+  port: ${PORT:8094}
+  # 取请求来源 IP 时识别反向代理的 X-Forwarded-For
+  forward-headers-strategy: native
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+mybatis-plus:
+  mapper-locations: classpath*:mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+
+mock-map:
+  # 调用方的 Web 服务 Key，对应高德控制台的 Key。没有默认值，缺失时启动失败
+  key: ${AMAP_KEY:}
+  # 数字签名私钥：为空 = 未开启数字签名（忽略 sig 参数）；配置后每个请求都必须带正确的 sig
+  private-key: ${AMAP_PRIVATE_KEY:}
+  # IP 定位：没有命中下面映射的公网 IP 定位到这个城市（adcode，默认上海）
+  default-ip-adcode: ${AMAP_MOCK_DEFAULT_IP_ADCODE:310000}
+  # IP 定位的映射，逗号分隔的 "IP 或 CIDR=adcode"，例如 114.247.50.0/24=110000,1.2.3.4=330100
+  ip-mappings: ${AMAP_MOCK_IP_MAPPINGS:}
+  # 调用记录最多保留的条数（超过后删除最早的）
+  call-log-retention: 2000

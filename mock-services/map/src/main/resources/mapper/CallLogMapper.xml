@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.chainstore.mock.map.mapper.CallLogMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.mock.map.model.CallLog">
+        <id column="id" property="id"/>
+        <result column="api" property="api"/>
+        <result column="request_query" property="requestQuery"/>
+        <result column="client_ip" property="clientIp"/>
+        <result column="status" property="status"/>
+        <result column="infocode" property="infocode"/>
+        <result column="response_body" property="responseBody"/>
+        <result column="duration_ms" property="durationMs"/>
+        <result column="created_at" property="createdAt"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">id, api, request_query, client_ip, status, infocode, response_body, duration_ms, created_at</sql>
+
+    <select id="selectRecent" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM call_log
+        <where>
+            <if test="api != null and api != ''">api = #{api}</if>
+        </where>
+        ORDER BY id DESC
+        LIMIT #{limit}
+    </select>
+
+    <delete id="deleteBelowId">
+        DELETE FROM call_log WHERE id &lt; #{minId}
+    </delete>
+</mapper>

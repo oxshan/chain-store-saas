@@ -25,8 +25,8 @@ import com.chainstore.common.security.StaffAccess;
 import com.chainstore.common.security.StaffContext;
 import com.chainstore.common.web.PageResult;
 import com.chainstore.common.web.SortOrder;
-import com.chainstore.store.api.LocationQueryApi;
-import com.chainstore.store.api.LocationSummary;
+import com.chainstore.store.api.StoreLocationApi;
+import com.chainstore.store.api.dto.LocationInfo;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
@@ -50,11 +50,11 @@ public class MerchantStaffServiceImpl implements MerchantStaffService {
     private final StaffLocationRelationMapper relations;
     private final StaffAccountService accountService;
     private final TokenRevocationService revocation;
-    private final LocationQueryApi locations;
+    private final StoreLocationApi locations;
     private final TransactionTemplate tx;
 
     public MerchantStaffServiceImpl(MerchantStaffMapper staff, StaffAccountMapper accounts, StaffLocationRelationMapper relations,
-            StaffAccountService accountService, TokenRevocationService revocation, LocationQueryApi locations,
+            StaffAccountService accountService, TokenRevocationService revocation, StoreLocationApi locations,
             TransactionTemplate tx) {
         this.staff = staff;
         this.accounts = accounts;
@@ -251,7 +251,7 @@ public class MerchantStaffServiceImpl implements MerchantStaffService {
 
     private Map<Long, StoreRspDTO> storeViews(Collection<Long> ids) {
         return locations.findByIds(Set.copyOf(ids)).stream()
-                .collect(Collectors.toMap(LocationSummary::id, StaffConvert::toStore, (a, b) -> a));
+                .collect(Collectors.toMap(LocationInfo::getId, StaffConvert::toStore, (a, b) -> a));
     }
 
     private static StaffRspDTO toRsp(StaffAccess me, MerchantStaff member, StaffAccount account, List<Long> storeIds,

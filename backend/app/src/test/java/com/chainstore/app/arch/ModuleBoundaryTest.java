@@ -105,13 +105,15 @@ class ModuleBoundaryTest {
     }
 
     @Test
-    void mapperSqlTouchingAnotherModulesTableOrLivingOutsideInternalIsDetected() {
+    void mapperSqlTouchingAnotherModulesTableOrLivingOutsideMapperPackageIsDetected() {
         assertThatThrownBy(() -> FIXTURE_RULES.mappersOnlyTouchOwnTables().check(fixtures))
                 .isInstanceOf(AssertionError.class)
                 .hasMessageContaining("joinStock")
                 .hasMessageContaining("inv_sku_stock")
                 .hasMessageContaining("MapperOutsideInternal")
-                .satisfies(e -> assertThat(e.getMessage()).doesNotContain("ownTablesOnly"));
+                .hasMessageContaining("MapperInLookalikePackage")
+                // mapper 包（以及过渡期的 internal 包）里的 Mapper 不报
+                .satisfies(e -> assertThat(e.getMessage()).doesNotContain("ownTablesOnly").doesNotContain("OrderMapperInMapperPackage"));
     }
 
     @Test

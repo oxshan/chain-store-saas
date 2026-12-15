@@ -32,8 +32,8 @@ import com.chainstore.common.security.TokenService;
 import com.chainstore.platform.api.MerchantApi;
 import com.chainstore.platform.api.MerchantInfo;
 import com.chainstore.platform.api.MerchantStatus;
-import com.chainstore.store.api.LocationQueryApi;
-import com.chainstore.store.api.LocationSummary;
+import com.chainstore.store.api.StoreLocationApi;
+import com.chainstore.store.api.dto.LocationInfo;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -57,7 +57,7 @@ public class StaffAuthServiceImpl implements StaffAuthService {
     private final LoginTicketService tickets;
     private final LoginFailureService failures;
     private final MerchantApi merchants;
-    private final LocationQueryApi locations;
+    private final StoreLocationApi locations;
     private final Duration tokenTtl;
     private final Clock clock;
     /** 账号不存在或没有密码时也做一次同样耗时的比对，避免通过响应时间探测账号 */
@@ -65,7 +65,7 @@ public class StaffAuthServiceImpl implements StaffAuthService {
 
     public StaffAuthServiceImpl(StaffAccountMapper accounts, MerchantStaffMapper staff, StaffAccountService accountService,
             VerificationCodeService codes, PasswordEncoder encoder, TokenService tokens, TokenRevocationService revocation,
-            LoginTicketService tickets, LoginFailureService failures, MerchantApi merchants, LocationQueryApi locations,
+            LoginTicketService tickets, LoginFailureService failures, MerchantApi merchants, StoreLocationApi locations,
             SecurityProperties security, Clock clock) {
         this.accounts = accounts;
         this.staff = staff;
@@ -220,7 +220,7 @@ public class StaffAuthServiceImpl implements StaffAuthService {
         StaffAccount account = accounts.selectById(access.accountId());
         MerchantInfo merchant = merchants.find(user.merchantId())
                 .orElseThrow(() -> new BizException(CommonErrorCode.UNAUTHORIZED));
-        List<LocationSummary> stores = access.allLocations() ? locations.listAll() : locations.findByIds(access.locationIds());
+        List<LocationInfo> stores = access.allLocations() ? locations.listAll() : locations.findByIds(access.locationIds());
         StaffRole role = StaffRole.valueOf(access.role());
         return new MeContextRspDTO(
                 StaffConvert.toMeMerchant(merchant),

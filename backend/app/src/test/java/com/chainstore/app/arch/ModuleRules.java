@@ -156,12 +156,24 @@ final class ModuleRules {
     }
 
     /**
-     * Mapper 放在本模块的 mapper 包里（CONVENTIONS 1.1；旧代码在 internal 包，由重构 issue #33 迁移），
-     * 注解里手写的 SQL 只能出现本模块前缀的表。
+     * Mapper 的位置和 SQL：
+     * <ul>
+     *   <li>业务模块的 Mapper 必须放在 {@code <root>.<模块>.mapper} 包或它的子包里（CONVENTIONS 1.1）；</li>
+     *   <li>过渡期：已合并的旧代码还在 {@code <root>.<模块>.internal} 包（或子包）里，重构 issue #33 完成前同样允许，
+     *       #33 完成后删掉这一条，只认 mapper 包；</li>
+     *   <li>其他位置一律违规；</li>
+     *   <li>Mapper 注解里手写的 SQL 只能出现本模块前缀的表（XML 里的 SQL 由 ModuleBoundaryTest 另行检查）。</li>
+     * </ul>
      */
+    /** 类位于这个包或它的子包里（精确到包名分段，{@code x.mapper} 不匹配 {@code x.mapperfoo}）。 */
+    private static boolean inPackage(JavaClass item, String pkg) {
+        String actual = item.getPackageName();
+        return actual.equals(pkg) || actual.startsWith(pkg + ".");
+    }
+
     ArchRule mappersOnlyTouchOwnTables() {
         return ArchRuleDefinition.classes().that().areAnnotatedWith(Mapper.class).or().areAssignableTo(BaseMapper.class)
-                .should(new ArchCondition<>("位于本模块 mapper（或旧的 internal）包且只访问本模块前缀的表") {
+                .should(new ArchCondition<>("位于本模块 mapper 包（过渡期也允许旧的 internal 包）且只访问本模块前缀的表") {
                     @Override
                     public void check(JavaClass item, ConditionEvents events) {
                         if (item.isEquivalentTo(BaseMapper.class)) {
@@ -172,9 +184,10 @@ final class ModuleRules {
                             events.add(SimpleConditionEvent.violated(item, item.getName() + " 不在任何模块的包里"));
                             return;
                         }
-                        String pkg = item.getPackageName();
-                        if (isModule(unit) && !pkg.startsWith(root + "." + unit + ".mapper") && !pkg.startsWith(root + "." + unit + ".internal")) {
-                            events.add(SimpleConditionEvent.violated(item, item.getName() + " 必须放在 " + unit + ".mapper 包里"));
+                        if (isModule(unit) && !inPackage(item, root + "." + unit + ".mapper")
+                                && !inPackage(item, root + "." + unit + ".internal")) {
+                            events.add(SimpleConditionEvent.violated(item, item.getName() + " 必须放在 " + unit
+                                    + ".mapper 包里（旧代码的 " + unit + ".internal 在 #33 完成前仍允许）"));
                         }
                         for (JavaMethod method : item.getMethods()) {
                             for (JavaAnnotation<JavaMethod> annotation : method.getAnnotations()) {

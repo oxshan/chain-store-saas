@@ -10,7 +10,7 @@ import com.chainstore.auth.model.MerchantStaff;
 import com.chainstore.auth.model.StaffAccount;
 import com.chainstore.platform.api.MerchantInfo;
 import com.chainstore.platform.api.MerchantStatus;
-import com.chainstore.store.api.LocationSummary;
+import com.chainstore.store.api.dto.LocationInfo;
 import java.util.List;
 
 /** 员工、商户、门店之间的 model / dto 转换。 */
@@ -19,8 +19,9 @@ public final class StaffConvert {
     private StaffConvert() {
     }
 
-    public static StoreRspDTO toStore(LocationSummary location) {
-        return new StoreRspDTO(location.id(), location.name(), location.code(), location.type(), location.status());
+    public static StoreRspDTO toStore(LocationInfo location) {
+        return new StoreRspDTO(location.getId(), location.getName(), location.getCode(), location.getType().name(),
+                location.getStatus().name());
     }
 
     public static MerchantOptionRspDTO toOption(MerchantInfo merchant, StaffRole role, String reason) {

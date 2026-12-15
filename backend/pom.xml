@@ -44,15 +44,6 @@
         <awssdk.version>2.61.0</awssdk.version>
     </properties>
 
-    <!-- 所有模块都可用 Lombok（编译期，不进运行时；版本由 Spring Boot 管理） -->
-    <dependencies>
-        <dependency>
-            <groupId>org.projectlombok</groupId>
-            <artifactId>lombok</artifactId>
-            <scope>provided</scope>
-        </dependency>
-    </dependencies>
-
     <dependencyManagement>
         <dependencies>
             <dependency>
@@ -186,7 +177,7 @@
                     <artifactId>maven-compiler-plugin</artifactId>
                     <configuration>
                         <parameters>true</parameters>
-                        <!-- CONVENTIONS 1.5：实体、DTO、BO 用 Lombok。JDK 23+ 默认不跑注解处理器，需要显式声明 -->
+                        <!-- JDK 23+ 默认不再自动发现注解处理器，需要显式声明（CONVENTIONS 1.5：DTO / BO / 实体用 Lombok） -->
                         <annotationProcessorPaths>
                             <path>
                                 <groupId>org.projectlombok</groupId>

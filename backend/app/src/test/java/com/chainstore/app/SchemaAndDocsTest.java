@@ -53,6 +53,7 @@ class SchemaAndDocsTest extends IntegrationTest {
                 "V202612152211__fulfillment_create_logistics_company.sql",
                 "V202612152330__member_create_member_points_ledger.sql",
                 "V202612152350__store_create_pickup_slot.sql",
+                "V202612152355__inventory_create_stock_and_ledger.sql",
                 "V202612160100__product_create_catalog.sql");
     }
 
@@ -225,6 +226,34 @@ class SchemaAndDocsTest extends IntegrationTest {
                 .containsSubsequence("merchant_id", "biz_no");
     }
 
+    @Test
+    void inventoryTablesMatchTheDataModel() {
+        assertThat(columns("inv_sku_stock"))
+                .containsEntry("merchant_id", "bigint")
+                .containsEntry("location_id", "bigint")
+                .containsEntry("sku_id", "bigint")
+                .containsEntry("available", "int")
+                .containsEntry("warn_threshold", "int")
+                .containsEntry("version", "int")
+                .containsEntry("deleted", "tinyint(1)");
+        assertThat(uniqueIndexColumns("inv_sku_stock")).containsSubsequence("merchant_id", "location_id", "sku_id");
+        assertThat(indexColumns("inv_sku_stock")).startsWith("merchant_id");
+
+        assertThat(columns("inv_stock_ledger"))
+                .containsEntry("merchant_id", "bigint")
+                .containsEntry("location_id", "bigint")
+                .containsEntry("sku_id", "bigint")
+                .containsEntry("change_qty", "int")
+                .containsEntry("balance_after", "int")
+                .containsEntry("biz_type", "varchar(32)")
+                .containsEntry("biz_no", "varchar(64)")
+                .containsEntry("reason", "varchar(255)")
+                .containsEntry("operator_id", "bigint")
+                .doesNotContainKey("deleted");
+        assertThat(uniqueIndexColumns("inv_stock_ledger")).containsSubsequence("merchant_id", "biz_type", "biz_no", "sku_id");
+        assertThat(indexColumns("inv_stock_ledger")).startsWith("merchant_id");
+    }
+
     private List<String> indexColumns(String table) {
         return jdbc.sql("SELECT column_name FROM information_schema.statistics WHERE table_schema = DATABASE() "
                 + "AND table_name = ? AND index_name <> 'PRIMARY' ORDER BY index_name, seq_in_index").param(table)
@@ -243,7 +272,7 @@ class SchemaAndDocsTest extends IntegrationTest {
                 + "FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name <> 'flyway_schema_history'")
                 .query().listOfRows();
 
-        assertThat(tables).hasSize(30).allSatisfy(row -> {
+        assertThat(tables).hasSize(32).allSatisfy(row -> {
             assertThat(row.get("e")).isEqualTo("InnoDB");
             assertThat(row.get("c")).isEqualTo("utf8mb4_0900_ai_ci");
         });
@@ -285,7 +314,13 @@ class SchemaAndDocsTest extends IntegrationTest {
                 "/api/platform/v1/merchant-applications/{id}/reject", "/api/platform/v1/merchants",
                 "/api/platform/v1/merchants/{id}", "/api/platform/v1/merchants/{id}/suspend",
                 "/api/platform/v1/merchants/{id}/resume", "/api/platform/v1/merchants/{id}/plan");
-        assertThat(merchant.propertyNames()).contains("/api/merchant/v1/settings");
+        assertThat(merchant.propertyNames()).contains(
+                "/api/merchant/v1/settings",
+                "/api/merchant/v1/inventory/stocks",
+                "/api/merchant/v1/inventory/stocks/adjust",
+                "/api/merchant/v1/inventory/stocks/batch-init",
+                "/api/merchant/v1/inventory/stocks/warn-threshold",
+                "/api/merchant/v1/inventory/ledgers");
 
         // 分页参数以查询参数形式出现在文档里
         List<String> params = new java.util.ArrayList<>();

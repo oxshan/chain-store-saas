@@ -29,5 +29,20 @@ export function mallHttp(shopCode: string): Http {
   return http
 }
 
+let shared: Http | undefined
+
+/** 与店铺无关的 C 端通用接口：/api/mall/v1（目前只有行政区划）。都是免登录接口。 */
+export function platformMallHttp(): Http {
+  if (!shared) {
+    shared = createHttp({
+      baseURL: '/api/mall/v1',
+      getToken,
+      onUnauthorized: () => clearToken(),
+      toast: (message) => showFailToast(message),
+    })
+  }
+  return shared
+}
+
 export { ApiError } from './http'
 export type { CursorPageResult, PageResult, ValidationErrors } from './http'

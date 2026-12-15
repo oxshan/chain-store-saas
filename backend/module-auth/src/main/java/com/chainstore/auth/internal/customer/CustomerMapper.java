@@ -1,0 +1,18 @@
+package com.chainstore.auth.internal.customer;
+
+import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+
+@Mapper
+public interface CustomerMapper extends BaseMapper<Customer> {
+
+    /**
+     * 锁住顾客这一行（事务内）。同一顾客的地址写操作靠它串行化，保证"默认地址唯一"和地址数量上限在并发下也成立。
+     *
+     * @return 顾客 ID；不存在或已停用为 null
+     */
+    @Select("SELECT id FROM auth_customer WHERE id = #{id} AND status = 'ACTIVE' FOR UPDATE")
+    Long lockById(@Param("id") long id);
+}

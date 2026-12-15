@@ -1,13 +1,25 @@
 package com.chainstore.mock.sms;
 
+import java.time.Clock;
+import java.time.ZoneId;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
 
-/** 短信模拟 + 验证码查看页。目前只是可运行的空骨架，待实现的接口见本目录 README。 */
+/** 短信模拟通道 + 验证码查看页。接口见本目录 README。 */
 @SpringBootApplication
+@EnableConfigurationProperties(SmsProperties.class)
 public class SmsApplication {
 
     public static void main(String[] args) {
         SpringApplication.run(SmsApplication.class, args);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    Clock clock() {
+        return Clock.system(ZoneId.of("Asia/Shanghai"));
     }
 }

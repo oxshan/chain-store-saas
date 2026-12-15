@@ -49,8 +49,8 @@ class RocketMqEndToEndTest extends IntegrationTest {
      * 应用里业务监听器订阅的主题和消费组（与 deploy/docker-compose.yml 的 rocketmq-init 一致）。
      * 开启 MQ 后这些监听器都会启动，RocketMQ 5 要求主题预先存在，所以这里一并建好。
      */
-    static final List<String> APP_TOPICS = List.of(CustomerLoggedInShop.TOPIC);
-    static final List<String> APP_GROUPS = List.of("member-customer-logged-in-shop");
+    static final List<String> APP_TOPICS = List.of(CustomerLoggedInShop.TOPIC, "product-sync");
+    static final List<String> APP_GROUPS = List.of("member-customer-logged-in-shop", "product-sync");
 
     static final int PROXY_PORT = freePort();
 

@@ -59,6 +59,19 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/s/:shopCode/coupons',
+      name: 'coupon-center',
+      component: () => import('@/views/coupon/CouponCenter.vue'),
+      props: true,
+    },
+    {
+      path: '/s/:shopCode/me/coupons',
+      name: 'my-coupons',
+      component: () => import('@/views/coupon/MyCoupons.vue'),
+      props: true,
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/s/:shopCode/unavailable',
       name: 'shop-unavailable',
       component: () => import('@/views/ShopUnavailable.vue'),

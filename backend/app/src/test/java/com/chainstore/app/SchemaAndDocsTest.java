@@ -51,7 +51,8 @@ class SchemaAndDocsTest extends IntegrationTest {
                 "V202612152000__auth_create_staff_location_relation.sql",
                 "V202612152210__fulfillment_create_freight_template.sql",
                 "V202612152211__fulfillment_create_logistics_company.sql",
-                "V202612152330__member_create_member_points_ledger.sql");
+                "V202612152330__member_create_member_points_ledger.sql",
+                "V202612152350__marketing_create_coupon_and_full_reduction.sql");
     }
 
     @Test
@@ -200,7 +201,7 @@ class SchemaAndDocsTest extends IntegrationTest {
                 + "FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name <> 'flyway_schema_history'")
                 .query().listOfRows();
 
-        assertThat(tables).hasSize(22).allSatisfy(row -> {
+        assertThat(tables).hasSize(27).allSatisfy(row -> {
             assertThat(row.get("e")).isEqualTo("InnoDB");
             assertThat(row.get("c")).isEqualTo("utf8mb4_0900_ai_ci");
         });
@@ -242,7 +243,10 @@ class SchemaAndDocsTest extends IntegrationTest {
                 "/api/platform/v1/merchant-applications/{id}/reject", "/api/platform/v1/merchants",
                 "/api/platform/v1/merchants/{id}", "/api/platform/v1/merchants/{id}/suspend",
                 "/api/platform/v1/merchants/{id}/resume", "/api/platform/v1/merchants/{id}/plan");
-        assertThat(merchant.propertyNames()).contains("/api/merchant/v1/settings");
+        assertThat(merchant.propertyNames()).contains(
+                "/api/merchant/v1/settings",
+                "/api/merchant/v1/coupons",
+                "/api/merchant/v1/full-reductions");
 
         // 分页参数以查询参数形式出现在文档里
         List<String> params = new java.util.ArrayList<>();

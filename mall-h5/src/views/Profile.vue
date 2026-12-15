@@ -67,6 +67,18 @@ function toPoints() {
   void router.push({ name: 'points-ledger', params: { shopCode: props.shopCode } })
 }
 
+function toCoupons() {
+  if (!loggedIn.value) {
+    toLogin()
+    return
+  }
+  void router.push({ name: 'my-coupons', params: { shopCode: props.shopCode } })
+}
+
+function toCouponCenter() {
+  void router.push({ name: 'coupon-center', params: { shopCode: props.shopCode } })
+}
+
 const pointsText = computed(() => {
   if (member.value === undefined) return '--'
   return formatPoints(member.value?.pointsBalance ?? 0)
@@ -147,8 +159,8 @@ async function logout() {
           <span class="num">{{ pointsText }}</span>
           <span class="label">我的积分</span>
         </button>
-        <button class="bare asset" type="button" @click="comingSoon">
-          <span class="num">--</span>
+        <button class="bare asset" type="button" data-name="My Coupons" @click="toCoupons">
+          <span class="num">{{ loggedIn ? '查看' : '--' }}</span>
           <span class="label">优惠券</span>
         </button>
         <button class="bare asset" type="button" @click="loggedIn ? toAddresses() : toLogin()">
@@ -177,7 +189,8 @@ async function logout() {
           :value="addressCount === null ? '平台通用' : `平台通用 · ${addressCount}个地址`"
           @click="loggedIn ? toAddresses() : toLogin()"
         />
-        <van-cell title="我的优惠券" is-link value="敬请期待" @click="comingSoon" />
+        <van-cell title="我的优惠券" is-link :value="loggedIn ? '查看可用券' : '登录后查看'" @click="toCoupons" />
+        <van-cell title="领券中心" is-link value="领好券享优惠" @click="toCouponCenter" />
         <van-cell title="积分明细" is-link :value="pointsCellValue" @click="toPoints" />
       </van-cell-group>
 

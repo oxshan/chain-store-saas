@@ -1,4 +1,4 @@
-package com.chainstore.store.api;
+package com.chainstore.store.api.dto;
 
 import java.time.LocalTime;
 import java.util.Objects;

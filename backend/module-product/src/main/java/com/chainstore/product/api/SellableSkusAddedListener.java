@@ -1,5 +1,7 @@
 package com.chainstore.product.api;
 
+import com.chainstore.product.api.event.SellableSkusAdded;
+
 /**
  * 可售 SKU 新增时的扩展点。库存模块（F6）实现它，调用自己的 {@code StockApi.initZero}。
  *

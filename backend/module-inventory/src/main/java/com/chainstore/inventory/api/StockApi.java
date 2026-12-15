@@ -1,5 +1,7 @@
 package com.chainstore.inventory.api;
 
+import com.chainstore.inventory.api.dto.StockBizType;
+import com.chainstore.inventory.api.dto.StockLine;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -39,7 +41,7 @@ public interface StockApi {
      * @param lines      至少一行
      * @param bizNo      店铺订单号，≤ 64 字符；幂等见类说明
      * @throws com.chainstore.common.error.BizException {@link InventoryErrorCode#STOCK_NOT_ENOUGH}，
-     *         {@code data} 为 {@code List<StockShortage>}（按 skuId 升序）
+     *         {@code data} 为 {@code List<}{@link com.chainstore.inventory.api.dto.StockShortage StockShortage}{@code >}（按 skuId 升序）
      */
     void deduct(long locationId, List<StockLine> lines, String bizNo);
 

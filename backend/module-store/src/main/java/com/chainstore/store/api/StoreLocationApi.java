@@ -1,5 +1,9 @@
 package com.chainstore.store.api;
 
+import com.chainstore.store.api.dto.LocationInfo;
+import com.chainstore.store.api.dto.LocationStatus;
+import com.chainstore.store.api.dto.LocationType;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -9,6 +13,8 @@ import java.util.Optional;
  * <p>所有方法都要求已在商户上下文里（{@code MerchantContext}），只能查到当前商户的库存点；
  * 没有上下文时抛 {@code MissingMerchantContextException}。别的商户的库存点一律按「不存在」处理。
  * 只读，不要求调用方事务。
+ *
+ * <p>门店模块只有这一套查询契约（原 F2 草稿里的 {@code LocationQueryApi} / {@code LocationSummary} 已合并进来）。
  */
 public interface StoreLocationApi {
 
@@ -18,6 +24,23 @@ public interface StoreLocationApi {
      * @throws com.chainstore.common.error.BizException {@link StoreErrorCode#LOCATION_NOT_FOUND} 不存在、已删除或属于别的商户
      */
     LocationInfo get(long locationId);
+
+    /**
+     * 按 ID 批量取库存点（含已停用的），例如订单列表、员工门店范围展示门店名称。
+     * 不存在、已删除或属于别的商户的 ID 直接忽略（不抛错），调用方需要校验时比较返回数量。
+     *
+     * @param ids 库存点 ID，为空时返回空列表
+     * @return 按编码升序（同编码按 ID 升序）
+     */
+    List<LocationInfo> findByIds(Collection<Long> ids);
+
+    /**
+     * 当前商户的全部库存点（含已停用的，不含已删除的），按编码升序。员工管理「选择可访问门店」等后台场景用；
+     * C 端只该看到营业中的，用 {@link #listActive}。不按员工门店范围过滤。
+     *
+     * @return 没有时为空列表
+     */
+    List<LocationInfo> listAll();
 
     /**
      * 当前商户正常营业（{@link LocationStatus#ACTIVE}）的库存点，按编码升序。

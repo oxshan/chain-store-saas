@@ -1,5 +1,6 @@
 package com.chainstore.store.api;
 
+import com.chainstore.store.api.dto.PickupSlot;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -11,10 +12,9 @@ import java.util.List;
  *
  * <p>所有方法要求已在商户上下文里（{@code MerchantContext}）；别的商户的门店按「不存在」处理。
  *
- * <p><b>幂等由调用方保证。</b>数据模型里时段只有占用计数、没有按业务单号的占用记录，所以本模块无法按
- * {@code bizNo} 去重：同一个 bizNo 调两次 {@link #reserve} 会占两个名额。订单模块要靠自己的状态条件更新
- * （例如只有把订单从 CREATED 改成 CANCELED 成功的那次才调用 {@link #release}）保证每张店铺单只占用、只释放一次。
- * {@code bizNo} 目前只用于日志排查。（是否增加占用明细表做真正的幂等，已在 issue #27 向架构师确认。）
+ * <p><b>按 bizNo 幂等。</b>每次占用写一条预约记录（{@code store_pickup_slot_reservation}，{@code UK(merchant_id, biz_no)}，
+ * 状态 RESERVED / RELEASED），{@code bizNo} 是店铺订单号，一张店铺单最多占用一个时段：
+ * 重复 {@link #reserve} 不会多占名额，重复 {@link #release} 不会多释放。
  */
 public interface PickupSlotApi {
 
@@ -37,34 +37,38 @@ public interface PickupSlotApi {
     List<PickupSlot> listAvailable(long locationId, LocalDateTime earliest, int days);
 
     /**
-     * 占用一个自提名额（下单时调用）。用条件更新 {@code booked = booked + 1 WHERE booked < capacity} 防超约，
-     * 时段的占用行不存在时按规则快照容量后创建。
+     * 占用一个自提名额（下单时调用）。
+     *
+     * <ul>
+     *   <li>该 bizNo 已有 RESERVED 记录：直接返回，不再占名额，也不比较门店和时段（以第一次为准）。</li>
+     *   <li>否则：校验时段有效 → 插入 RESERVED 记录 → 条件更新 {@code booked = booked + 1 WHERE booked < capacity}
+     *       （时段的占用行不存在时按规则快照容量后创建），更新不到即约满。</li>
+     *   <li>该 bizNo 已是 RELEASED（订单已取消 / 退款）：不能再次占用，抛 {@link StoreErrorCode#PICKUP_SLOT_UNAVAILABLE}。</li>
+     * </ul>
      *
      * <p><b>必须在调用方事务里调用</b>（实现用 {@code Propagation.MANDATORY}），与扣库存、写订单同一个事务，
-     * 下单失败回滚时占用一并回滚。本方法不校验商品的提前预订时长，调用方要先确认 {@code slotStart} 不早于
-     * 「现在 + 提前预订时长」。不幂等，见类说明。
+     * 下单失败回滚时预约记录和占用一并回滚。本方法不校验商品的提前预订时长，调用方要先确认 {@code slotStart}
+     * 不早于「现在 + 提前预订时长」。
      *
-     * @param locationId 自提门店
+     * @param locationId 自提门店（共享库存模式下是顾客选的门店，即订单的 {@code pickup_location_id}，不是总部仓）
      * @param date       时段日期
      * @param slotStart  时段开始时间，必须与 {@link #listAvailable} 返回的某个 {@link PickupSlot#start()} 一致
-     * @param bizNo      业务单号（店铺订单号），用于日志
-     * @throws com.chainstore.common.error.BizException {@link StoreErrorCode#LOCATION_NOT_FOUND} 门店不存在；
+     * @param bizNo      店铺订单号，≤ 64 字符；幂等键
+     * @throws com.chainstore.common.error.BizException {@link StoreErrorCode#LOCATION_NOT_FOUND} 门店不存在或属于别的商户；
      *         {@link StoreErrorCode#PICKUP_NOT_ENABLED} 门店已停用或未开启自提；
-     *         {@link StoreErrorCode#PICKUP_SLOT_UNAVAILABLE} 不是有效时段（不符合规则、不可预约日期或已过去）；
+     *         {@link StoreErrorCode#PICKUP_SLOT_UNAVAILABLE} 不是有效时段（不符合规则、不可预约日期或已过去），或该 bizNo 已释放；
      *         {@link StoreErrorCode#PICKUP_SLOT_FULL} 时段已约满
      */
     void reserve(long locationId, LocalDate date, LocalTime slotStart, String bizNo);
 
     /**
-     * 释放一个自提名额（订单取消、未取货退款时调用）：{@code booked = booked - 1 WHERE booked > 0}。
-     * 占用行不存在或已经是 0 时什么也不做（不抛错）；门店已停用、时段已过去也照常释放。
+     * 释放该 bizNo 占用的名额（订单取消、未取货的店铺单全部退款时调用）：只有记录为 RESERVED 时才改成 RELEASED，
+     * 并 {@code booked = booked - 1 WHERE booked > 0}。记录已是 RELEASED 或不存在（例如快递订单、从未占用）时什么也不做，
+     * 不抛错；门店已停用、时段已过去也照常释放。
      *
-     * <p><b>必须在调用方事务里调用</b>（{@code Propagation.MANDATORY}）。不幂等，见类说明。
+     * <p><b>必须在调用方事务里调用</b>（{@code Propagation.MANDATORY}）。
      *
-     * @param locationId 自提门店（订单上的 {@code pickup_location_id}）
-     * @param date       时段日期
-     * @param slotStart  时段开始时间
-     * @param bizNo      业务单号（店铺订单号），用于日志
+     * @param bizNo 店铺订单号；幂等键。门店和时段从预约记录里取，调用方不用再传
      */
-    void release(long locationId, LocalDate date, LocalTime slotStart, String bizNo);
+    void release(String bizNo);
 }

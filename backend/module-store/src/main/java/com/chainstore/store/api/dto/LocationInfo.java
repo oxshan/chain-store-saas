@@ -1,4 +1,4 @@
-package com.chainstore.store.api;
+package com.chainstore.store.api.dto;
 
 import java.math.BigDecimal;
 import java.util.List;

@@ -1,4 +1,6 @@
-package com.chainstore.inventory.api;
+package com.chainstore.inventory.api.dto;
+
+import com.chainstore.inventory.api.InventoryErrorCode;
 
 /**
  * 扣减失败时库存不足的一行，放在 {@link InventoryErrorCode#STOCK_NOT_ENOUGH} 异常的 {@code data} 里

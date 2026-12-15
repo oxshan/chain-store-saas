@@ -1,9 +1,10 @@
-package com.chainstore.product.api;
+package com.chainstore.product.api.event;
 
 import java.util.List;
 
 /**
  * 某些库存点上新增了可售 SKU，需要为它们初始化 0 库存（data-model M3「下发：分店库存初始化为 0」）。
+ * 由 {@link com.chainstore.product.api.SellableSkusAddedListener} 在同一事务里同步通知，不走 MQ。
  *
  * <p>商品模块在以下时机发出：
  * <ul>
@@ -22,13 +23,5 @@ public record SellableSkusAdded(long hqProductId, List<LocationSku> skus) {
             throw new IllegalArgumentException("skus 不能为空");
         }
         skus = List.copyOf(skus);
-    }
-
-    /**
-     * @param locationId 记库存的库存点：独立库存为分店，共享库存为总部仓
-     * @param hqSkuId    总部 SKU ID
-     * @param skuId      该库存点实际售卖的 SKU ID（副本 SKU；共享库存模式同 {@code hqSkuId}），库存按它记账
-     */
-    public record LocationSku(long locationId, long hqSkuId, long skuId) {
     }
 }

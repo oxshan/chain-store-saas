@@ -1,4 +1,4 @@
-package com.chainstore.product.api;
+package com.chainstore.product.api.dto;
 
 /** 商品支持的履约方式（PRD R7）：仅快递 / 仅自提 / 都支持。 */
 public enum FulfillmentType {

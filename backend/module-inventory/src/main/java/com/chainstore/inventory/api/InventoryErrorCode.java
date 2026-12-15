@@ -6,7 +6,7 @@ import com.chainstore.common.error.ErrorCode;
 public enum InventoryErrorCode implements ErrorCode {
 
     // 类别 2：业务规则
-    /** {@code data} 为 {@code List<StockShortage>}，前端据此标出缺货的商品。 */
+    /** {@code data} 为 {@code List<}{@link com.chainstore.inventory.api.dto.StockShortage StockShortage}{@code >}，前端据此标出缺货的商品。 */
     STOCK_NOT_ENOUGH(152001, "部分商品库存不足，请修改数量后重试");
 
     private final int code;

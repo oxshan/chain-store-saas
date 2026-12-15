@@ -1,4 +1,4 @@
-package com.chainstore.store.api;
+package com.chainstore.store.api.dto;
 
 /**
  * 一个分店节点（{@code store_branch_relation} + 对应库存点的名称、类型）。

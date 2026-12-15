@@ -1,5 +1,6 @@
 package com.chainstore.product.api;
 
+import com.chainstore.product.api.dto.SellableSku;
 import java.util.Collection;
 import java.util.Map;
 

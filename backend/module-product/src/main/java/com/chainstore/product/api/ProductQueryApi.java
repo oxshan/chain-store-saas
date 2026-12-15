@@ -1,6 +1,9 @@
 package com.chainstore.product.api;
 
 import com.chainstore.common.web.CursorPageResult;
+import com.chainstore.product.api.dto.CategoryNode;
+import com.chainstore.product.api.dto.ProductCard;
+import com.chainstore.product.api.dto.ProductDetail;
 import java.util.List;
 import java.util.Optional;
 

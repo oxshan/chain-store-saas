@@ -1,5 +1,6 @@
-package com.chainstore.product.api;
+package com.chainstore.product.api.dto;
 
+import com.chainstore.product.api.SellableSkuApi;
 import java.util.List;
 
 /**

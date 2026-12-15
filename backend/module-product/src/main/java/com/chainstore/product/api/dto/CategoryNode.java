@@ -1,4 +1,4 @@
-package com.chainstore.product.api;
+package com.chainstore.product.api.dto;
 
 import java.util.List;
 

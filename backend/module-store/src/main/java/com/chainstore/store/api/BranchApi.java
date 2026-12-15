@@ -1,5 +1,10 @@
 package com.chainstore.store.api;
 
+import com.chainstore.store.api.dto.BranchInfo;
+import com.chainstore.store.api.dto.BranchNode;
+import com.chainstore.store.api.dto.BranchStatus;
+import com.chainstore.store.api.dto.LocationStatus;
+import com.chainstore.store.api.dto.LocationType;
 import java.util.List;
 
 /**

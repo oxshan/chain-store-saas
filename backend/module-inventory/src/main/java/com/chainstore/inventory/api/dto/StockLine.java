@@ -1,4 +1,4 @@
-package com.chainstore.inventory.api;
+package com.chainstore.inventory.api.dto;
 
 /**
  * 一行库存变动。

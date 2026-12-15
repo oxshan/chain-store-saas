@@ -1,4 +1,4 @@
-package com.chainstore.product.api;
+package com.chainstore.product.api.dto;
 
 /**
  * C 端商品列表的卡片（某个门店看到的一个商品）。

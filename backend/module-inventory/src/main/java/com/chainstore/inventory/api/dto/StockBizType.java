@@ -1,4 +1,4 @@
-package com.chainstore.inventory.api;
+package com.chainstore.inventory.api.dto;
 
 /** 库存流水的业务类型（{@code inv_stock_ledger.biz_type}）。 */
 public enum StockBizType {

@@ -37,3 +37,10 @@
 ## 原型
 - 原型在 Cape 里画，用 `scripts/sync-design.sh` 单向同步到 `design/cape/`，清单见 `design/README.md`。
 - 原型改动单独开 `design/<说明>` 分支提 PR；不要在 `design/cape/` 里手改文件。
+
+## 并行开发：先合"共享契约"
+- 派出多个并行功能前，架构师先找出它们共同依赖、但 `main` 里还没有的东西：跨模块 `api` 接口与 DTO、错误码、共用表、前端 token 等，做成一个小 PR **先合进 main**。
+- 各功能都从这个 main 拉分支，只引用、不重复定义；不在两个分支里各写一份再靠合并解决。
+- 公共代码的归属：通用基础设施和通用错误码（`10xxxx`）放 `backend/common`；业务错误码、业务 DTO 跟着所属模块的 `api` 包走，不往 `common` 里堆。
+- 前端：`admin-web` 与 `mall-h5` 真出现重复（请求层、接口类型）时，再用 pnpm workspace 抽共享包。
+

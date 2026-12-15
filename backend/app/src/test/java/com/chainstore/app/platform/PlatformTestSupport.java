@@ -111,6 +111,13 @@ abstract class PlatformTestSupport extends IntegrationTest {
                 "{\"planId\":\"%d\",\"planExpireAt\":\"%s\"}".formatted(planId, oneYearLater()))));
     }
 
+    /** 走审核流程开的商户：直接给它的老板（审核通过时创建的员工）签发商户后台 token，省去登录步骤（登录本身见 StaffLoginTest）。 */
+    String ownerTokenOf(long merchantId) {
+        long staffId = jdbc.sql("SELECT id FROM auth_merchant_staff WHERE merchant_id = ? AND role = 'OWNER'")
+                .param(merchantId).query(Long.class).single();
+        return "Bearer " + tokens.issue(com.chainstore.common.security.LoginUser.merchant(staffId, merchantId, "OWNER"));
+    }
+
     /** 保证 {@link #platformToken()} 对应的管理员在库里，操作记录里才能显示操作人姓名。 */
     void ensureAdmin() {
         jdbc.sql("""

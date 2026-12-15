@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.chainstore.auth.mapper.MerchantStaffMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.auth.model.MerchantStaff">
+        <id column="id" property="id"/>
+        <result column="merchant_id" property="merchantId"/>
+        <result column="account_id" property="accountId"/>
+        <result column="role" property="role"/>
+        <result column="all_locations" property="allLocations"/>
+        <result column="status" property="status"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+        <result column="deleted" property="deleted"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, merchant_id, account_id, role, all_locations, status, created_at, updated_at, created_by, updated_by, deleted
+    </sql>
+
+    <!-- 跳过多租户插件（见 Mapper 接口上的 @InterceptorIgnore），只按 account_id 查 -->
+    <select id="selectAllMerchantsOfAccount" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM auth_merchant_staff
+        WHERE account_id = #{accountId} AND deleted = 0
+        ORDER BY created_at, id
+    </select>
+
+    <select id="selectByAccountId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM auth_merchant_staff
+        WHERE account_id = #{accountId} AND deleted = 0
+    </select>
+
+    <!-- 多租户插件给 auth_merchant_staff 和子查询里的关联表加商户条件；auth_staff_account 是平台级表 -->
+    <select id="selectStaffPage" resultMap="BaseResultMap">
+        SELECT s.id, s.merchant_id, s.account_id, s.role, s.all_locations, s.status,
+               s.created_at, s.updated_at, s.created_by, s.updated_by, s.deleted
+        FROM auth_merchant_staff s
+        WHERE s.deleted = 0
+        <if test="keyword != null">
+            AND s.account_id IN (SELECT a.id FROM auth_staff_account a
+                                 WHERE a.phone LIKE CONCAT('%', #{keyword}, '%') OR a.name LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="role != null">AND s.role = #{role}</if>
+        <if test="status != null">AND s.status = #{status}</if>
+        <if test="roles != null">
+            AND s.role IN <foreach collection="roles" item="r" open="(" separator="," close=")">#{r}</foreach>
+        </if>
+        <if test="locationIds != null">
+            AND s.id IN (SELECT rel.staff_id FROM auth_staff_location_relation rel WHERE rel.location_id IN
+                <foreach collection="locationIds" item="l" open="(" separator="," close=")">#{l}</foreach>)
+        </if>
+    </select>
+</mapper>

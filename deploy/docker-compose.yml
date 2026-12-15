@@ -142,7 +142,6 @@ services:
       BITIFUL_SECRET_KEY: ${BITIFUL_SECRET_KEY:-}
       BITIFUL_PUBLIC_BUCKET: ${BITIFUL_PUBLIC_BUCKET:-}
       BITIFUL_PRIVATE_BUCKET: ${BITIFUL_PRIVATE_BUCKET:-}
-      DEV_MERCHANT_IDS: ${DEV_MERCHANT_IDS:-}
       SMS_MOCK_URL: http://mock-sms:8092
       SMS_MOCK_APP_SECRET: ${SMS_MOCK_APP_SECRET:?请在 deploy/.env 里设置 SMS_MOCK_APP_SECRET}
       # 微信支付（服务商模式）：现在指向模拟服务；接真实微信时改地址、商户号和证书

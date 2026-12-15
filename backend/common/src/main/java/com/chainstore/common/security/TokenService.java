@@ -11,6 +11,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
@@ -72,7 +73,7 @@ public class TokenService {
         }
     }
 
-    /** 按配置的有效期签发。 */
+    /** 按配置的有效期签发。每个 token 带唯一的 {@code jti}，用于退出登录时单独作废。 */
     public String issue(LoginUser user) {
         return issue(user, ttls.get(user.realm()));
     }
@@ -80,6 +81,7 @@ public class TokenService {
     public String issue(LoginUser user, Duration ttl) {
         Instant now = clock.instant();
         JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
+                .id(UUID.randomUUID().toString())
                 .subject(Long.toString(user.userId()))
                 .issuedAt(now)
                 .expiresAt(now.plus(ttl))

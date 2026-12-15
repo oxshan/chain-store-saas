@@ -8,7 +8,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.chainstore.app.support.IntegrationTest;
-import com.chainstore.common.security.LoginUser;
 import com.chainstore.product.api.SellableSkusAddedListener;
 import com.chainstore.product.api.event.SellableSkusAdded;
 import com.chainstore.store.api.StoreLocationApi;
@@ -24,9 +23,11 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MvcResult;
@@ -43,10 +44,15 @@ abstract class ProductTestSupport extends IntegrationTest {
     static final String HQ = "/api/merchant/v1/hq-products";
     static final String CATEGORIES = "/api/merchant/v1/categories";
 
-    /** 门店模块的测试替身：只实现商品模块用到的总部仓查询。按商户记总部仓。 */
+    /** 门店模块的测试替身：只覆盖 F3 尚未实现的总部仓查询，其余已实现方法委托给真实 bean。 */
     static final class StubStoreLocationApi implements StoreLocationApi {
 
+        private final StoreLocationApi delegate;
         final Map<Long, Long> hqWarehouses = new ConcurrentHashMap<>();
+
+        StubStoreLocationApi(StoreLocationApi delegate) {
+            this.delegate = delegate;
+        }
 
         @Override
         public Optional<LocationInfo> hqWarehouse() {
@@ -57,32 +63,32 @@ abstract class ProductTestSupport extends IntegrationTest {
 
         @Override
         public LocationInfo get(long locationId) {
-            throw new UnsupportedOperationException();
+            return delegate.get(locationId);
         }
 
         @Override
         public List<LocationInfo> findByIds(Collection<Long> ids) {
-            throw new UnsupportedOperationException();
+            return delegate.findByIds(ids);
         }
 
         @Override
         public List<LocationInfo> listAll() {
-            throw new UnsupportedOperationException();
+            return delegate.listAll();
         }
 
         @Override
         public List<LocationInfo> listActive(LocationType type) {
-            throw new UnsupportedOperationException();
+            return delegate.listActive(type);
         }
 
         @Override
         public LocationInfo stockLocation(long storeId) {
-            throw new UnsupportedOperationException();
+            return delegate.stockLocation(storeId);
         }
 
         @Override
         public LocationInfo requireAccessible(long locationId) {
-            throw new UnsupportedOperationException();
+            return delegate.requireAccessible(locationId);
         }
     }
 
@@ -100,8 +106,9 @@ abstract class ProductTestSupport extends IntegrationTest {
     @TestConfiguration(proxyBeanMethods = false)
     static class Config {
         @Bean
-        StubStoreLocationApi stubStoreLocationApi() {
-            return new StubStoreLocationApi();
+        @Primary
+        StubStoreLocationApi stubStoreLocationApi(@Qualifier("storeLocationApiImpl") StoreLocationApi delegate) {
+            return new StubStoreLocationApi(delegate);
         }
 
         @Bean
@@ -143,7 +150,7 @@ abstract class ProductTestSupport extends IntegrationTest {
     }
 
     String withRole(long merchantId, String role) {
-        return "Bearer " + tokens.issue(LoginUser.merchant(merchantId * 10 + 1, merchantId, role));
+        return merchantToken(merchantId, role);
     }
 
     ResultActions getAs(String url, String token) throws Exception {

@@ -8,6 +8,15 @@
   --el-color-primary-light-9: #e8eefb;
   --el-color-primary-dark-2: #1149aa;
   --el-bg-color-page: #f7f8fa;
+
+  /* 商户后台自定义 token（颜色只在这里定义，页面里用变量） */
+  --cs-brand-gradient: linear-gradient(135deg, #0f1f45 0%, #13306d 55%, #155bd4 100%);
+  --cs-on-brand-fill: rgba(255, 255, 255, 0.08);
+  --cs-on-brand-fill-strong: rgba(255, 255, 255, 0.12);
+  --cs-on-brand-border: rgba(255, 255, 255, 0.16);
+  --cs-on-brand-border-strong: rgba(255, 255, 255, 0.35);
+  --cs-nav-bg: #1f2023;
+  --cs-nav-text: #a6a8ad;
 }
 
 body {

@@ -33,3 +33,7 @@
 ## 数据库迁移
 - Flyway 脚本放 `backend/app/src/main/resources/db/migration`，命名 `V<yyyyMMddHHmm>__<模块>_<说明>.sql`（按时间戳避免并行分支冲突）。
 - 已合并的迁移脚本**不可修改**，只能新增。
+
+## 原型
+- 原型在 Cape 里画，用 `scripts/sync-design.sh` 单向同步到 `design/cape/`，清单见 `design/README.md`。
+- 原型改动单独开 `design/<说明>` 分支提 PR；不要在 `design/cape/` 里手改文件。

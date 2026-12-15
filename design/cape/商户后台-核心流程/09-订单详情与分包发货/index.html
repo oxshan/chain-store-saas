@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root { --brand: #155BD4; --brand-light: #EDF4FF; --bg: #F7F8FA; --text: #323233; --text-2: #646566; --text-3: #969799; --border: #EBEDF0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 1440px; background: var(--bg); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; color: var(--text); }
+  .layout { display: flex; min-height: 920px; }
+  .nav-l1 { width: 84px; background: #222429; color: #A6ACB8; padding: 14px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; flex-shrink: 0; }
+  .l1-logo { width: 38px; height: 38px; border-radius: 10px; background: #fff; display: flex; align-items: center; justify-content: center; margin-bottom: 14px; }
+  .l1-item { width: 68px; height: 46px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+  .l1-item.active { background: var(--brand); color: #fff; font-weight: 700; }
+  .nav-l2 { width: 136px; background: #fff; border-right: 1px solid var(--border); padding: 18px 10px; flex-shrink: 0; }
+  .l2-title { font-size: 14px; font-weight: 800; padding: 0 10px 14px; }
+  .l2-item { height: 36px; padding: 0 12px; border-radius: 6px; font-size: 13px; color: var(--text-2); display: flex; align-items: center; margin-bottom: 4px; }
+  .l2-item.active { background: var(--brand-light); color: var(--brand); font-weight: 700; }
+  .main-wrap { flex: 1; display: flex; flex-direction: column; }
+  .topbar { height: 56px; background: #fff; border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; align-items: center; justify-content: space-between; }
+  .content { padding: 20px 24px; display: grid; grid-template-columns: 1fr 450px; gap: 18px; align-items: start; }
+  .card { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 16px 20px; margin-bottom: 14px; }
+  .el-tag { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: 600; background: var(--brand-light); color: var(--brand); }
+  .tag-ok { background: #EDF9F0; color: #07A050; }
+  .tag-orange { background: #FFF7E6; color: #D46B08; }
+  .tag-red { background: #FFF1F0; color: #EE0A24; border: 1px solid #FFCCC7; }
+
+  .shipped-box { background: #FAFBFD; border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; font-size: 13px; }
+  .shipped-box.err { background: #FFF8F8; border-color: #FFCCC7; }
+  .tl { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+  .tl-row { display: flex; gap: 8px; align-items: flex-start; color: var(--text-3); }
+  .tl-row.now { color: var(--text); font-weight: 600; }
+  .tl-row.err { color: #EE0A24; font-weight: 600; }
+  .dot { width: 7px; height: 7px; border-radius: 4px; background: #C8C9CC; margin-top: 5px; flex-shrink: 0; }
+  .dot.blue { background: var(--brand); }
+  .dot.red { background: #EE0A24; }
+
+  .dialog { background: #fff; border: 1.5px solid var(--brand); border-radius: 10px; padding: 18px 20px; box-shadow: 0 10px 28px rgba(21,91,212,0.12); }
+  .pkg-box { background: #FAFCFF; border: 1px solid #C6DCFF; border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; }
+  .el-in { height: 32px; border: 1px solid #DCDFE6; border-radius: 5px; padding: 0 10px; display: flex; align-items: center; justify-content: space-between; font-size: 12px; background: #fff; }
+  .btn-pri { height: 34px; padding: 0 18px; border-radius: 5px; background: var(--brand); color: #fff; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; }
+  .btn-def { height: 34px; padding: 0 14px; border-radius: 5px; border: 1px solid #DCDFE6; background: #fff; font-size: 13px; display: inline-flex; align-items: center; }
+  .flow-bar { background: #222429; color: #E5E7EB; padding: 10px 24px; font-size: 12px; display: flex; justify-content: space-between; border-top: 2px solid var(--brand); }
+  .flow-title { font-weight: 700; color: #93C5FD; }
+</style>
+<style data-cape-tokens>
+:root {
+  --brand-primary: #E86318;
+  --brand-dark: #C2410C;
+  --bg-page: #FDF8F3;
+  --bg-card: #FFFFFF;
+  --text-primary: #2B1B12;
+  --text-secondary: #6E5648;
+  --text-muted: #9C8476;
+  --border-line: #F1E6DC;
+  --price-red: #EE0A24;
+  --warn-orange: #FF8917;
+}
+</style>
+</head>
+<body>
+  <div class="layout" data-name="Order Detail & Tracking Layout">
+    <div class="nav-l1" data-name="Primary Sidebar">
+      <div class="l1-logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="13" r="7.5" fill="#E86318"/><ellipse cx="14.6" cy="5.2" rx="2.8" ry="1.4" transform="rotate(-25 14.6 5.2)" fill="#FBBF24"/></svg></div>
+      <div class="l1-item">概况</div><div class="l1-item">商品</div><div class="l1-item">门店</div><div class="l1-item">库存</div><div class="l1-item active">订单</div><div class="l1-item">核销</div><div class="l1-item">售后</div><div class="l1-item">会员</div><div class="l1-item">营销</div><div class="l1-item">设置</div>
+    </div>
+    <div class="nav-l2" data-name="Secondary Sidebar">
+      <div class="l2-title">订单管理</div>
+      <div class="l2-item active">全部订单</div><div class="l2-item">自提核销</div><div class="l2-item">售后维权</div>
+    </div>
+    <div class="main-wrap">
+      <div class="topbar" data-name="Top Bar">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <div style="font-size:15px;font-weight:700;">订单详情 · JZ2026121516180042（多包裹物流轨迹 + 异常预警）</div>
+          <span class="el-tag tag-orange">待发货</span><span class="el-tag">部分发货</span>
+        </div>
+        <div style="font-size:12px;color:var(--text-2);">已对接仿快递 100 模拟轨迹服务</div>
+      </div>
+
+      <div class="content">
+        <div>
+          <div class="card" data-name="Shipped Packages with Tracking">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+              <div style="font-size:14px;font-weight:700;">已发包裹与物流轨迹（2 个）</div>
+              <div style="font-size:12px;color:#969799;">异常件（疑难 / 退回 / 拒签）以红色标签高亮</div>
+            </div>
+
+            <div class="shipped-box" data-name="Package 1 Normal">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                <div><strong>包裹 1 · 顺丰冷链</strong> · <code>SF1682930485120</code></div>
+                <span class="el-tag tag-ok">已签收</span>
+              </div>
+              <div style="font-size:12px;color:var(--text-2);">商品：柑橘伯爵鲜奶生日蛋糕（6寸）×1</div>
+              <div class="tl">
+                <div class="tl-row now"><div class="dot blue"></div><div>12-16 11:20 【已签收】上海市静安区恒隆广场已签收（前台代收）</div></div>
+                <div class="tl-row"><div class="dot"></div><div>12-16 09:45 【派件中】静安冷链网点陈师傅正在派送</div></div>
+              </div>
+            </div>
+
+            <div class="shipped-box err" style="margin-bottom:0;" data-name="Package 2 Exception">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+                <div><strong>包裹 2 · 京东快递</strong> · <code>JD0094827165320</code></div>
+                <span class="el-tag tag-red">异常 · 疑难件</span>
+              </div>
+              <div style="font-size:12px;color:var(--text-2);">商品：香橙芝士慕斯切块礼盒（4枚装）×1</div>
+              <div class="tl">
+                <div class="tl-row err"><div class="dot red"></div><div>12-16 10:35 【疑难件】多次联系收件人电话无人接听，暂存静安营业部待核实</div></div>
+                <div class="tl-row"><div class="dot"></div><div>12-16 04:30 【在途】快件已到达上海静安分拣中心</div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" data-name="Pending Goods Summary">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <div style="font-size:13px;"><strong>待发商品（1 件）：</strong>手工发酵黄油可颂面包礼盒（6枚）×1</div>
+              <div style="font-size:14px;font-weight:800;color:#155BD4;">订单实付 ¥290.00</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="dialog" data-name="Partial Shipment Dialog">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;border-bottom:1px solid var(--border);margin-bottom:12px;">
+            <div style="font-size:15px;font-weight:700;">继续发新包裹（el-dialog）</div>
+            <div style="color:#969799;">×</div>
+          </div>
+          <div class="pkg-box">
+            <div style="font-size:13px;font-weight:700;color:#155BD4;margin-bottom:8px;">包裹 3（待发商品 1 件）</div>
+            <div style="font-size:12px;margin-bottom:8px;">☑ 手工发酵黄油可颂面包礼盒（6枚）×1</div>
+            <div style="display:grid;grid-template-columns:130px 1fr;gap:8px;">
+              <div class="el-in"><span>顺丰速运</span><span>▾</span></div>
+              <div class="el-in">填写运单号</div>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:10px;padding-top:10px;border-top:1px solid var(--border);">
+            <div class="btn-def">取消</div><div class="btn-pri">确认发出包裹 3</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="flow-bar" data-name="Flow Spec">
+    <div class="flow-title">跳转关系 · 09 订单详情与分包发货</div>
+    <div>每包裹展示最新物流轨迹与状态标签；疑难/退回/拒签以语义红标签提醒门店及时联系顾客</div>
+  </div>
+</body>
+</html>

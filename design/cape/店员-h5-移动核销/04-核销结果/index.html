@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root {
+    --brand: #E8432E; --brand-soft: #FDEDEA; --success: #00A870; --warning: #F59A00;
+    --text: #1F2329; --text2: #4E5969; --sub: #86909C; --line: #E5E6EB; --bg: #F2F3F5;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 375px; background: var(--bg); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; color: var(--text); }
+  .status-bar { height: 44px; padding: 0 20px; display: flex; align-items: center; justify-content: space-between; background: #fff; font-size: 14px; font-weight: 600; }
+  .nav-bar { height: 44px; padding: 0 14px; background: #fff; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
+  .main { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .ok-card { background: #fff; border-radius: 12px; padding: 22px 16px 18px; text-align: center; }
+  .ok-ico { width: 56px; height: 56px; border-radius: 28px; background: #E8FFF3; color: var(--success); margin: 0 auto 12px; display: flex; align-items: center; justify-content: center; }
+  .ok-meta { background: #F7F8FA; border-radius: 8px; padding: 10px 12px; margin: 14px 0; text-align: left; font-size: 12px; color: var(--text2); line-height: 1.7; }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .btn-p { height: 40px; border-radius: 20px; background: linear-gradient(90deg, #F4664A, #E8432E); color: #fff; font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .btn-s { height: 40px; border-radius: 20px; border: 1px solid var(--brand); color: var(--brand); background: #fff; font-size: 13px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+
+  .fail-wrap { background: #fff; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+  .fail-item { background: var(--brand-soft); border: 1px solid #F7B4AA; border-radius: 8px; padding: 10px 12px; display: flex; gap: 10px; align-items: flex-start; }
+  .f-ico { width: 22px; height: 22px; border-radius: 11px; background: var(--brand); color: #fff; font-size: 13px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; }
+  .flow-bar { background: #1D2129; color: #E5E6EB; padding: 10px 12px; font-size: 11px; line-height: 1.5; border-top: 2px solid var(--brand); }
+  .flow-title { font-weight: 700; color: #F7B500; margin-bottom: 2px; }
+</style>
+<style data-cape-tokens>
+:root {
+  --gold: #F7B500;
+  --purple: #7A4BB0;
+  --danger: #E8432E;
+  --link: #1677FF;
+  --brand-primary: #E86318;
+  --brand-dark: #C2410C;
+  --brand-light: #FFF0E3;
+  --bg-page: #FDF8F3;
+  --text-primary: #2B1B12;
+  --text-secondary: #6E5648;
+  --text-muted: #9C8476;
+  --border-line: #F1E6DC;
+  --bg-card: #FFFFFF;
+  --price-red: #EE0A24;
+  --warn-orange: #FF8917;
+  --text-2: #646566;
+  --text-3: #969799;
+  --border: #EBEDF0;
+}
+</style>
+</head>
+<body>
+  <div class="status-bar"><div>9:41</div><div>5G</div></div>
+  <div class="nav-bar"><div>&lt;</div><div style="font-size:17px;font-weight:600;">核销结果</div><div style="width:16px;"></div></div>
+
+  <div class="main">
+    <div class="ok-card" data-name="Verify Success State">
+      <div class="ok-ico"><svg width="30" height="30" viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4L19 7" stroke="#00A870" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div style="font-size:18px;font-weight:800;margin-bottom:4px;">核销成功</div>
+      <div style="font-size:12px;color:var(--sub);">订单状态已更新为「已完成」，请交付商品给顾客</div>
+      <div class="ok-meta">
+        <div>核销码：<strong>8492 6105 3318</strong></div>
+        <div>订单号：JZ2026121516200089（共 2 件）</div>
+        <div>核销门店：静安寺烘焙坊 ｜ 操作员：店员-小周</div>
+        <div>核销时间：2026-12-15 18:45:12</div>
+      </div>
+      <div class="btns">
+        <div class="btn-s">查看今日记录</div>
+        <div class="btn-p">继续扫码核销</div>
+      </div>
+    </div>
+
+    <div class="fail-wrap" data-name="Three Failure States">
+      <div style="font-size:13px;font-weight:700;margin-bottom:2px;">失败态提示（3 种拦截场景）</div>
+      <div class="fail-item">
+        <div class="f-ico">!</div>
+        <div><strong style="font-size:13px;color:var(--brand);">无法核销：非本店订单</strong><div style="font-size:11px;color:var(--text2);margin-top:2px;">该订单归属「新天地手作店」，静安寺烘焙坊无权核销，请引导顾客前往对应门店。</div></div>
+      </div>
+      <div class="fail-item">
+        <div class="f-ico">!</div>
+        <div><strong style="font-size:13px;color:var(--brand);">无法核销：该订单已核销</strong><div style="font-size:11px;color:var(--text2);margin-top:2px;">已于 12-15 16:05 由「店员-小周」完成核销，不可重复核销。</div></div>
+      </div>
+      <div class="fail-item">
+        <div class="f-ico">!</div>
+        <div><strong style="font-size:13px;color:var(--brand);">无法核销：该订单已退款</strong><div style="font-size:11px;color:var(--text2);margin-top:2px;">顾客已取消订单并原路退款，核销码已失效，请勿出货。</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="flow-bar" data-name="Flow Spec">
+    <div class="flow-title">跳转关系 · 04 核销结果（成功 + 3 种失败态）</div>
+    <div>继续扫码核销 → 02 核销首页 ｜ 查看今日记录 → 05 今日核销记录列表</div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root {
+    --brand: #E8432E; --brand-soft: #FDEDEA; --gold: #F7B500;
+    --success: #00A870; --link: #1677FF; --text: #1F2329; --text2: #4E5969; --sub: #86909C; --line: #E5E6EB; --bg: #F2F3F5;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 375px; background: var(--bg); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; color: var(--text); }
+  .screen { position: relative; background: var(--bg); overflow: hidden; }
+  .status-bar { height: 44px; padding: 0 20px; display: flex; align-items: center; justify-content: space-between; background: #fff; font-size: 14px; font-weight: 600; }
+  .nav-bar { height: 44px; background: #fff; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: 600; border-bottom: 1px solid var(--line); }
+  .bg-ghost { padding: 12px; height: 210px; display: flex; flex-direction: column; gap: 10px; }
+  .g-card { background: #fff; border-radius: 12px; padding: 12px; display: flex; gap: 10px; }
+  .g-box { width: 52px; height: 52px; border-radius: 8px; background: #F2F3F5; }
+  .backdrop { position: absolute; inset: 0; background: rgba(0,0,0,0.52); z-index: 5; }
+  .sheet { position: relative; z-index: 10; margin-top: -12px; background: #fff; border-radius: 16px 16px 0 0; padding: 18px 14px 16px; }
+  .g-group { border: 1.5px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 10px; background: #fff; }
+  .g-group.on { border-color: var(--brand); background: #FFFDFC; }
+  .radio { width: 18px; height: 18px; border-radius: 9px; border: 1.5px solid #C9CDD4; display: inline-flex; align-items: center; justify-content: center; }
+  .radio.on { background: var(--brand); border-color: var(--brand); color: #fff; font-size: 10px; }
+  .cnt { font-size: 11px; color: var(--brand); background: var(--brand-soft); padding: 1px 6px; border-radius: 8px; font-weight: 600; }
+  .items { border-top: 1px dashed var(--line); border-bottom: 1px dashed var(--line); padding: 8px 0; margin: 8px 0 10px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; }
+  .tag { font-size: 10px; padding: 1px 5px; border-radius: 3px; background: #F2F3F5; color: var(--text2); margin-right: 5px; }
+  .tag.b { background: #E8F3FF; color: var(--link); }
+  .tag.g { background: #E8FFF3; color: var(--success); }
+  .btn-p { height: 32px; padding: 0 16px; border-radius: 16px; background: linear-gradient(90deg, #F4664A, #E8432E); color: #fff; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; }
+  .btn-s { height: 32px; padding: 0 16px; border-radius: 16px; border: 1px solid var(--brand); color: var(--brand); background: #fff; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; }
+  .hint { background: #FFF8E6; color: #D25F00; border-radius: 8px; padding: 8px 10px; font-size: 11px; line-height: 1.45; }
+  .flow-bar { background: #1D2129; color: #E5E6EB; padding: 10px 12px; font-size: 11px; line-height: 1.5; border-top: 2px solid var(--brand); }
+  .flow-title { font-weight: 700; color: #F7B500; margin-bottom: 2px; }
+</style>
+<style data-cape-tokens>
+:root {
+  --purple: #7A4BB0;
+  --warning: #F59A00;
+  --danger: #E8432E;
+  --brand-primary: #E86318;
+  --brand-dark: #C2410C;
+  --brand-light: #FFF0E3;
+  --bg-page: #FDF8F3;
+  --text-primary: #2B1B12;
+  --text-secondary: #6E5648;
+  --text-muted: #9C8476;
+  --border-line: #F1E6DC;
+  --bg-card: #FFFFFF;
+  --price-red: #EE0A24;
+  --warn-orange: #FF8917;
+  --text-2: #646566;
+  --text-3: #969799;
+  --border: #EBEDF0;
+}
+</style>
+</head>
+<body>
+  <div class="screen" data-name="Split Checkout Screen">
+    <div class="status-bar"><div>9:41</div><div>5G</div></div>
+    <div class="nav-bar">购物车 (3)</div>
+    <div class="bg-ghost">
+      <div class="g-card"><div class="g-box"></div><div style="flex:1;"><div style="height:12px;width:70%;background:#E5E6EB;border-radius:4px;margin-bottom:8px;"></div><div style="height:10px;width:45%;background:#F2F3F5;border-radius:4px;"></div></div></div>
+      <div class="g-card"><div class="g-box"></div><div style="flex:1;"><div style="height:12px;width:65%;background:#E5E6EB;border-radius:4px;margin-bottom:8px;"></div><div style="height:10px;width:40%;background:#F2F3F5;border-radius:4px;"></div></div></div>
+    </div>
+    <div class="backdrop"></div>
+    <div class="sheet" data-name="Split Checkout Sheet">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px;">
+        <div><div style="font-size:16px;font-weight:700;margin-bottom:4px;">请分开结算</div><div style="font-size:12px;color:var(--sub);line-height:1.4;">已选商品包含「仅快递」与「仅自提」，需按履约方式分别下单；其余商品留在购物车</div></div>
+        <div style="color:var(--sub);font-size:18px;margin-left:8px;">×</div>
+      </div>
+
+      <div class="g-group on">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div style="display:flex;align-items:center;gap:8px;"><div class="radio on">✓</div><strong style="font-size:14px;">快递配送组</strong><span class="cnt">共 2 件</span></div>
+          <strong style="font-size:15px;color:var(--brand);">小计 ¥276.00</strong>
+        </div>
+        <div class="items">
+          <div style="display:flex;justify-content:space-between;"><div><span class="tag b">仅快递</span>香橙芝士慕斯切块礼盒 ×1</div><div>¥78.00</div></div>
+          <div style="display:flex;justify-content:space-between;"><div><span class="tag">快递/自提</span>柑橘伯爵鲜奶生日蛋糕 ×1</div><div>¥198.00</div></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div style="font-size:11px;color:var(--sub);">其余 1 件「仅自提」留在购物车</div>
+          <div class="btn-p">去结算快递组</div>
+        </div>
+      </div>
+
+      <div class="g-group">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div style="display:flex;align-items:center;gap:8px;"><div class="radio"></div><strong style="font-size:14px;">到店自提组</strong><span class="cnt">共 2 件</span></div>
+          <strong style="font-size:15px;color:var(--brand);">小计 ¥356.00</strong>
+        </div>
+        <div class="items">
+          <div style="display:flex;justify-content:space-between;"><div><span class="tag g">仅自提</span>法式焦糖海盐千层蛋糕 ×1</div><div>¥158.00</div></div>
+          <div style="display:flex;justify-content:space-between;"><div><span class="tag">快递/自提</span>柑橘伯爵鲜奶生日蛋糕 ×1</div><div>¥198.00</div></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div style="font-size:11px;color:var(--sub);">其余 1 件「仅快递」留在购物车</div>
+          <div class="btn-s">去结算自提组</div>
+        </div>
+      </div>
+
+      <div class="hint">提示：同时支持快递与自提的商品（柑橘伯爵鲜奶生日蛋糕）可随所选分组一并结算。</div>
+    </div>
+  </div>
+  <div class="flow-bar" data-name="Flow Spec">
+    <div class="flow-title">跳转关系 · 04b 购物车分组结算弹层</div>
+    <div>触发：04 购物车混选「仅快递」与「仅自提」去结算 ｜ 选任一组 → 05 确认订单</div>
+  </div>
+</body>
+</html>

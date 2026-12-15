@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root { --brand: #155BD4; --brand-light: #EDF4FF; --bg: #F7F8FA; --text: #323233; --text-2: #646566; --text-3: #969799; --border: #EBEDF0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 1440px; background: var(--bg); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; color: var(--text); }
+  .layout { display: flex; min-height: 920px; }
+  .nav-l1 { width: 84px; background: #222429; color: #A6ACB8; padding: 14px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; flex-shrink: 0; }
+  .l1-logo { width: 38px; height: 38px; border-radius: 10px; background: #fff; display: flex; align-items: center; justify-content: center; margin-bottom: 14px; }
+  .l1-item { width: 68px; height: 46px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+  .l1-item.active { background: var(--brand); color: #fff; font-weight: 700; }
+  .nav-l2 { width: 136px; background: #fff; border-right: 1px solid var(--border); padding: 18px 10px; flex-shrink: 0; }
+  .l2-title { font-size: 14px; font-weight: 800; padding: 0 10px 14px; }
+  .l2-item { height: 36px; padding: 0 12px; border-radius: 6px; font-size: 13px; color: var(--text-2); display: flex; align-items: center; margin-bottom: 4px; }
+  .l2-item.active { background: var(--brand-light); color: var(--brand); font-weight: 700; }
+  .main-wrap { flex: 1; display: flex; flex-direction: column; }
+  .topbar { height: 56px; background: #fff; border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; align-items: center; justify-content: space-between; }
+  .content { padding: 20px 24px; display: grid; grid-template-columns: 1fr 440px; gap: 18px; align-items: start; }
+  .card { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 16px 20px; margin-bottom: 14px; }
+  .sec-title { font-size: 15px; font-weight: 700; margin-bottom: 12px; padding-left: 10px; border-left: 3px solid var(--brand); }
+  .setting-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #F2F3F5; }
+  .setting-row:last-child { border-bottom: none; padding-bottom: 2px; }
+  .s-name { font-size: 14px; font-weight: 600; margin-bottom: 3px; }
+  .s-desc { font-size: 12px; color: var(--text-3); }
+  .switch { width: 42px; height: 22px; border-radius: 11px; background: var(--brand); padding: 2px; display: flex; justify-content: flex-end; align-items: center; }
+  .knob { width: 18px; height: 18px; border-radius: 9px; background: #fff; }
+  .cb-list { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 8px; font-size: 13px; }
+  .cb-item { display: flex; align-items: center; gap: 6px; }
+  .cb { width: 15px; height: 15px; border-radius: 3px; border: 1.5px solid #C8C9CC; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; }
+  .cb.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .mode-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+  .mode-box { border: 1.5px solid var(--border); border-radius: 8px; padding: 10px 12px; background: #F7F8FA; opacity: 0.7; font-size: 12px; }
+  .mode-box.locked { border-color: var(--brand); background: #FAFCFF; opacity: 1; }
+  .num-in { height: 32px; width: 110px; border: 1px solid #DCDFE6; border-radius: 5px; padding: 0 10px; display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
+  .btn-pri { height: 34px; padding: 0 18px; border-radius: 5px; background: var(--brand); color: #fff; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; }
+  .btn-def { height: 34px; padding: 0 14px; border-radius: 5px; border: 1px solid #DCDFE6; background: #fff; font-size: 13px; display: inline-flex; align-items: center; }
+
+  /* Right Tighten Policy Confirmation Dialog */
+  .dialog { background: #fff; border: 1.5px solid var(--brand); border-radius: 10px; padding: 18px 20px; box-shadow: 0 10px 28px rgba(21,91,212,0.12); }
+  .opt-card { border: 1.5px solid var(--border); border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; background: #fff; }
+  .opt-card.active { border-color: var(--brand); background: #FAFCFF; }
+  .opt-title { font-size: 13px; font-weight: 700; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+  .opt-desc { font-size: 12px; color: var(--text-2); line-height: 1.5; padding-left: 22px; }
+  .radio { width: 15px; height: 15px; border-radius: 8px; border: 1.5px solid #C8C9CC; flex-shrink: 0; }
+  .radio.on { border: 5px solid var(--brand); }
+  .flow-bar { background: #222429; color: #E5E7EB; padding: 10px 24px; font-size: 12px; display: flex; justify-content: space-between; border-top: 2px solid var(--brand); }
+  .flow-title { font-weight: 700; color: #93C5FD; }
+</style>
+<style data-cape-tokens>
+:root {
+  --brand-primary: #E86318;
+  --brand-dark: #C2410C;
+  --bg-page: #FDF8F3;
+  --bg-card: #FFFFFF;
+  --text-primary: #2B1B12;
+  --text-secondary: #6E5648;
+  --text-muted: #9C8476;
+  --border-line: #F1E6DC;
+  --price-red: #EE0A24;
+  --warn-orange: #FF8917;
+}
+</style>
+</head>
+<body>
+  <div class="layout" data-name="Shop Settings Layout">
+    <div class="nav-l1" data-name="Primary Sidebar">
+      <div class="l1-logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="13" r="7.5" fill="#E86318"/><ellipse cx="14.6" cy="5.2" rx="2.8" ry="1.4" transform="rotate(-25 14.6 5.2)" fill="#FBBF24"/></svg></div>
+      <div class="l1-item">概况</div><div class="l1-item">商品</div><div class="l1-item">门店</div><div class="l1-item">库存</div><div class="l1-item">订单</div><div class="l1-item">核销</div><div class="l1-item">售后</div><div class="l1-item">会员</div><div class="l1-item">营销</div><div class="l1-item active">设置</div>
+    </div>
+    <div class="nav-l2" data-name="Secondary Sidebar">
+      <div class="l2-title">店铺设置</div>
+      <div class="l2-item active">经营与同步</div><div class="l2-item">店铺装修</div><div class="l2-item">运费模板</div><div class="l2-item">审计日志</div>
+    </div>
+    <div class="main-wrap">
+      <div class="topbar" data-name="Top Bar">
+        <div style="font-size:15px;font-weight:700;">店铺设置 · 橘子蛋糕（含收紧同步策略确认弹窗）</div>
+        <div style="font-size:13px;color:var(--text-2);">仅老板 / 总部管理员可见可修改</div>
+      </div>
+
+      <div class="content">
+        <div>
+          <div class="card" style="border-color:#C6DCFF;" data-name="Product Sync Policy Card">
+            <div class="sec-title">商品同步策略（仅「连锁 + 独立库存」显示）</div>
+            <div style="padding-bottom:12px;border-bottom:1px solid #F2F3F5;">
+              <div class="s-name">允许门店自主修改的字段（多选，默认售价、上下架）</div>
+              <div class="s-desc">取消勾选某字段（收紧策略）后点击保存，将弹出存量处理确认弹窗。</div>
+              <div class="cb-list">
+                <div class="cb-item"><div class="cb"></div><div style="color:#EE0A24;">门店售价（刚取消勾选）</div></div>
+                <div class="cb-item"><div class="cb on">✓</div><strong>门店上下架</strong></div>
+                <div class="cb-item"><div class="cb"></div><div>商品标题</div></div>
+                <div class="cb-item"><div class="cb"></div><div>提前预订时长</div></div>
+              </div>
+            </div>
+            <div class="setting-row">
+              <div><div class="s-name">新建商品自动下发到全部门店</div><div class="s-desc">总部新建商品保存即自动触发下发任务（各店初始库存为 0）</div></div>
+              <div class="switch"><div class="knob"></div></div>
+            </div>
+          </div>
+
+          <div class="card" data-name="Fulfillment & Inventory Mode">
+            <div class="sec-title">履约开关与库存模式（R4 / R7）</div>
+            <div class="mode-cards">
+              <div class="mode-box"><strong>○ 共享库存（总部仓）</strong><div style="color:#646566;margin-top:2px;">只读 · 隐藏下发/副本入口</div></div>
+              <div class="mode-box locked"><strong style="color:#155BD4;">● 独立库存（当前生效 · 已锁定）</strong><div style="color:#323233;margin-top:2px;">展示下发、同步任务与门店商品</div></div>
+            </div>
+          </div>
+
+          <div class="card" data-name="Order Timeout Settings">
+            <div class="sec-title">订单自动化规则（M5）</div>
+            <div style="display:flex;gap:20px;align-items:center;font-size:13px;">
+              <div style="display:flex;align-items:center;gap:8px;"><span>未支付取消：</span><div class="num-in"><strong>15</strong><span style="color:#969799;">分钟</span></div></div>
+              <div style="display:flex;align-items:center;gap:8px;"><span>自动确认收货：</span><div class="num-in"><strong>7</strong><span style="color:#969799;">天</span></div></div>
+              <div style="margin-left:auto;"><div class="btn-pri">保存设置</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="dialog" data-name="Tighten Sync Policy Dialog">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;border-bottom:1px solid var(--border);margin-bottom:12px;">
+            <div style="font-size:15px;font-weight:700;">收紧同步策略确认（el-dialog）</div>
+            <div style="color:#969799;">×</div>
+          </div>
+          <div style="font-size:12px;color:var(--text-2);margin-bottom:12px;line-height:1.5;">
+            您取消了门店对「<strong>门店售价</strong>」的修改权限。当前有 <strong>2 家门店</strong> 的部分商品存在已修改的门店价，请选择存量处理方式：
+          </div>
+
+          <div class="opt-card active" data-name="Option Keep Existing">
+            <div class="opt-title"><div class="radio on"></div><div style="color:#155BD4;">保留门店现值，仅禁止继续修改（默认）</div></div>
+            <div class="opt-desc">门店已改过的售价维持现状，店长进入「05c 门店商品编辑」后该字段变为只读，无法再修改。</div>
+          </div>
+
+          <div class="opt-card" data-name="Option Reset to HQ">
+            <div class="opt-title"><div class="radio"></div><div>全部恢复为总部值</div></div>
+            <div class="opt-desc">立即生成一条「强制覆盖」同步任务，将所有门店的售价统一恢复为总部基准价并清除「已改」标记。</div>
+          </div>
+
+          <div style="display:flex;justify-content:flex-end;gap:10px;padding-top:10px;border-top:1px solid var(--border);">
+            <div class="btn-def">取消</div>
+            <div class="btn-pri">确认保存策略</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="flow-bar" data-name="Flow Spec">
+    <div class="flow-title">跳转关系 · 14 店铺设置</div>
+    <div>选择「全部恢复为总部值」→ 生成强制覆盖任务并跳转 05b 同步任务 ｜ 单店与共享库存模式自动隐藏同步策略与副本入口</div>
+  </div>
+</body>
+</html>

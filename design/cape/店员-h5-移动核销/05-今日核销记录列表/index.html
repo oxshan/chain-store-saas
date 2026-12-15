@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root {
+    --brand: #E8432E; --brand-soft: #FDEDEA; --success: #00A870;
+    --text: #1F2329; --text2: #4E5969; --sub: #86909C; --line: #E5E6EB; --bg: #F2F3F5;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 375px; background: var(--bg); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; color: var(--text); }
+  .status-bar { height: 44px; padding: 0 20px; display: flex; align-items: center; justify-content: space-between; background: #fff; font-size: 14px; font-weight: 600; }
+  .nav-bar { height: 44px; padding: 0 14px; background: #fff; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
+  .top-box { background: #fff; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .search { height: 34px; background: #F7F8FA; border-radius: 17px; padding: 0 12px; display: flex; align-items: center; font-size: 12px; color: var(--sub); }
+  .sum-bar { display: flex; justify-content: space-between; font-size: 12px; color: var(--text2); padding: 2px 2px 0; }
+  .list { padding: 10px 12px 16px; display: flex; flex-direction: column; gap: 10px; }
+  .rec-card { background: #fff; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+  .rc-top { display: flex; justify-content: space-between; align-items: center; padding-bottom: 6px; border-bottom: 1px solid #F2F3F5; font-size: 12px; }
+  .tag-ok { font-size: 10px; font-weight: 600; background: #E8FFF3; color: var(--success); padding: 2px 6px; border-radius: 4px; }
+  .rc-goods { font-size: 13px; font-weight: 600; line-height: 1.4; }
+  .rc-meta { font-size: 11px; color: var(--sub); display: flex; justify-content: space-between; }
+  .flow-bar { background: #1D2129; color: #E5E6EB; padding: 10px 12px; font-size: 11px; line-height: 1.5; border-top: 2px solid var(--brand); }
+  .flow-title { font-weight: 700; color: #F7B500; margin-bottom: 2px; }
+</style>
+<style data-cape-tokens>
+:root {
+  --gold: #F7B500;
+  --purple: #7A4BB0;
+  --warning: #F59A00;
+  --danger: #E8432E;
+  --link: #1677FF;
+  --brand-primary: #E86318;
+  --brand-dark: #C2410C;
+  --brand-light: #FFF0E3;
+  --bg-page: #FDF8F3;
+  --text-primary: #2B1B12;
+  --text-secondary: #6E5648;
+  --text-muted: #9C8476;
+  --border-line: #F1E6DC;
+  --bg-card: #FFFFFF;
+  --price-red: #EE0A24;
+  --warn-orange: #FF8917;
+  --text-2: #646566;
+  --text-3: #969799;
+  --border: #EBEDF0;
+}
+</style>
+</head>
+<body>
+  <div class="status-bar"><div>9:41</div><div>5G</div></div>
+  <div class="nav-bar"><div>&lt;</div><div style="font-size:17px;font-weight:600;">今日核销记录</div><div style="font-size:12px;color:var(--sub);">12-15</div></div>
+  <div class="top-box">
+    <div class="search">搜索 12 位核销码 / 订单号 / 顾客手机</div>
+    <div class="sum-bar"><div>静安寺烘焙坊 · 今日共核销 <strong style="color:var(--brand);">16</strong> 单</div><div>共 28 件商品</div></div>
+  </div>
+
+  <div class="list" data-name="Verified Records List">
+    <div class="rec-card">
+      <div class="rc-top"><strong style="font-family:ui-monospace,Menlo,monospace;">8492 6105 3318</strong><span class="tag-ok">已核销 · 18:45</span></div>
+      <div class="rc-goods">柑橘伯爵鲜奶生日蛋糕(6寸) ×1 + 黄油可颂礼盒 ×1</div>
+      <div style="font-size:11px;color:var(--brand);">生日牌：Happy Birthday 橘子同学 · 预约 12/16 10:00-11:00</div>
+      <div class="rc-meta"><span>单号 JZ2026121516200089</span><span>核销员：店员-小周</span></div>
+    </div>
+
+    <div class="rec-card">
+      <div class="rc-top"><strong style="font-family:ui-monospace,Menlo,monospace;">7310 4429 1022</strong><span class="tag-ok">已核销 · 16:05</span></div>
+      <div class="rc-goods">柑橘伯爵鲜奶生日蛋糕(8寸 · 伯爵红茶栗子) ×1</div>
+      <div class="rc-meta"><span>单号 JZ2026121511200014</span><span>核销员：店员-小周</span></div>
+    </div>
+
+    <div class="rec-card">
+      <div class="rc-top"><strong style="font-family:ui-monospace,Menlo,monospace;">5189 2034 8810</strong><span class="tag-ok">已核销 · 15:42</span></div>
+      <div class="rc-goods">法式焦糖海盐千层蛋糕(6寸整模) ×1</div>
+      <div class="rc-meta"><span>单号 JZ2026121510150009</span><span>核销员：店员-小周</span></div>
+    </div>
+
+    <div class="rec-card">
+      <div class="rc-top"><strong style="font-family:ui-monospace,Menlo,monospace;">9024 1178 4401</strong><span class="tag-ok">已核销 · 14:15</span></div>
+      <div class="rc-goods">手工发酵黄油可颂面包礼盒(6枚) ×2</div>
+      <div class="rc-meta"><span>单号 JZ2026121509300003</span><span>核销员：林店长</span></div>
+    </div>
+  </div>
+  <div class="flow-bar" data-name="Flow Spec">
+    <div class="flow-title">跳转关系 · 05 今日核销记录列表</div>
+    <div>来源：02 核销首页 / 04 核销结果 ｜ 按核销时间倒序展示本店今日已核销记录</div>
+  </div>
+</body>
+</html>

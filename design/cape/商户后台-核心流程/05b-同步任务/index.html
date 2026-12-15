@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root { --brand: #155BD4; --brand-light: #EDF4FF; --bg: #F7F8FA; --text: #323233; --text-2: #646566; --text-3: #969799; --border: #EBEDF0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 1440px; background: var(--bg); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; color: var(--text); }
+  .layout { display: flex; min-height: 820px; }
+  .nav-l1 { width: 84px; background: #222429; color: #A6ACB8; padding: 14px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; flex-shrink: 0; }
+  .l1-logo { width: 38px; height: 38px; border-radius: 10px; background: #fff; display: flex; align-items: center; justify-content: center; margin-bottom: 14px; }
+  .l1-item { width: 68px; height: 46px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+  .l1-item.active { background: var(--brand); color: #fff; font-weight: 700; }
+  .nav-l2 { width: 136px; background: #fff; border-right: 1px solid var(--border); padding: 18px 10px; flex-shrink: 0; }
+  .l2-title { font-size: 14px; font-weight: 800; padding: 0 10px 14px; }
+  .l2-item { height: 36px; padding: 0 12px; border-radius: 6px; font-size: 13px; color: var(--text-2); display: flex; align-items: center; margin-bottom: 4px; }
+  .l2-item.active { background: var(--brand-light); color: var(--brand); font-weight: 700; }
+  .main-wrap { flex: 1; display: flex; flex-direction: column; }
+  .topbar { height: 56px; background: #fff; border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; align-items: center; justify-content: space-between; }
+  .content { padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; }
+  .card { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 18px 20px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { background: #F7F8FA; color: var(--text-2); font-weight: 600; text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+  td { padding: 12px; border-bottom: 1px solid var(--border); }
+  .expand-row td { background: #FAFCFF; padding: 14px 20px; }
+  .sub-table th { background: #EDF4FF; padding: 8px 10px; font-size: 12px; }
+  .sub-table td { background: #fff; padding: 9px 10px; font-size: 12px; }
+  .el-tag { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: 600; background: var(--brand-light); color: var(--brand); }
+  .tag-ok { background: #EDF9F0; color: #07A050; }
+  .tag-red { background: #FFF1F0; color: #EE0A24; }
+  .tag-warn { background: #FFF7E6; color: #D46B08; }
+  .btn-retry { padding: 4px 10px; border-radius: 4px; border: 1px solid var(--brand); background: var(--brand-light); color: var(--brand); font-size: 11px; font-weight: 700; display: inline-block; }
+  .flow-bar { background: #222429; color: #E5E7EB; padding: 10px 24px; font-size: 12px; display: flex; justify-content: space-between; border-top: 2px solid var(--brand); }
+  .flow-title { font-weight: 700; color: #93C5FD; }
+</style>
+<style data-cape-tokens>
+:root {
+  --brand-primary: #E86318;
+  --brand-dark: #C2410C;
+  --bg-page: #FDF8F3;
+  --bg-card: #FFFFFF;
+  --text-primary: #2B1B12;
+  --text-secondary: #6E5648;
+  --text-muted: #9C8476;
+  --border-line: #F1E6DC;
+  --price-red: #EE0A24;
+  --warn-orange: #FF8917;
+}
+</style>
+</head>
+<body>
+  <div class="layout" data-name="Sync Tasks Layout">
+    <div class="nav-l1" data-name="Primary Sidebar">
+      <div class="l1-logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="13" r="7.5" fill="#E86318"/><ellipse cx="14.6" cy="5.2" rx="2.8" ry="1.4" transform="rotate(-25 14.6 5.2)" fill="#FBBF24"/></svg></div>
+      <div class="l1-item">概况</div><div class="l1-item active">商品</div><div class="l1-item">门店</div><div class="l1-item">库存</div><div class="l1-item">订单</div><div class="l1-item">核销</div><div class="l1-item">售后</div><div class="l1-item">会员</div><div class="l1-item">营销</div><div class="l1-item">设置</div>
+    </div>
+    <div class="nav-l2" data-name="Secondary Sidebar">
+      <div class="l2-title">商品管理</div>
+      <div class="l2-item">商品列表</div><div class="l2-item">商品下发</div><div class="l2-item active">同步任务</div><div class="l2-item">商品分类</div>
+    </div>
+    <div class="main-wrap">
+      <div class="topbar" data-name="Top Bar">
+        <div style="font-size:15px;font-weight:700;">商品同步任务（下发 / 更新 / 强制覆盖）</div>
+        <div style="font-size:13px;color:var(--text-2);">展开任务行可查看每家门店同步明细，失败项支持单店重试</div>
+      </div>
+
+      <div class="content">
+        <div class="card" data-name="Sync Tasks Table">
+          <table>
+            <thead>
+              <tr><th style="width:36px;"></th><th>任务编号 / 类型</th><th>涉及商品</th><th>发起时间</th><th>执行结果（成功 / 失败）</th><th>操作人</th><th>操作</th></tr>
+            </thead>
+            <tbody>
+              <tr style="background:#FAFCFF;">
+                <td style="color:#155BD4;font-weight:800;">▾</td>
+                <td><strong>SYNC20261215009</strong> <span class="el-tag">下发</span></td>
+                <td>香橙芝士慕斯切块礼盒（4枚装）</td>
+                <td>2026-12-15 16:52:10</td>
+                <td><span class="el-tag tag-ok">成功 2</span> <span class="el-tag tag-red">失败 1</span></td>
+                <td>陈晓橙</td>
+                <td><span class="btn-retry">重试失败门店</span></td>
+              </tr>
+              <tr class="expand-row" data-name="Expanded Store Results">
+                <td colspan="7">
+                  <div style="font-size:12px;font-weight:700;margin-bottom:8px;color:#155BD4;">各门店同步结果明细（共 3 家）：</div>
+                  <table class="sub-table">
+                    <thead><tr><th>门店名称</th><th>执行状态</th><th>结果说明</th><th>操作</th></tr></thead>
+                    <tbody>
+                      <tr><td>静安寺烘焙坊</td><td><span class="el-tag tag-ok">成功</span></td><td>已生成门店副本（初始库存 0）</td><td style="color:#969799;">-</td></tr>
+                      <tr><td>新天地手作店</td><td><span class="el-tag tag-ok">成功</span></td><td>已生成门店副本（初始库存 0）</td><td style="color:#969799;">-</td></tr>
+                      <tr><td>徐家汇港汇店</td><td><span class="el-tag tag-red">失败</span></td><td style="color:#EE0A24;">履约冲突：商品为「仅快递」，但该门店未开启快递发货</td><td><span class="btn-retry">重试</span></td></tr>
+                    </tbody>
+                  </table>
+                </td>
+              </tr>
+              <tr>
+                <td>▸</td>
+                <td><strong>SYNC20261215007</strong> <span class="el-tag tag-warn">更新</span></td>
+                <td>柑橘伯爵鲜奶生日蛋糕（保留门店已改售价）</td>
+                <td>2026-12-15 15:18:00</td>
+                <td><span class="el-tag tag-ok">成功 3 / 失败 0</span></td>
+                <td>陈晓橙</td>
+                <td style="color:#155BD4;font-weight:600;">展开详情</td>
+              </tr>
+              <tr>
+                <td>▸</td>
+                <td><strong>SYNC20261214003</strong> <span class="el-tag tag-red">强制覆盖</span></td>
+                <td>手工发酵黄油可颂面包礼盒（覆盖全部门店价）</td>
+                <td>2026-12-14 20:00:00</td>
+                <td><span class="el-tag tag-ok">成功 3 / 失败 0</span></td>
+                <td>陈晓橙</td>
+                <td style="color:#155BD4;font-weight:600;">展开详情</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="flow-bar" data-name="Flow Spec">
+    <div class="flow-title">跳转关系 · 05b 同步任务</div>
+    <div>来源：03 商品列表同步状态 / 04 总部保存更新 / 05 商品下发 ｜ 失败门店支持一键重试</div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root { --brand: #155BD4; --brand-light: #EDF4FF; --bg: #F7F8FA; --text: #323233; --text-2: #646566; --text-3: #969799; --border: #EBEDF0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 1440px; background: var(--bg); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; color: var(--text); }
+  .layout { display: flex; min-height: 820px; }
+  .nav-l1 { width: 84px; background: #1B2438; color: #9FB0CE; padding: 14px 0; display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0; }
+  .l1-logo { width: 38px; height: 38px; border-radius: 10px; background: #155BD4; color: #fff; font-weight: 800; font-size: 13px; display: flex; align-items: center; justify-content: center; margin-bottom: 14px; }
+  .l1-item { width: 68px; height: 46px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+  .l1-item.active { background: var(--brand); color: #fff; font-weight: 700; }
+  .nav-l2 { width: 140px; background: #fff; border-right: 1px solid var(--border); padding: 18px 10px; flex-shrink: 0; }
+  .l2-title { font-size: 14px; font-weight: 800; padding: 0 10px 14px; }
+  .l2-item { height: 36px; padding: 0 12px; border-radius: 6px; font-size: 13px; color: var(--text-2); display: flex; align-items: center; margin-bottom: 4px; }
+  .l2-item.active { background: var(--brand-light); color: var(--brand); font-weight: 700; }
+  .main-wrap { flex: 1; display: flex; flex-direction: column; }
+  .topbar { height: 56px; background: #fff; border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; align-items: center; justify-content: space-between; }
+  .plat-tag { padding: 3px 10px; border-radius: 4px; background: #1B2438; color: #fff; font-size: 12px; font-weight: 700; }
+  .content { padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; }
+  .card { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 18px 20px; }
+  .tabs { display: flex; gap: 28px; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+  .tab { padding-bottom: 12px; font-size: 14px; color: var(--text-2); font-weight: 600; position: relative; }
+  .tab.active { color: var(--brand); }
+  .tab.active::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--brand); }
+  .filter-row { display: flex; gap: 12px; margin-bottom: 16px; }
+  .el-in { height: 34px; border: 1px solid #DCDFE6; border-radius: 5px; padding: 0 10px; display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: var(--text-3); }
+  .btn-pri { height: 34px; padding: 0 16px; border-radius: 5px; background: var(--brand); color: #fff; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; }
+  .btn-def { height: 34px; padding: 0 14px; border-radius: 5px; border: 1px solid #DCDFE6; background: #fff; font-size: 13px; display: inline-flex; align-items: center; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { background: #F7F8FA; color: var(--text-2); font-weight: 600; text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--border); }
+  td { padding: 13px 12px; border-bottom: 1px solid var(--border); }
+  .el-tag { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: 600; background: var(--brand-light); color: var(--brand); }
+  .tag-warn { background: #FFF7E6; color: #D46B08; }
+  .tag-gray { background: #F2F3F5; color: var(--text-2); }
+  .flow-bar { background: #222429; color: #E5E7EB; padding: 10px 24px; font-size: 12px; display: flex; justify-content: space-between; border-top: 2px solid var(--brand); }
+  .flow-title { font-weight: 700; color: #93C5FD; }
+</style>
+<style data-cape-tokens>
+:root {
+  --brand-primary: #E86318;
+  --brand-dark: #C2410C;
+  --bg-page: #FDF8F3;
+  --bg-card: #FFFFFF;
+  --text-primary: #2B1B12;
+  --text-secondary: #6E5648;
+  --text-muted: #9C8476;
+  --border-line: #F1E6DC;
+  --price-red: #EE0A24;
+  --warn-orange: #FF8917;
+}
+</style>
+</head>
+<body>
+  <div class="layout" data-name="Application Review List Layout">
+    <div class="nav-l1" data-name="Platform Sidebar">
+      <div class="l1-logo">平台</div>
+      <div class="l1-item active">入驻</div><div class="l1-item">商户</div><div class="l1-item">套餐</div><div class="l1-item">审计</div>
+    </div>
+    <div class="nav-l2" data-name="Secondary Sidebar">
+      <div class="l2-title">入驻审核</div>
+      <div class="l2-item active">审核列表</div><div class="l2-item">审核记录</div>
+    </div>
+    <div class="main-wrap">
+      <div class="topbar" data-name="Platform Top Bar">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div class="plat-tag">平台运营后台</div>
+          <div style="font-size:15px;font-weight:700;">商户入驻审核列表</div>
+        </div>
+        <div style="font-size:13px;color:var(--text-2);">平台管理员：ops_admin</div>
+      </div>
+
+      <div class="content">
+        <div class="card" data-name="Applications Table">
+          <div class="tabs">
+            <div class="tab active">待审核 (3)</div>
+            <div class="tab">已通过 (28)</div>
+            <div class="tab">已驳回 (4)</div>
+          </div>
+          <div class="filter-row">
+            <div class="el-in" style="width:220px;">搜索主体名称 / 店铺名 / 手机号</div>
+            <div class="el-in" style="width:160px;"><span>经营模式：全部</span><span>▾</span></div>
+            <div class="el-in" style="width:220px;"><span>申请时间：近 7 天</span><span>▾</span></div>
+            <div class="btn-pri">筛选</div>
+            <div class="btn-def">重置</div>
+          </div>
+          <table>
+            <thead>
+              <tr><th>申请编号 / 店铺名</th><th>企业主体与信用代码</th><th>经营模式</th><th>联系人与手机</th><th>申请时间</th><th>状态</th><th>操作</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>APP2026121501</strong><div style="font-size:12px;color:#155BD4;font-weight:600;margin-top:2px;">青禾手作茶坊</div></td>
+                <td>上海青禾餐饮管理有限公司<div style="font-size:11px;color:#969799;">91310106MA1FY8821X</div></td>
+                <td><span class="el-tag">连锁模式</span></td>
+                <td>许清禾 · 139****6620</td>
+                <td>2026-12-15 15:40</td>
+                <td><span class="el-tag tag-warn">待审核</span></td>
+                <td style="color:#155BD4;font-weight:700;">去审核 &gt;</td>
+              </tr>
+              <tr>
+                <td><strong>APP2026121502</strong><div style="font-size:12px;color:#155BD4;font-weight:600;margin-top:2px;">木棉法式甜品屋</div></td>
+                <td>上海市静安区木棉甜品店（个体）<div style="font-size:11px;color:#969799;">92310106MA1G22901K</div></td>
+                <td><span class="el-tag tag-gray">单店模式</span></td>
+                <td>陆棉 · 137****1190</td>
+                <td>2026-12-15 14:12</td>
+                <td><span class="el-tag tag-warn">待审核</span></td>
+                <td style="color:#155BD4;font-weight:700;">去审核 &gt;</td>
+              </tr>
+              <tr>
+                <td><strong>APP2026121409</strong><div style="font-size:12px;color:#155BD4;font-weight:600;margin-top:2px;">山谷精品咖啡</div></td>
+                <td>杭州山谷咖啡有限公司<div style="font-size:11px;color:#969799;">91330106MA2K88012W</div></td>
+                <td><span class="el-tag">连锁模式</span></td>
+                <td>沈谷 · 135****8832</td>
+                <td>2026-12-14 19:22</td>
+                <td><span class="el-tag tag-warn">待审核</span></td>
+                <td style="color:#155BD4;font-weight:700;">去审核 &gt;</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="flow-bar" data-name="Flow Spec">
+    <div class="flow-title">跳转关系 · 02 入驻审核列表</div>
+    <div>来源：01 平台登录 / 07 C 端入驻表单提交 ｜ 点击「去审核」→ 03 入驻申请详情</div>
+  </div>
+</body>
+</html>

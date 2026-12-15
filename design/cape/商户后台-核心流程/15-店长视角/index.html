@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root { --brand: #155BD4; --brand-light: #EDF4FF; --bg: #F7F8FA; --text: #323233; --text-2: #646566; --text-3: #969799; --border: #EBEDF0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 1440px; background: var(--bg); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; color: var(--text); }
+  .layout { display: flex; min-height: 840px; }
+  .nav-l1 { width: 84px; background: #222429; color: #A6ACB8; padding: 14px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; flex-shrink: 0; }
+  .l1-logo { width: 38px; height: 38px; border-radius: 10px; background: #fff; display: flex; align-items: center; justify-content: center; margin-bottom: 14px; }
+  .l1-item { width: 68px; height: 46px; border-radius: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 12px; }
+  .l1-item.active { background: var(--brand); color: #fff; font-weight: 700; }
+  .ro-dot { font-size: 9px; color: #93C5FD; }
+  .nav-l2 { width: 136px; background: #fff; border-right: 1px solid var(--border); padding: 18px 10px; flex-shrink: 0; }
+  .l2-title { font-size: 14px; font-weight: 800; padding: 0 10px 14px; }
+  .l2-item { height: 36px; padding: 0 12px; border-radius: 6px; font-size: 13px; color: var(--text-2); display: flex; align-items: center; margin-bottom: 4px; }
+  .l2-item.active { background: var(--brand-light); color: var(--brand); font-weight: 700; }
+  .main-wrap { flex: 1; display: flex; flex-direction: column; }
+  .topbar { height: 56px; background: #fff; border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; align-items: center; justify-content: space-between; }
+  .store-locked {
+    height: 34px; padding: 0 12px; border: 1px solid #EBEDF0; border-radius: 6px;
+    background: #F2F3F5; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--text-2);
+  }
+  .content { padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; }
+  .ro-banner {
+    background: #EDF4FF; border: 1px solid #C6DCFF; color: #155BD4;
+    border-radius: 8px; padding: 12px 16px; font-size: 13px; display: flex; justify-content: space-between; align-items: center;
+  }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .card { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 18px 20px; }
+  .card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .ro-pill { font-size: 11px; padding: 2px 8px; border-radius: 4px; background: #F2F3F5; color: var(--text-2); font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { background: #F7F8FA; color: var(--text-2); font-weight: 600; text-align: left; padding: 10px; border-bottom: 1px solid var(--border); }
+  td { padding: 12px 10px; border-bottom: 1px solid var(--border); }
+  .perm-table td { font-size: 12px; padding: 9px 10px; }
+  .flow-bar { background: #222429; color: #E5E7EB; padding: 10px 24px; font-size: 12px; display: flex; justify-content: space-between; border-top: 2px solid var(--brand); }
+  .flow-title { font-weight: 700; color: #93C5FD; }
+</style>
+<style data-cape-tokens>
+:root {
+  --brand-primary: #E86318;
+  --brand-dark: #C2410C;
+  --bg-page: #FDF8F3;
+  --bg-card: #FFFFFF;
+  --text-primary: #2B1B12;
+  --text-secondary: #6E5648;
+  --text-muted: #9C8476;
+  --border-line: #F1E6DC;
+  --price-red: #EE0A24;
+  --warn-orange: #FF8917;
+}
+</style>
+</head>
+<body>
+  <div class="layout" data-name="Store Manager View Layout">
+    <div class="nav-l1" data-name="Manager Sidebar (No Settings)">
+      <div class="l1-logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="13" r="7.5" fill="#E86318"/><ellipse cx="14.6" cy="5.2" rx="2.8" ry="1.4" transform="rotate(-25 14.6 5.2)" fill="#FBBF24"/></svg></div>
+      <div class="l1-item">概况</div>
+      <div class="l1-item">商品</div>
+      <div class="l1-item">门店</div>
+      <div class="l1-item">库存</div>
+      <div class="l1-item">订单</div>
+      <div class="l1-item">核销</div>
+      <div class="l1-item">售后</div>
+      <div class="l1-item active"><div>会员</div><div class="ro-dot">只读</div></div>
+      <div class="l1-item"><div>营销</div><div class="ro-dot">只读</div></div>
+      <!-- 店铺设置入口已隐藏 -->
+    </div>
+    <div class="nav-l2" data-name="Secondary Sidebar">
+      <div class="l2-title">会员管理（只读）</div>
+      <div class="l2-item active">会员列表</div>
+      <div class="l2-item">积分规则</div>
+    </div>
+    <div class="main-wrap">
+      <div class="topbar" data-name="Manager Top Bar">
+        <div style="display:flex;align-items:center;gap:14px;">
+          <div style="font-size:15px;font-weight:700;">橘子蛋糕 · 店长权限视角</div>
+          <div class="store-locked" data-name="Locked Store Switcher">
+            <div>静安寺烘焙坊（仅本店 · 不可切换）</div>
+          </div>
+        </div>
+        <div style="font-size:13px;color:var(--text-2);">林店长（店长 · 左侧已隐藏「设置」入口）</div>
+      </div>
+
+      <div class="content">
+        <div class="ro-banner" data-name="Read-Only Permission Banner">
+          <div><strong>店长权限说明：</strong>会员、积分调整、优惠券、满减活动、店铺设置仅限老板与总部管理员操作。当前页面为只读模式，不显示新建、编辑或积分调整按钮。</div>
+          <div style="font-weight:700;">仅可见本店订单/库存</div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card" data-name="Read-Only Member Table">
+            <div class="card-head">
+              <div style="font-size:15px;font-weight:700;">会员列表（无「调积分」按钮）</div>
+              <div class="ro-pill">只读视图</div>
+            </div>
+            <table>
+              <thead><tr><th>会员</th><th>当前积分</th><th>累计消费</th><th>操作</th></tr></thead>
+              <tbody>
+                <tr><td><strong>林知夏</strong> (138****8821)</td><td>1,280</td><td>¥1,842.00</td><td style="color:#155BD4;">查看流水（只读）</td></tr>
+                <tr><td><strong>周明远</strong> (139****3310)</td><td>640</td><td>¥920.00</td><td style="color:#155BD4;">查看流水（只读）</td></tr>
+                <tr><td><strong>苏婉</strong> (136****9021)</td><td>310</td><td>¥468.00</td><td style="color:#155BD4;">查看流水（只读）</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="card" data-name="Read-Only Coupons & Permission Matrix">
+            <div class="card-head">
+              <div style="font-size:15px;font-weight:700;">营销活动（只读，无「+ 新建」按钮）</div>
+              <div class="ro-pill">只读视图</div>
+            </div>
+            <table style="margin-bottom:14px;">
+              <thead><tr><th>优惠券 / 满减</th><th>规则</th><th>状态</th></tr></thead>
+              <tbody>
+                <tr><td>满200减30 烘焙专享券</td><td>全部 3 店可用</td><td>发放中</td></tr>
+                <tr><td>满 200 元减 20 元活动</td><td>全部 3 店生效</td><td>进行中</td></tr>
+              </tbody>
+            </table>
+            <div style="font-size:13px;font-weight:700;margin-bottom:6px;">店长权限边界速览</div>
+            <table class="perm-table">
+              <thead><tr><th>模块</th><th>店长权限</th></tr></thead>
+              <tbody>
+                <tr><td>本店库存 / 订单 / 发货 / 核销 / 售后 / 本店改价</td><td style="color:#155BD4;font-weight:700;">可操作（仅限本店）</td></tr>
+                <tr><td>会员列表 / 优惠券 / 满减活动</td><td style="color:#646566;">可见 · 只读（无新建/调整）</td></tr>
+                <tr><td>店铺设置（履约/库存模式/超时配置）</td><td style="color:#EE0A24;font-weight:600;">隐藏入口（仅总部可改）</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="flow-bar" data-name="Flow Spec">
+    <div class="flow-title">跳转关系 · 15 店长视角</div>
+    <div>店长账号从 01 登录页登录后锁定本店视角，隐藏「设置」菜单，会员与营销模块进入后均呈只读态</div>
+  </div>
+</body>
+</html>

@@ -1,6 +1,6 @@
 package com.chainstore.payment.internal;
 
-import com.chainstore.payment.api.SubMerchantApi;
+import com.chainstore.platform.api.SubMerchantAllocator;
 import org.springframework.stereotype.Service;
 
 /**
@@ -8,7 +8,7 @@ import org.springframework.stereotype.Service;
  * F12 把它换成调用模拟服务分配。
  */
 @Service
-class PlaceholderSubMerchantAllocator implements SubMerchantApi {
+class PlaceholderSubMerchantAllocator implements SubMerchantAllocator {
 
     @Override
     public String allocate(String shopCode) {

@@ -1,13 +1,21 @@
 package com.chainstore.app.platform;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.chainstore.platform.api.MerchantApi;
-import com.chainstore.platform.api.MerchantSettingInfo;
+import com.chainstore.common.error.BizException;
+import com.chainstore.common.tenant.MerchantContext;
+import com.chainstore.common.tenant.MissingMerchantContextException;
+import com.chainstore.platform.api.BusinessMode;
+import com.chainstore.platform.api.CurrentMerchant;
+import com.chainstore.platform.api.InventoryMode;
+import com.chainstore.platform.api.MerchantInfoApi;
+import com.chainstore.platform.api.MerchantSettingApi;
+import com.chainstore.platform.api.MerchantSettings;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -30,7 +38,14 @@ class MerchantSettingsTest extends PlatformTestSupport {
     private static final long B = 7402L;
 
     @Autowired
-    MerchantApi merchantApi;
+    MerchantSettingApi settingApi;
+    @Autowired
+    MerchantInfoApi infoApi;
+
+    /** 模块间调用的方式：在某个商户的上下文里读当前商户的设置。 */
+    private MerchantSettings settingsOf(long merchantId) {
+        return MerchantContext.callAs(merchantId, settingApi::current);
+    }
 
     @BeforeEach
     void reset() {
@@ -85,14 +100,66 @@ class MerchantSettingsTest extends PlatformTestSupport {
                 // 没传库存模式：保持未锁定，以后还能设置
                 .andExpect(jsonPath("$.data.inventoryModeLocked").value(false));
 
-        assertThat(merchantApi.settings(A)).isEqualTo(new MerchantSettingInfo(30, 10, 2, 200, 30, 15, 2, 5));
+        assertThat(settingsOf(A)).isEqualTo(new MerchantSettings(30, 10, 2, 200, 30, 15, 2, 5, true, false, InventoryMode.PER_STORE, false));
         // 商户 B 完全不受影响：配置仍是默认值，履约开关没变
-        assertThat(merchantApi.settings(B)).isEqualTo(new MerchantSettingInfo(15, 7, 1, 100, 50, 7, 0, 3));
+        assertThat(settingsOf(B)).isEqualTo(new MerchantSettings(15, 7, 1, 100, 50, 7, 0, 3, false, false, InventoryMode.PER_STORE, false));
         assertThat(merchantRow(B)).containsEntry("express_enabled", false).containsEntry("pickup_enabled", false);
         mvc.perform(get(SETTINGS).header("Authorization", merchantToken(B)))
                 .andExpect(jsonPath("$.data.shopCode").value(shopCode(B)))
                 .andExpect(jsonPath("$.data.unpaidCancelMinutes").value(15))
                 .andExpect(jsonPath("$.data.expressEnabled").value(false));
+    }
+
+    @Test
+    void settingApiReadsTheCurrentMerchantAndSeesUpdatesImmediately() throws Exception {
+        // 新商户：默认值
+        assertThat(settingsOf(A)).isEqualTo(new MerchantSettings(15, 7, 1, 100, 50, 7, 0, 3, false, false, InventoryMode.PER_STORE, false));
+
+        mvc.perform(jsonBody(put(SETTINGS), body(true, true, "SHARED", 45)).header("Authorization", merchantToken(A)))
+                .andExpect(jsonPath("$.code").value(0));
+        // 修改后马上读：已经是新值（没有缓存旧值）
+        assertThat(settingsOf(A)).isEqualTo(new MerchantSettings(45, 10, 2, 200, 30, 15, 2, 5, true, true, InventoryMode.SHARED, true));
+
+        mvc.perform(jsonBody(put(SETTINGS), body(false, true, null, 20)).header("Authorization", merchantToken(A)))
+                .andExpect(jsonPath("$.code").value(0));
+        assertThat(settingsOf(A).unpaidCancelMinutes()).isEqualTo(20);
+        assertThat(settingsOf(A).expressEnabled()).isFalse();
+    }
+
+    @Test
+    void settingAndInfoApisOnlySeeTheMerchantInContext() throws Exception {
+        mvc.perform(jsonBody(put(SETTINGS), body(true, false, "SHARED", 33)).header("Authorization", merchantToken(A)))
+                .andExpect(jsonPath("$.code").value(0));
+
+        // 在 B 的上下文里读到的是 B 自己的设置，读不到 A 刚改的值
+        assertThat(settingsOf(B)).isEqualTo(new MerchantSettings(15, 7, 1, 100, 50, 7, 0, 3, false, false, InventoryMode.PER_STORE, false));
+        assertThat(settingsOf(A).unpaidCancelMinutes()).isEqualTo(33);
+        // 嵌套上下文：里层结束后回到外层的商户
+        MerchantContext.runAs(A, () -> {
+            assertThat(MerchantContext.callAs(B, settingApi::current).unpaidCancelMinutes()).isEqualTo(15);
+            assertThat(settingApi.current().unpaidCancelMinutes()).isEqualTo(33);
+        });
+
+        assertThat(MerchantContext.callAs(A, infoApi::current))
+                .isEqualTo(new CurrentMerchant(A, shopCode(A), "测试商户 " + A, BusinessMode.CHAIN));
+        assertThat(MerchantContext.callAs(B, infoApi::current))
+                .isEqualTo(new CurrentMerchant(B, shopCode(B), "测试商户 " + B, BusinessMode.CHAIN));
+    }
+
+    @Test
+    void settingAndInfoApisRefuseToRunWithoutAMerchantContext() {
+        assertThat(MerchantContext.get()).isNull();
+
+        // 平台级表没有多租户过滤，所以这里必须自己拒绝，而不是返回"某个商户"的数据
+        assertThatThrownBy(settingApi::current).isInstanceOf(MissingMerchantContextException.class);
+        assertThatThrownBy(infoApi::current).isInstanceOf(MissingMerchantContextException.class);
+        // 上下文里的商户不存在
+        assertThatThrownBy(() -> MerchantContext.callAs(987654321L, settingApi::current))
+                .isInstanceOfSatisfying(BizException.class, e -> assertThat(e.code()).isEqualTo(113003));
+        assertThatThrownBy(() -> MerchantContext.callAs(987654321L, infoApi::current))
+                .isInstanceOfSatisfying(BizException.class, e -> assertThat(e.code()).isEqualTo(113003));
+        // 没有为不存在的商户补建配置行
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM plat_merchant_setting WHERE merchant_id = 987654321").query(Long.class).single()).isZero();
     }
 
     @Test
@@ -105,7 +172,7 @@ class MerchantSettingsTest extends PlatformTestSupport {
         assertThat(merchantRow(A)).containsEntry("inventory_mode", "SHARED").containsEntry("inventory_mode_locked", true);
         assertThat(merchantRow(B)).containsEntry("inventory_mode", "PER_STORE").containsEntry("inventory_mode_locked", false)
                 .containsEntry("express_enabled", false);
-        assertThat(merchantApi.settings(B).unpaidCancelMinutes()).isEqualTo(15);
+        assertThat(settingsOf(B).unpaidCancelMinutes()).isEqualTo(15);
         mvc.perform(get(SETTINGS + "?merchantId=" + B).header("Authorization", merchantToken(A)))
                 .andExpect(jsonPath("$.data.shopCode").value(shopCode(A)));
     }
@@ -123,7 +190,7 @@ class MerchantSettingsTest extends PlatformTestSupport {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(112004));
         assertThat(merchantRow(A)).containsEntry("inventory_mode", "SHARED").containsEntry("inventory_mode_locked", true)
                 .containsEntry("express_enabled", true);
-        assertThat(merchantApi.settings(A).unpaidCancelMinutes()).isEqualTo(15);
+        assertThat(settingsOf(A).unpaidCancelMinutes()).isEqualTo(15);
 
         // 传相同的值、或不传，其他设置照常保存
         mvc.perform(jsonBody(put(SETTINGS), body(true, true, "SHARED", 20)).header("Authorization", token))

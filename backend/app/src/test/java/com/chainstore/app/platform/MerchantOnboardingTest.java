@@ -101,9 +101,13 @@ class MerchantOnboardingTest extends PlatformTestSupport {
         // 新店铺立即可访问；申请人能查到进度和店铺入口
         mvc.perform(get("/api/mall/v1/" + shopCode + "/shop"))
                 .andExpect(jsonPath("$.code").value(0)).andExpect(jsonPath("$.data.name").value("木棉法式甜品屋"));
-        mvc.perform(jsonBody(post("/api/mall/v1/merchant-applications/status-query"), "{\"contactPhone\":\"" + phone + "\"}"))
+        queryProgress(phone)
                 .andExpect(jsonPath("$.data.status").value("APPROVED"))
-                .andExpect(jsonPath("$.data.shopCode").value(shopCode));
+                .andExpect(jsonPath("$.data.shopCode").value(shopCode))
+                .andExpect(jsonPath("$.data.businessMode").value("SINGLE"))
+                .andExpect(jsonPath("$.data.planName").value(org.hamcrest.Matchers.startsWith("单店基础版")))
+                .andExpect(jsonPath("$.data.planExpireAt").value(expireAt))
+                .andExpect(jsonPath("$.data.rejectedForm").value(org.hamcrest.Matchers.nullValue()));
     }
 
     @Test
@@ -146,14 +150,20 @@ class MerchantOnboardingTest extends PlatformTestSupport {
         asPlatform(jsonBody(post(APPLICATIONS + "/" + applicationId + "/reject"), "{\"reason\":\"营业执照照片模糊\"}"))
                 .andExpect(jsonPath("$.code").value(0));
 
-        mvc.perform(jsonBody(post("/api/mall/v1/merchant-applications/status-query"), "{\"contactPhone\":\"" + phone + "\"}"))
+        // 通过短信验证码后：看到驳回原因，并带出上次填写的内容供修改（营业执照的对象 key 不外传）
+        queryProgress(phone)
                 .andExpect(jsonPath("$.data.status").value("REJECTED"))
                 .andExpect(jsonPath("$.data.rejectReason").value("营业执照照片模糊"))
                 .andExpect(jsonPath("$.data.shopName").value("山谷精品咖啡"))
                 .andExpect(jsonPath("$.data.shopCode").value(org.hamcrest.Matchers.nullValue()))
-                // 进度查询不返回主体资料
-                .andExpect(jsonPath("$.data.licenseNo").doesNotExist())
-                .andExpect(jsonPath("$.data.companyName").doesNotExist());
+                .andExpect(jsonPath("$.data.rejectedForm.companyName").value("上海青禾餐饮管理有限公司"))
+                .andExpect(jsonPath("$.data.rejectedForm.licenseNo").value("91310106MA1FY8821X"))
+                .andExpect(jsonPath("$.data.rejectedForm.contactName").value("许清禾"))
+                .andExpect(jsonPath("$.data.rejectedForm.contactPhone").value(phone))
+                .andExpect(jsonPath("$.data.rejectedForm.shopName").value("山谷精品咖啡"))
+                .andExpect(jsonPath("$.data.rejectedForm.businessMode").value("CHAIN"))
+                .andExpect(jsonPath("$.data.rejectedForm.licenseFileKey").doesNotExist())
+                .andExpect(jsonPath("$..licenseFileKey").isEmpty());
 
         // 驳回后不能再审核
         asPlatform(jsonBody(post(APPLICATIONS + "/" + applicationId + "/reject"), "{\"reason\":\"再驳一次\"}"))
@@ -336,10 +346,87 @@ class MerchantOnboardingTest extends PlatformTestSupport {
     }
 
     @Test
+    void progressIsOnlyShownAfterTheSmsCodeIsVerified() throws Exception {
+        String phone = randomPhone();
+        submitApplication(phone, "要验证的店", "SINGLE");
+
+        // 只有手机号、没有验证码：参数校验就过不去，什么资料都拿不到
+        mvc.perform(jsonBody(post(PROGRESS), "{\"contactPhone\":\"" + phone + "\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(100001))
+                .andExpect(jsonPath("$.data.errors[0].field").value("code"))
+                .andExpect(jsonPath("$.data.status").doesNotExist());
+        // 没获取过验证码就瞎填
+        mvc.perform(jsonBody(post(PROGRESS), "{\"contactPhone\":\"%s\",\"code\":\"123456\"}".formatted(phone)))
+                .andExpect(jsonPath("$.code").value(122004)).andExpect(jsonPath("$.data").value(org.hamcrest.Matchers.nullValue()));
+
+        String code = requestProgressCode(phone);
+        assertThat(code).matches("\\d{6}");
+        assertThat(sms.to(phone).getLast().templateCode()).isEqualTo("VERIFY_CODE");
+        // 输错：拒绝，且不返回任何申请信息
+        String wrong = code.equals("000000") ? "000001" : "000000";
+        mvc.perform(jsonBody(post(PROGRESS), "{\"contactPhone\":\"%s\",\"code\":\"%s\"}".formatted(phone, wrong)))
+                .andExpect(jsonPath("$.code").value(122004)).andExpect(jsonPath("$.msg").value("验证码错误或已过期"))
+                .andExpect(jsonPath("$.data").value(org.hamcrest.Matchers.nullValue()));
+        // 别人手机号的验证码不能用来查这个手机号
+        String otherPhone = randomPhone();
+        String otherCode = requestProgressCode(otherPhone);
+        if (!otherCode.equals(code)) {
+            mvc.perform(jsonBody(post(PROGRESS), "{\"contactPhone\":\"%s\",\"code\":\"%s\"}".formatted(phone, otherCode)))
+                    .andExpect(jsonPath("$.code").value(122004));
+        }
+
+        // 正确的验证码：返回进度；验证码只能用一次
+        String body = "{\"contactPhone\":\"%s\",\"code\":\"%s\"}".formatted(phone, code);
+        mvc.perform(jsonBody(post(PROGRESS), body))
+                .andExpect(jsonPath("$.code").value(0)).andExpect(jsonPath("$.data.status").value("PENDING"))
+                .andExpect(jsonPath("$.data.shopName").value("要验证的店"))
+                // 待审核的申请不带出表单
+                .andExpect(jsonPath("$.data.rejectedForm").value(org.hamcrest.Matchers.nullValue()));
+        mvc.perform(jsonBody(post(PROGRESS), body)).andExpect(jsonPath("$.code").value(122004));
+    }
+
+    @Test
+    void customerLoginCodeCannotBeUsedToReadAnApplication() throws Exception {
+        String phone = randomPhone();
+        long applicationId = submitApplication(phone, "串场景的店", "SINGLE");
+        asPlatform(jsonBody(post(APPLICATIONS + "/" + applicationId + "/reject"), "{\"reason\":\"资料不全\"}"));
+
+        // 同一个手机号在某个店铺的登录页拿到的登录验证码
+        mvc.perform(jsonBody(post("/api/mall/v1/" + shopCode(7203L) + "/auth/sms-code"),
+                        "{\"phone\":\"%s\",\"scene\":\"LOGIN\"}".formatted(phone)).with(request -> {
+                            request.setRemoteAddr("10.8.0.1");
+                            return request;
+                        }))
+                .andExpect(jsonPath("$.code").value(0));
+        String loginCode = sms.lastCode(phone);
+
+        mvc.perform(jsonBody(post(PROGRESS), "{\"contactPhone\":\"%s\",\"code\":\"%s\"}".formatted(phone, loginCode)))
+                .andExpect(jsonPath("$.code").value(122004)).andExpect(jsonPath("$.data").value(org.hamcrest.Matchers.nullValue()));
+        // 反过来：顾客登录接口不发入驻申请场景的验证码
+        mvc.perform(jsonBody(post("/api/mall/v1/" + shopCode(7203L) + "/auth/sms-code"),
+                        "{\"phone\":\"%s\",\"scene\":\"MERCHANT_APPLICATION\"}".formatted(randomPhone())))
+                .andExpect(jsonPath("$.code").value(100002));
+    }
+
+    @Test
+    void progressSmsCodeIsRateLimitedPerPhone() throws Exception {
+        String phone = randomPhone();
+        requestProgressCode(phone);
+
+        // 60 秒内再要一次：被拒绝，并告知还要等多久；不会多发一条短信
+        mvc.perform(jsonBody(post(SMS_CODE), "{\"contactPhone\":\"" + phone + "\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(122001))
+                .andExpect(jsonPath("$.data.retryAfterSeconds").value(org.hamcrest.Matchers.allOf(
+                        org.hamcrest.Matchers.greaterThan(0), org.hamcrest.Matchers.lessThanOrEqualTo(60))));
+        assertThat(sms.to(phone)).hasSize(1);
+        mvc.perform(jsonBody(post(SMS_CODE), "{\"contactPhone\":\"12345\"}")).andExpect(jsonPath("$.code").value(100001));
+    }
+
+    @Test
     void statusQueryForAnUnknownPhoneSaysNotFoundAndReviewApisNeedAPlatformToken() throws Exception {
-        mvc.perform(jsonBody(post("/api/mall/v1/merchant-applications/status-query"), "{\"contactPhone\":\"" + randomPhone() + "\"}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(113005));
-        mvc.perform(jsonBody(post("/api/mall/v1/merchant-applications/status-query"), "{\"contactPhone\":\"abc\"}"))
+        // 没申请过的手机号也能收到验证码（不泄露"谁申请过"），验证通过后才告知没有申请
+        queryProgress(randomPhone()).andExpect(status().isOk()).andExpect(jsonPath("$.code").value(113005));
+        mvc.perform(jsonBody(post(PROGRESS), "{\"contactPhone\":\"abc\",\"code\":\"123456\"}"))
                 .andExpect(jsonPath("$.code").value(100001));
 
         long applicationId = submitApplication(randomPhone(), "鉴权店", "SINGLE");

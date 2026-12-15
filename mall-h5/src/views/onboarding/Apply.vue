@@ -4,22 +4,25 @@ import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '@/api'
 import { LICENSE_FILE_REQUIRED, LICENSE_TYPES, STORAGE_UNAVAILABLE, onboardingApi, type ApplicationInput } from '@/api/onboarding'
+import { takeRejectedDraft } from './draft'
 import OnboardingTabs from './OnboardingTabs.vue'
 import { licenseFileError, normalizeLicenseNo, normalizePhone, validateApplication, type FormErrors } from './validate'
 
 const route = useRoute()
 const router = useRouter()
 
-// 从进度查询页点「修改并重新提交」过来时带着手机号和驳回原因
-const rejectedReason = typeof route.query.reason === 'string' ? route.query.reason : ''
+// 从进度查询页点「修改并重新提交」过来：带出上次填写的内容和驳回原因（那一页已经用短信验证码确认过手机号）。
+// 营业执照不带出，需要重新上传。
+const draft = takeRejectedDraft()
+const rejectedReason = draft?.rejectReason ?? ''
 const form = reactive<ApplicationInput>({
-  shopName: '',
-  companyName: '',
-  licenseNo: '',
-  businessMode: 'SINGLE',
+  shopName: draft?.shopName ?? '',
+  companyName: draft?.companyName ?? '',
+  licenseNo: draft?.licenseNo ?? '',
+  businessMode: draft?.businessMode ?? 'SINGLE',
   licenseFileKey: null,
-  contactName: '',
-  contactPhone: typeof route.query.phone === 'string' ? route.query.phone : '',
+  contactName: draft?.contactName ?? '',
+  contactPhone: draft?.contactPhone ?? (typeof route.query.phone === 'string' ? route.query.phone : ''),
 })
 const errors = ref<FormErrors>({})
 const submitting = ref(false)
@@ -29,7 +32,7 @@ const licenseName = ref('')
 const uploading = ref(false)
 /** 文件服务没配置（本地开发环境）时不收营业执照 */
 const storageAvailable = ref(true)
-const resubmitting = computed(() => !!rejectedReason)
+const resubmitting = computed(() => draft !== null)
 
 const modes = [
   { value: 'SINGLE', label: '单店经营', desc: '1 家门店即开即卖' },
@@ -82,7 +85,7 @@ async function submit() {
     await onboardingApi.submit({ ...form })
     loading.close()
     showSuccessToast('已提交，等待平台审核')
-    await router.replace({ name: 'apply-progress', query: { phone: form.contactPhone } })
+    await router.replace({ name: 'apply-progress', query: { phone: form.contactPhone, submitted: '1' } })
   } catch (e) {
     loading.close()
     if (e instanceof ApiError && e.data && typeof e.data === 'object' && 'errors' in e.data) {
@@ -111,9 +114,9 @@ async function submit() {
     <OnboardingTabs active="apply" />
 
     <div v-if="resubmitting" class="rejected" role="alert">
-      <b>上次申请已驳回</b>
+      <b>上次申请已驳回（已带出原表单信息）</b>
       <p>驳回原因：{{ rejectedReason }}</p>
-      <p>请按原因修改后重新填写并提交。</p>
+      <p>请按原因修改后重新提交；营业执照需要重新上传。</p>
     </div>
 
     <section class="card">
@@ -145,7 +148,7 @@ async function submit() {
         placeholder="18 位数字或大写字母"
         :error-message="errors.licenseNo"
       />
-      <div class="field-label"><span class="req">*</span>经营模式</div>
+      <div class="field-label"><span><span class="req">*</span>经营模式</span></div>
       <div class="modes" role="radiogroup" aria-label="经营模式">
         <button
           v-for="mode in modes"
@@ -176,7 +179,7 @@ async function submit() {
             <b>{{ licenseName || '未上传' }}</b>
             <span>请确保四角完整、公章及字迹清晰可辨</span>
           </div>
-          <van-button round size="small" plain type="primary" :loading="uploading" @click="fileInput?.click()">
+          <van-button round size="small" :loading="uploading" @click="fileInput?.click()">
             {{ form.licenseFileKey ? '重新上传' : '上传' }}
           </van-button>
           <input ref="fileInput" class="file" type="file" :accept="LICENSE_TYPES.join(',')" @change="onFileChosen" />
@@ -217,19 +220,15 @@ async function submit() {
 .page {
   min-height: 100vh;
   padding-bottom: 96px;
-  background: var(--bg, #f2f3f5);
-  color: var(--text, #1f2329);
-  /* 配色引用 mall-h5 的全局 token（F4 的 styles/tokens.css）；它合并前用后面的兜底值 */
-  --van-button-primary-background: var(--brand, #e8432e);
-  --van-button-primary-border-color: var(--brand, #e8432e);
-  --van-nav-bar-text-color: var(--brand, #e8432e);
+  background: var(--bg);
+  color: var(--text);
 }
 .rejected {
   margin: 0 12px 12px;
   padding: 12px 14px;
   border-radius: 10px;
-  background: var(--danger-soft, #fdedea);
-  color: var(--danger, #e8432e);
+  background: var(--danger-soft);
+  color: var(--danger);
   font-size: 13px;
   line-height: 1.6;
 }
@@ -240,13 +239,13 @@ async function submit() {
   margin: 0 12px 12px;
   padding: 14px 0 8px;
   border-radius: 12px;
-  background: var(--card, #fff);
+  background: var(--card);
   overflow: hidden;
 }
 .card h2 {
   margin: 0 16px 6px;
   padding-left: 8px;
-  border-left: 3px solid var(--brand, #e8432e);
+  border-left: 3px solid var(--brand);
   font-size: 15px;
   line-height: 1.2;
 }
@@ -254,15 +253,15 @@ async function submit() {
   display: flex;
   justify-content: space-between;
   margin: 10px 16px 8px;
-  color: var(--text2, #4e5969);
+  color: var(--text2);
   font-size: 14px;
 }
 .req {
   margin-right: 2px;
-  color: var(--danger, #e8432e);
+  color: var(--danger);
 }
 .aside {
-  color: var(--sub, #86909c);
+  color: var(--sub);
   font-size: 12px;
 }
 .modes {
@@ -276,16 +275,16 @@ async function submit() {
   flex-direction: column;
   gap: 2px;
   padding: 10px 6px;
-  border: 1px solid var(--line, #e5e6eb);
+  border: 1px solid var(--line);
   border-radius: 10px;
-  background: var(--fill, #f7f8fa);
-  color: var(--text2, #4e5969);
+  background: var(--fill);
+  color: var(--text2);
   font: inherit;
 }
 .mode.on {
-  border-color: var(--brand, #e8432e);
-  background: var(--brand-soft, #fdedea);
-  color: var(--brand, #e8432e);
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand);
 }
 .mode-name {
   font-size: 14px;
@@ -297,7 +296,7 @@ async function submit() {
 }
 .tip {
   margin: 10px 16px 6px;
-  color: var(--sub, #86909c);
+  color: var(--sub);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -307,12 +306,12 @@ async function submit() {
   gap: 12px;
   margin: 0 16px;
   padding: 12px;
-  border: 1px dashed var(--line, #e5e6eb);
+  border: 1px dashed var(--line);
   border-radius: 10px;
-  background: var(--fill, #f7f8fa);
+  background: var(--fill);
 }
 .upload.error {
-  border-color: var(--danger, #e8432e);
+  border-color: var(--danger);
 }
 .upload-text {
   flex: 1;
@@ -321,11 +320,11 @@ async function submit() {
   flex-direction: column;
   gap: 4px;
   font-size: 12px;
-  color: var(--sub, #86909c);
+  color: var(--sub);
 }
 .upload-text b {
   overflow: hidden;
-  color: var(--text, #1f2329);
+  color: var(--text);
   font-size: 14px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -335,7 +334,7 @@ async function submit() {
 }
 .field-error {
   margin: 6px 16px 0;
-  color: var(--danger, #e8432e);
+  color: var(--danger);
   font-size: 12px;
 }
 .submit-bar {
@@ -344,7 +343,7 @@ async function submit() {
   right: 0;
   bottom: 0;
   padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
-  background: var(--card, #fff);
-  box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.04);
+  background: var(--card);
+  border-top: 1px solid var(--line);
 }
 </style>

@@ -7,3 +7,4 @@ com.chainstore.common.autoconfigure.CommonIdempotencyAutoConfiguration
 com.chainstore.common.autoconfigure.CommonMqAutoConfiguration
 com.chainstore.common.autoconfigure.CommonAuditAutoConfiguration
 com.chainstore.common.autoconfigure.CommonStorageAutoConfiguration
+com.chainstore.common.autoconfigure.CommonPlatformDataAutoConfiguration

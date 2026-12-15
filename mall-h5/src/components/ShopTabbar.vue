@@ -1,0 +1,28 @@
+<script setup lang="ts">
+import { showToast } from 'vant'
+import { useRouter } from 'vue-router'
+
+// 底部导航（原型 08 个人中心）。分类、购物车在后续功能实现，先占位。
+const props = defineProps<{ shopCode: string; active: 'home' | 'category' | 'cart' | 'me' }>()
+const router = useRouter()
+
+function go(name: string) {
+  if (name === props.active) return
+  if (name === 'home') {
+    void router.replace({ name: 'shop-home', params: { shopCode: props.shopCode } })
+  } else if (name === 'me') {
+    void router.replace({ name: 'profile', params: { shopCode: props.shopCode } })
+  } else {
+    showToast('敬请期待')
+  }
+}
+</script>
+
+<template>
+  <van-tabbar :model-value="active" placeholder safe-area-inset-bottom @update:model-value="go">
+    <van-tabbar-item name="home" icon="wap-home-o">首页</van-tabbar-item>
+    <van-tabbar-item name="category" icon="apps-o">分类</van-tabbar-item>
+    <van-tabbar-item name="cart" icon="shopping-cart-o">购物车</van-tabbar-item>
+    <van-tabbar-item name="me" icon="user-o">我的</van-tabbar-item>
+  </van-tabbar>
+</template>

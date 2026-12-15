@@ -2,6 +2,8 @@ package com.chainstore.platform.internal;
 
 import com.chainstore.common.storage.ObjectStorage.PresignedUpload;
 import com.chainstore.common.web.ApiResponse;
+import com.chainstore.platform.internal.PlatformDtos.ApplicantSmsCodeRequest;
+import com.chainstore.platform.internal.PlatformDtos.ApplicantSmsCodeResult;
 import com.chainstore.platform.internal.PlatformDtos.ApplicationProgress;
 import com.chainstore.platform.internal.PlatformDtos.ApplicationSubmitRequest;
 import com.chainstore.platform.internal.PlatformDtos.ApplicationSubmitResult;
@@ -42,9 +44,18 @@ class MallApplicationController {
         return ApiResponse.ok(service.licenseUploadUrl(request.contentType(), request.size(), http.getRemoteAddr()));
     }
 
-    @Operation(summary = "凭手机号查询审核进度", description = "返回该手机号最近一次申请的状态与驳回原因")
+    @Operation(summary = "获取查询进度用的短信验证码",
+            description = "6 位，5 分钟有效。同一手机号 60 秒 1 次（122001，data.retryAfterSeconds 为还需等待的秒数）、"
+                    + "每天 10 次（122002）；同一 IP 每小时 50 次（122003）")
+    @PostMapping("/sms-code")
+    ApiResponse<ApplicantSmsCodeResult> smsCode(@Valid @RequestBody ApplicantSmsCodeRequest request, HttpServletRequest http) {
+        return ApiResponse.ok(new ApplicantSmsCodeResult(service.sendProgressCode(request.contactPhone(), http.getRemoteAddr())));
+    }
+
+    @Operation(summary = "查询审核进度（需短信验证码）",
+            description = "验证码错误或过期返回 122004。返回该手机号最近一次申请的状态；被驳回的带出原表单（rejectedForm），供修改后重新提交")
     @PostMapping("/status-query")
     ApiResponse<ApplicationProgress> progress(@Valid @RequestBody StatusQueryRequest request) {
-        return ApiResponse.ok(service.progress(request.contactPhone()));
+        return ApiResponse.ok(service.progress(request.contactPhone(), request.code()));
     }
 }

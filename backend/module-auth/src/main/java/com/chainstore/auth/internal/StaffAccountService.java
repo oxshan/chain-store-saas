@@ -1,14 +1,15 @@
 package com.chainstore.auth.internal;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.chainstore.auth.api.StaffAccountApi;
+import com.chainstore.platform.api.MerchantOpened;
+import com.chainstore.platform.api.MerchantOpenedListener;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** F1 用到的最小实现：审核通过时创建老板。登录、员工管理、门店范围权限由 F2 在此基础上扩展。 */
 @Service
-class StaffAccountService implements StaffAccountApi {
+class StaffAccountService implements MerchantOpenedListener {
 
     private static final String ACTIVE = "ACTIVE";
     private static final String ROLE_OWNER = "OWNER";
@@ -21,9 +22,21 @@ class StaffAccountService implements StaffAccountApi {
         this.staff = staff;
     }
 
+    /** 商户开通：在新商户的上下文里创建老板。 */
     @Override
     @Transactional
-    public long createOwner(String phone, String name) {
+    public void onMerchantOpened(MerchantOpened event) {
+        createOwner(event.ownerPhone(), event.ownerName());
+    }
+
+    /**
+     * 在当前商户上下文里创建老板（role=OWNER，可访问全部库存点）。
+     * 手机号已有员工账号时复用该账号（一个手机号可属于多个商户），否则新建一个未设置密码的账号；
+     * 同一商户重复调用返回已有的员工 ID。
+     *
+     * @return 商户员工 ID（auth_merchant_staff.id）
+     */
+    long createOwner(String phone, String name) {
         long accountId = findOrCreateAccount(phone, name);
         MerchantStaff existing = findStaff(accountId);
         if (existing != null) {

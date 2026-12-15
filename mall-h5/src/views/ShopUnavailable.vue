@@ -22,11 +22,11 @@ const notFound = computed(() => props.reason === 'not-found')
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--bg, #f2f3f5);
+  background: var(--bg);
 }
 .hint {
   margin: 0 0 16px;
-  color: var(--sub, #86909c);
+  color: var(--sub);
   font-size: 13px;
   text-align: center;
 }

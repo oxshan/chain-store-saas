@@ -12,6 +12,8 @@ import com.chainstore.common.tenant.MerchantContext;
 import com.chainstore.common.web.PageResult;
 import com.chainstore.common.web.SortOrder;
 import com.chainstore.platform.api.MerchantStatus;
+import com.chainstore.platform.api.PlanResource;
+import com.chainstore.platform.api.PlanUsageProvider;
 import com.chainstore.platform.api.PlatformErrorCode;
 import com.chainstore.platform.internal.PlatformDtos.AuditLogView;
 import com.chainstore.platform.internal.PlatformDtos.ChangePlanRequest;
@@ -19,7 +21,6 @@ import com.chainstore.platform.internal.PlatformDtos.MerchantDetail;
 import com.chainstore.platform.internal.PlatformDtos.MerchantListItem;
 import com.chainstore.platform.internal.PlatformDtos.MerchantQuery;
 import com.chainstore.platform.internal.PlatformDtos.MerchantUsage;
-import com.chainstore.store.api.StoreLocationApi;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -48,18 +49,18 @@ class MerchantService {
     private final MerchantDirectory directory;
     private final PlanService plans;
     private final PlatAdminMapper admins;
-    private final StoreLocationApi storeLocations;
+    private final List<PlanUsageProvider> usageProviders;
     private final MerchantTokenGuard tokenGuard;
     private final AuditLogger audit;
     private final Clock clock;
 
     MerchantService(MerchantMapper merchants, MerchantDirectory directory, PlanService plans, PlatAdminMapper admins,
-            StoreLocationApi storeLocations, MerchantTokenGuard tokenGuard, AuditLogger audit, Clock clock) {
+            List<PlanUsageProvider> usageProviders, MerchantTokenGuard tokenGuard, AuditLogger audit, Clock clock) {
         this.merchants = merchants;
         this.directory = directory;
         this.plans = plans;
         this.admins = admins;
-        this.storeLocations = storeLocations;
+        this.usageProviders = usageProviders;
         this.tokenGuard = tokenGuard;
         this.audit = audit;
         this.clock = clock;
@@ -85,14 +86,15 @@ class MerchantService {
     MerchantDetail detail(long id) {
         Merchant m = directory.requireById(id);
         Plan plan = m.getPlanId() == null ? null : plans.byIds(List.of(m.getPlanId())).get(m.getPlanId());
-        // 门店是商户业务表，在该商户的上下文里通过门店模块的 api 统计；商品模块（F5）上线后补 productCount
-        int locationCount = MerchantContext.callAs(id, storeLocations::countLocations);
+        // 用量是别的模块的商户业务数据：在该商户的上下文里问拥有这种资源的模块；还没有模块提供的（商品，F5）为 null
+        Integer locationCount = usage(id, PlanResource.STORES);
+        Integer productCount = usage(id, PlanResource.PRODUCTS);
         return new MerchantDetail(m.getId(), m.getName(), m.getShopCode(), m.getBusinessMode(), m.getInventoryMode(),
                 Boolean.TRUE.equals(m.getInventoryModeLocked()), Boolean.TRUE.equals(m.getExpressEnabled()),
                 Boolean.TRUE.equals(m.getPickupEnabled()), m.getPlanId(), plan == null ? null : plan.getName(),
                 plan == null ? null : plan.getMaxStores(), plan == null ? null : plan.getMaxProducts(), m.getPlanExpireAt(),
                 directory.isPlanExpired(m), m.getStatus(), m.getWxSubMchid(), m.getApplicationId(), m.getCreatedAt(),
-                new MerchantUsage(locationCount, null), auditLogs(m));
+                new MerchantUsage(locationCount, productCount), auditLogs(m));
     }
 
     /** 停用：商户后台已签发的 token 全部失效，C 端店铺暂停营业。 */
@@ -138,6 +140,11 @@ class MerchantService {
         detail.put("toMaxStores", target.getMaxStores());
         detail.put("toMaxProducts", target.getMaxProducts());
         audit.record("MERCHANT_CHANGE_PLAN", TARGET_MERCHANT, id, detail);
+    }
+
+    private Integer usage(long merchantId, PlanResource resource) {
+        return usageProviders.stream().filter(provider -> provider.resource() == resource).findFirst()
+                .map(provider -> MerchantContext.callAs(merchantId, provider::currentUsage)).orElse(null);
     }
 
     private void changeStatus(long id, MerchantStatus from, MerchantStatus to) {

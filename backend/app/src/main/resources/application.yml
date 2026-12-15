@@ -32,6 +32,8 @@ spring:
 server:
   port: 8080
   shutdown: graceful
+  # 部署在 nginx / 网关后面：信任内网代理带来的 X-Forwarded-For，request.getRemoteAddr() 才是真实客户端 IP（验证码按 IP 频控要用）
+  forward-headers-strategy: native
   tomcat:
     max-http-form-post-size: 1MB
 
@@ -66,6 +68,14 @@ chainstore:
   id:
     # 多实例部署时每个实例必须不同（0–1023）
     worker-id: ${WORKER_ID:0}
+  sms:
+    # 短信通道：目前只有 mock（对接 mock-services/sms）
+    provider: ${SMS_PROVIDER:mock}
+    mock:
+      base-url: ${SMS_MOCK_URL:http://localhost:8092}
+      app-key: ${SMS_MOCK_APP_KEY:chain-store}
+      # 签名密钥，至少 16 字节，与短信模拟服务的配置一致；没有默认值，缺失时启动失败
+      app-secret: ${SMS_MOCK_APP_SECRET:}
   security:
     # 免登录的接口（/api/mall/**、/api/callback/** 已默认放行）
     public-paths:

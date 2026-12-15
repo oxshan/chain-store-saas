@@ -2,9 +2,13 @@ package com.chainstore.platform.internal;
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chainstore.common.error.BizException;
+import com.chainstore.common.tenant.MerchantContext;
 import com.chainstore.platform.api.MerchantApi;
 import com.chainstore.platform.api.MerchantInfo;
-import com.chainstore.platform.api.MerchantSettingInfo;
+import com.chainstore.platform.api.MerchantInfoApi;
+import com.chainstore.platform.api.CurrentMerchant;
+import com.chainstore.platform.api.MerchantSettingApi;
+import com.chainstore.platform.api.MerchantSettings;
 import com.chainstore.platform.api.MerchantStatus;
 import com.chainstore.platform.api.PlanLimits;
 import com.chainstore.platform.api.PlatformErrorCode;
@@ -15,9 +19,9 @@ import java.util.regex.Pattern;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
-/** 商户信息查询：给其他模块（{@link MerchantApi}）和本模块的访问校验用。 */
+/** 商户信息查询：给其他模块（{@link MerchantApi}、{@link MerchantSettingApi}、{@link MerchantInfoApi}）和本模块的访问校验用。 */
 @Service
-class MerchantDirectory implements MerchantApi {
+class MerchantDirectory implements MerchantApi, MerchantSettingApi {
 
     static final Pattern SHOP_CODE = Pattern.compile("^[A-Za-z0-9_-]{1,32}$");
 
@@ -111,13 +115,24 @@ class MerchantDirectory implements MerchantApi {
         return plan == null ? new PlanLimits(0, 0) : new PlanLimits(plan.getMaxStores(), plan.getMaxProducts());
     }
 
+    /**
+     * 这两个 current() 读的是平台级表（多租户插件不加条件），所以商户 ID 只取 {@link MerchantContext#require()}：
+     * 没有商户上下文就抛异常，绝不退化成"查所有商户"或接受外部传入的 ID。
+     */
     @Override
-    public MerchantSettingInfo settings(long merchantId) {
-        requireById(merchantId);
+    public MerchantSettings current() {
+        long merchantId = MerchantContext.require();
+        Merchant m = requireById(merchantId);
         MerchantSetting s = settingOf(merchantId);
-        return new MerchantSettingInfo(s.getUnpaidCancelMinutes(), s.getAutoConfirmDays(), s.getPointsEarnPerYuan(),
+        return new MerchantSettings(s.getUnpaidCancelMinutes(), s.getAutoConfirmDays(), s.getPointsEarnPerYuan(),
                 s.getPointsPerYuan(), s.getPointsMaxDeductRatio(), s.getAfterSaleDays(), s.getPickupOverdueDays(),
-                s.getSignedAutoConfirmDays());
+                s.getSignedAutoConfirmDays(), Boolean.TRUE.equals(m.getExpressEnabled()),
+                Boolean.TRUE.equals(m.getPickupEnabled()), m.getInventoryMode(), Boolean.TRUE.equals(m.getInventoryModeLocked()));
+    }
+
+    CurrentMerchant currentMerchant() {
+        Merchant m = requireById(MerchantContext.require());
+        return new CurrentMerchant(m.getId(), m.getShopCode(), m.getName(), m.getBusinessMode());
     }
 
     private MerchantInfo toInfo(Merchant m) {

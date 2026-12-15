@@ -10,6 +10,10 @@ chainstore:
     secret-key: test-secret-key
     public-bucket: test-public
     private-bucket: test-private
+  sms:
+    mock:
+      # 集成测试用内存里的假通道（见 CustomerTestSupport）；这里只是让默认通道能装配
+      app-secret: test-sms-mock-secret-0123456789
   security:
     jwt:
       platform:

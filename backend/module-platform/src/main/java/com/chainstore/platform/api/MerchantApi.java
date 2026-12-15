@@ -2,7 +2,10 @@ package com.chainstore.platform.api;
 
 import java.util.Optional;
 
-/** 商户信息对其他模块暴露的接口。这些方法读的是平台级表，不依赖商户上下文。 */
+/**
+ * 按商户 ID / shopCode 查商户，不依赖商户上下文（C 端进店、定时任务、平台后台用）。
+ * 已经在商户上下文里的业务代码用 {@link MerchantInfoApi}、{@link MerchantSettingApi}。
+ */
 public interface MerchantApi {
 
     /**
@@ -21,11 +24,4 @@ public interface MerchantApi {
      * @throws com.chainstore.common.error.BizException {@link PlatformErrorCode#MERCHANT_NOT_FOUND}
      */
     PlanLimits planLimits(long merchantId);
-
-    /**
-     * 商户配置（未支付取消时间、积分比例等）。
-     *
-     * @throws com.chainstore.common.error.BizException {@link PlatformErrorCode#MERCHANT_NOT_FOUND}
-     */
-    MerchantSettingInfo settings(long merchantId);
 }

@@ -43,7 +43,11 @@ class SchemaAndDocsTest extends IntegrationTest {
                 "V202612151600__platform_create_admin_plan_application_setting.sql",
                 "V202612151601__common_create_audit_log.sql",
                 "V202612151602__auth_create_staff_account.sql",
-                "V202612151603__store_create_location.sql");
+                "V202612151603__store_create_location.sql",
+                "V202612151830__common_create_region.sql",
+                "V202612151831__common_init_region_data.sql",
+                "V202612151832__common_create_sms_log.sql",
+                "V202612151833__auth_create_customer.sql");
     }
 
     @Test
@@ -89,12 +93,67 @@ class SchemaAndDocsTest extends IntegrationTest {
     }
 
     @Test
+    void customerTablesMatchTheDataModel() {
+        assertThat(columns("auth_customer"))
+                .containsEntry("id", "bigint")
+                .containsEntry("phone", "varchar(20)")
+                .containsEntry("nickname", "varchar(64)")
+                .containsEntry("avatar_key", "varchar(255)")
+                .containsEntry("status", "varchar(32)")
+                .containsEntry("created_at", "datetime(3)")
+                .doesNotContainKey("merchant_id");
+        assertThat(uniqueIndexColumns("auth_customer")).contains("phone");
+
+        assertThat(columns("auth_customer_address"))
+                .containsEntry("customer_id", "bigint")
+                .containsEntry("receiver_name", "varchar(64)")
+                .containsEntry("receiver_phone", "varchar(20)")
+                .containsEntry("province_code", "varchar(12)")
+                .containsEntry("city_code", "varchar(12)")
+                .containsEntry("district_code", "varchar(12)")
+                .containsEntry("detail", "varchar(255)")
+                .containsEntry("is_default", "tinyint(1)")
+                .containsEntry("deleted", "tinyint(1)")
+                .doesNotContainKey("merchant_id");
+        assertThat(indexColumns("auth_customer_address")).contains("customer_id");
+    }
+
+    @Test
+    void smsLogAndRegionTablesMatchTheDataModel() {
+        assertThat(columns("sys_sms_log")).containsOnlyKeys(
+                        "id", "phone", "scene", "content_masked", "provider", "status", "created_at")
+                .containsEntry("phone", "varchar(20)")
+                .containsEntry("scene", "varchar(32)")
+                .containsEntry("provider", "varchar(32)")
+                .containsEntry("status", "varchar(32)")
+                .containsEntry("created_at", "datetime(3)");
+        assertThat(indexColumns("sys_sms_log")).contains("phone", "created_at");
+
+        assertThat(columns("sys_region")).containsOnlyKeys("code", "parent_code", "name", "level")
+                .containsEntry("code", "varchar(12)")
+                .containsEntry("parent_code", "varchar(12)");
+        assertThat(uniqueIndexColumns("sys_region")).containsExactly("code");
+    }
+
+    private List<String> indexColumns(String table) {
+        return jdbc.sql("SELECT column_name FROM information_schema.statistics WHERE table_schema = DATABASE() "
+                + "AND table_name = ? AND index_name <> 'PRIMARY' ORDER BY index_name, seq_in_index").param(table)
+                .query(String.class).list();
+    }
+
+    private List<String> uniqueIndexColumns(String table) {
+        return jdbc.sql("SELECT column_name FROM information_schema.statistics WHERE table_schema = DATABASE() "
+                + "AND table_name = ? AND non_unique = 0 ORDER BY index_name, seq_in_index").param(table)
+                .query(String.class).list();
+    }
+
+    @Test
     void tablesUseInnoDbAndUtf8mb4() {
         List<Map<String, Object>> tables = jdbc.sql("SELECT table_name AS t, engine AS e, table_collation AS c "
                 + "FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name <> 'flyway_schema_history'")
                 .query().listOfRows();
 
-        assertThat(tables).hasSize(12).allSatisfy(row -> {
+        assertThat(tables).hasSize(16).allSatisfy(row -> {
             assertThat(row.get("e")).isEqualTo("InnoDB");
             assertThat(row.get("c")).isEqualTo("utf8mb4_0900_ai_ci");
         });
@@ -120,9 +179,14 @@ class SchemaAndDocsTest extends IntegrationTest {
         assertThat(platform.propertyNames()).isNotEmpty().allMatch(p -> p.startsWith("/api/platform/v1/"));
         assertThat(merchant.propertyNames()).contains("/api/merchant/v1/demo-notes", "/api/merchant/v1/demo-notes/{id}")
                 .allMatch(p -> p.startsWith("/api/merchant/v1/"));
-        // C 端接口都在某个店铺下；唯一的例外是入驻申请（issue #1）：申请时还没有店铺
-        assertThat(mall.propertyNames()).contains("/api/mall/v1/{shopCode}/shop", "/api/mall/v1/merchant-applications")
-                .allMatch(p -> p.startsWith("/api/mall/v1/{shopCode}/") || p.startsWith("/api/mall/v1/merchant-applications"));
+        // C 端接口都在店铺路径下；例外是不属于任何店铺的平台级接口：行政区划、商户入驻申请（申请时还没有店铺）
+        assertThat(mall.propertyNames())
+                .contains("/api/mall/v1/{shopCode}/auth/sms-code", "/api/mall/v1/{shopCode}/auth/login-by-sms",
+                        "/api/mall/v1/{shopCode}/me", "/api/mall/v1/{shopCode}/addresses",
+                        "/api/mall/v1/{shopCode}/addresses/{id}", "/api/mall/v1/{shopCode}/addresses/{id}/default",
+                        "/api/mall/v1/regions", "/api/mall/v1/{shopCode}/shop", "/api/mall/v1/merchant-applications")
+                .allMatch(p -> p.startsWith("/api/mall/v1/{shopCode}/") || p.equals("/api/mall/v1/regions")
+                        || p.startsWith("/api/mall/v1/merchant-applications"));
         assertThat(platform.propertyNames()).contains(
                 "/api/platform/v1/auth/login", "/api/platform/v1/plans", "/api/platform/v1/plans/{id}",
                 "/api/platform/v1/plans/{id}/status", "/api/platform/v1/merchant-applications",

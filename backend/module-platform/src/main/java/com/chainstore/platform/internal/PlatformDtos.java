@@ -103,18 +103,39 @@ public final class PlatformDtos {
             @JsonFormat(shape = JsonFormat.Shape.NUMBER) Long size) {
     }
 
-    public record StatusQueryRequest(
+    public record ApplicantSmsCodeRequest(
             @Schema(description = "申请时填写的联系人手机号") @NotBlank(message = "不能为空")
             @Pattern(regexp = "1[3-9]\\d{9}", message = "手机号格式不正确") String contactPhone) {
     }
 
+    /** @param retryAfterSeconds 多少秒后可以再次获取 */
+    public record ApplicantSmsCodeResult(int retryAfterSeconds) {
+    }
+
+    public record StatusQueryRequest(
+            @Schema(description = "申请时填写的联系人手机号") @NotBlank(message = "不能为空")
+            @Pattern(regexp = "1[3-9]\\d{9}", message = "手机号格式不正确") String contactPhone,
+            @Schema(description = "短信验证码（先调 sms-code 获取）") @NotBlank(message = "请输入验证码")
+            @Pattern(regexp = "\\d{6}", message = "验证码是 6 位数字") String code) {
+    }
+
     /**
-     * 申请人查询到的审核进度（只含进度信息，不含主体资料）。
+     * 申请人查询到的审核进度。只有通过了短信验证码的手机号才能拿到。
      *
-     * @param shopCode 审核通过后的店铺编码，店铺入口为 {@code /s/{shopCode}}
+     * @param shopCode     审核通过后的店铺编码，店铺入口为 {@code /s/{shopCode}}
+     * @param planName     审核通过时分配的套餐
+     * @param rejectedForm 被驳回时带出上次填写的内容，供修改后重新提交；其他状态为 null
      */
-    public record ApplicationProgress(ApplicationStatus status, String shopName, String rejectReason,
-            LocalDateTime submittedAt, LocalDateTime reviewedAt, String shopCode) {
+    public record ApplicationProgress(ApplicationStatus status, String shopName, BusinessMode businessMode, String rejectReason,
+            LocalDateTime submittedAt, LocalDateTime reviewedAt, String shopCode, String planName,
+            LocalDateTime planExpireAt, RejectedForm rejectedForm) {
+    }
+
+    /**
+     * 被驳回的申请上次填写的内容。营业执照不带出：对象 key 不外传，重新提交时需要重新上传。
+     */
+    public record RejectedForm(String companyName, String licenseNo, String contactName, String contactPhone, String shopName,
+            BusinessMode businessMode) {
     }
 
     public static class ApplicationQuery extends PageQuery {

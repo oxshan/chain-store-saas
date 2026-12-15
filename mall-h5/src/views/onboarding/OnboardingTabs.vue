@@ -16,20 +16,20 @@ defineProps<{ active: 'apply' | 'progress' }>()
   margin: 12px;
   padding: 4px;
   border-radius: 10px;
-  background: var(--line, #e5e6eb);
+  background: var(--line);
 }
 .tab {
   flex: 1;
   padding: 8px 0;
   border-radius: 8px;
-  color: var(--text2, #4e5969);
+  color: var(--text2);
   font-size: 14px;
   text-align: center;
   text-decoration: none;
 }
 .tab.on {
-  background: var(--card, #fff);
-  color: var(--brand, #e8432e);
+  background: var(--card);
+  color: var(--brand);
   font-weight: 600;
 }
 </style>

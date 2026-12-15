@@ -107,7 +107,7 @@
 | 列 | 类型 | 说明 |
 |---|---|---|
 | phone | VARCHAR(20) | UK |
-| password_hash | VARCHAR(100) | |
+| password_hash | VARCHAR(100) | 可空：NULL = 尚未设置密码（入驻审核通过时创建的老板账号，首次由短信验证码登录后设置，见 F2） |
 | name | VARCHAR(64) | |
 | status | VARCHAR(32) | ACTIVE / DISABLED |
 
@@ -138,7 +138,7 @@
 |---|---|---|
 | customer_id | BIGINT | IDX |
 | receiver_name / receiver_phone | VARCHAR(64) / VARCHAR(20) | |
-| province_code / city_code / district_code | VARCHAR(12) | 关联 sys_region |
+| province_code / city_code / district_code | VARCHAR(12) | 关联 sys_region；district_code 可空（东莞、中山、儋州等不设区的市只到市一级） |
 | detail | VARCHAR(255) | |
 | is_default | TINYINT(1) | |
 
@@ -527,7 +527,7 @@
 
 ## M7b 短信（`sys_`，平台级）
 
-**sys_sms_log**：phone、scene（LOGIN / …）、content_masked、provider（MOCK）、status、created_at。IDX(phone, created_at)。频控计数放 Redis。
+**sys_sms_log**：phone、scene（LOGIN / …）、content_masked、provider（MOCK）、status（SENT / FAILED）、created_at。IDX(phone, created_at)。频控计数放 Redis。
 
 ---
 
@@ -617,7 +617,7 @@ C 端首页的轮播、分类入口、公告（原型「01 店铺首页」）。
 
 ## 通用（`sys_`）
 
-**sys_region**（平台级）：code（PK）、parent_code、name、level（1 省 / 2 市 / 3 区）。初始化数据用国家统计局行政区划。
+**sys_region**（平台级）：code（PK，统一 6 位：省 `XX0000`、市 `XXXX00`、区 `XXXXXX`）、parent_code（省为 `0`）、name、level（1 省 / 2 市 / 3 区）。初始化数据用国家统计局 2023 版省市区三级，不含港澳台。
 
 **sys_audit_log**：merchant_id（平台操作为 NULL）、actor_type（PLATFORM / STAFF / CUSTOMER / SYSTEM）、actor_id、action、target_type、target_id、detail（JSON）、ip、created_at。IDX(merchant_id, target_type, target_id)。PRD 第 6 节列出的操作必须记录。
 

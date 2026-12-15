@@ -2,7 +2,6 @@ package com.chainstore.platform.internal;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.chainstore.auth.api.StaffAccountApi;
 import com.chainstore.common.audit.AuditLogger;
 import com.chainstore.common.error.BizException;
 import com.chainstore.common.security.LoginUser;
@@ -11,11 +10,14 @@ import com.chainstore.common.storage.ObjectStorage.PresignedUpload;
 import com.chainstore.common.tenant.MerchantContext;
 import com.chainstore.common.web.PageResult;
 import com.chainstore.common.web.SortOrder;
-import com.chainstore.payment.api.SubMerchantApi;
+import com.chainstore.platform.api.ApplicantPhoneVerifier;
 import com.chainstore.platform.api.BusinessMode;
 import com.chainstore.platform.api.InventoryMode;
+import com.chainstore.platform.api.MerchantOpened;
+import com.chainstore.platform.api.MerchantOpenedListener;
 import com.chainstore.platform.api.MerchantStatus;
 import com.chainstore.platform.api.PlatformErrorCode;
+import com.chainstore.platform.api.SubMerchantAllocator;
 import com.chainstore.platform.internal.PlatformDtos.ApplicationDetail;
 import com.chainstore.platform.internal.PlatformDtos.ApplicationListItem;
 import com.chainstore.platform.internal.PlatformDtos.ApplicationProgress;
@@ -24,7 +26,7 @@ import com.chainstore.platform.internal.PlatformDtos.ApplicationSubmitRequest;
 import com.chainstore.platform.internal.PlatformDtos.ApplicationSubmitResult;
 import com.chainstore.platform.internal.PlatformDtos.ApproveRequest;
 import com.chainstore.platform.internal.PlatformDtos.ApproveResult;
-import com.chainstore.store.api.StoreLocationApi;
+import com.chainstore.platform.internal.PlatformDtos.RejectedForm;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
@@ -32,6 +34,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 import org.springframework.beans.factory.ObjectProvider;
@@ -61,9 +64,9 @@ class ApplicationService {
     private final MerchantSettingMapper settings;
     private final PlatAdminMapper admins;
     private final PlanService plans;
-    private final StaffAccountApi staffAccounts;
-    private final StoreLocationApi storeLocations;
-    private final SubMerchantApi subMerchants;
+    private final List<MerchantOpenedListener> openedListeners;
+    private final SubMerchantAllocator subMerchants;
+    private final ApplicantPhoneVerifier phoneVerifier;
     private final AuditLogger audit;
     private final RateLimiter limiter;
     private final ObjectProvider<ObjectStorage> storage;
@@ -71,17 +74,17 @@ class ApplicationService {
     private final SecureRandom random = new SecureRandom();
 
     ApplicationService(MerchantApplicationMapper applications, MerchantMapper merchants, MerchantSettingMapper settings,
-            PlatAdminMapper admins, PlanService plans, StaffAccountApi staffAccounts, StoreLocationApi storeLocations,
-            SubMerchantApi subMerchants, AuditLogger audit, RateLimiter limiter, ObjectProvider<ObjectStorage> storage,
+            PlatAdminMapper admins, PlanService plans, List<MerchantOpenedListener> openedListeners,
+            SubMerchantAllocator subMerchants, ApplicantPhoneVerifier phoneVerifier, AuditLogger audit, RateLimiter limiter, ObjectProvider<ObjectStorage> storage,
             Clock clock) {
         this.applications = applications;
         this.merchants = merchants;
         this.settings = settings;
         this.admins = admins;
         this.plans = plans;
-        this.staffAccounts = staffAccounts;
-        this.storeLocations = storeLocations;
+        this.openedListeners = openedListeners;
         this.subMerchants = subMerchants;
+        this.phoneVerifier = phoneVerifier;
         this.audit = audit;
         this.limiter = limiter;
         this.storage = storage;
@@ -168,18 +171,34 @@ class ApplicationService {
         return new ApplicationSubmitResult(application.getId(), ApplicationStatus.PENDING, false);
     }
 
-    /** 申请人凭手机号查最近一次申请的进度。 */
-    ApplicationProgress progress(String phone) {
+    /** 给申请人发查询进度用的短信验证码。不管这个手机号有没有申请都发，不泄露"谁申请过"。 */
+    int sendProgressCode(String phone, String clientIp) {
+        return phoneVerifier.sendCode(phone, clientIp);
+    }
+
+    /**
+     * 申请人查最近一次申请的进度。必须先通过短信验证码：证明是这个手机号的主人，才返回申请资料；
+     * 被驳回的申请带出上次填写的内容，供修改后重新提交。
+     */
+    ApplicationProgress progress(String phone, String code) {
         if (!limiter.tryAcquire("plat:apply:query:" + phone, 20, Duration.ofHours(1))) {
             throw new BizException(PlatformErrorCode.TOO_MANY_REQUESTS);
         }
+        phoneVerifier.verify(phone, code);
         MerchantApplication latest = latestByPhone(phone);
         if (latest == null) {
             throw new BizException(PlatformErrorCode.APPLICATION_NOT_FOUND);
         }
         Merchant merchant = latest.getMerchantId() == null ? null : merchants.selectById(latest.getMerchantId());
-        return new ApplicationProgress(latest.getStatus(), latest.getShopName(), latest.getRejectReason(),
-                latest.getCreatedAt(), latest.getReviewedAt(), merchant == null ? null : merchant.getShopCode());
+        Plan plan = merchant == null || merchant.getPlanId() == null ? null : plans.byIds(List.of(merchant.getPlanId()))
+                .get(merchant.getPlanId());
+        RejectedForm form = latest.getStatus() != ApplicationStatus.REJECTED ? null : new RejectedForm(
+                latest.getCompanyName(), latest.getLicenseNo(), latest.getContactName(), latest.getContactPhone(),
+                latest.getShopName(), latest.getBusinessMode());
+        return new ApplicationProgress(latest.getStatus(), latest.getShopName(), latest.getBusinessMode(),
+                latest.getRejectReason(), latest.getCreatedAt(), latest.getReviewedAt(),
+                merchant == null ? null : merchant.getShopCode(), plan == null ? null : plan.getName(),
+                merchant == null ? null : merchant.getPlanExpireAt(), form);
     }
 
     // ---------- 平台后台 ----------
@@ -226,13 +245,10 @@ class ApplicationService {
         Merchant merchant = createMerchant(application, plan, request.planExpireAt());
         long merchantId = merchant.getId();
         settings.insert(MerchantDirectory.defaultSetting(merchantId));
-        // 门店、员工是商户业务表：在新商户的上下文里通过对方模块的 api 创建
-        MerchantContext.runAs(merchantId, () -> {
-            if (application.getBusinessMode() == BusinessMode.SINGLE) {
-                storeLocations.createDefaultStore(application.getShopName(), application.getContactPhone());
-            }
-            staffAccounts.createOwner(application.getContactPhone(), application.getContactName());
-        });
+        // 门店、员工是别的模块的商户业务表：在新商户的上下文里通知各模块初始化自己的数据（同一事务，失败一起回滚）
+        MerchantOpened opened = new MerchantOpened(merchantId, merchant.getShopCode(), merchant.getName(),
+                application.getBusinessMode(), application.getContactPhone(), application.getContactName());
+        MerchantContext.runAs(merchantId, () -> openedListeners.forEach(listener -> listener.onMerchantOpened(opened)));
         applications.update(new MerchantApplication(), Wrappers.<MerchantApplication>lambdaUpdate()
                 .set(MerchantApplication::getMerchantId, merchantId)
                 .eq(MerchantApplication::getId, id));

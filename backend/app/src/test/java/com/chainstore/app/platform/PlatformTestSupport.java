@@ -5,11 +5,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.chainstore.app.support.IntegrationTest;
+import com.chainstore.app.support.RecordingSmsConfig;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicLong;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.ResultActions;
@@ -18,6 +20,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** 平台 / 商户管理测试的公共部分：造数据都走真实接口，各测试用随机手机号，互不干扰。 */
+@Import(RecordingSmsConfig.class)
 abstract class PlatformTestSupport extends IntegrationTest {
 
     /** {@link #platformToken()} 里的平台管理员 ID */
@@ -28,6 +31,27 @@ abstract class PlatformTestSupport extends IntegrationTest {
     JdbcClient jdbc;
     @Autowired
     JsonMapper json;
+    @Autowired
+    RecordingSmsConfig.Recorder sms;
+
+    static final String PROGRESS = "/api/mall/v1/merchant-applications/status-query";
+    static final String SMS_CODE = "/api/mall/v1/merchant-applications/sms-code";
+
+    /** 申请人获取查询进度用的验证码（每次用不同的 IP，各测试互不占用 IP 额度），返回收到的验证码。 */
+    String requestProgressCode(String phone) throws Exception {
+        long n = SEQ.incrementAndGet();
+        data(mvc.perform(jsonBody(post(SMS_CODE), "{\"contactPhone\":\"" + phone + "\"}").with(request -> {
+            request.setRemoteAddr("10.9." + (n >> 8 & 0xff) + "." + (n & 0xff));
+            return request;
+        })));
+        return sms.lastCode(phone);
+    }
+
+    /** 申请人通过短信验证码后查询进度。 */
+    ResultActions queryProgress(String phone) throws Exception {
+        return mvc.perform(jsonBody(post(PROGRESS),
+                "{\"contactPhone\":\"%s\",\"code\":\"%s\"}".formatted(phone, requestProgressCode(phone))));
+    }
 
     static String randomPhone() {
         return "139" + String.format("%08d", ThreadLocalRandom.current().nextInt(100_000_000));

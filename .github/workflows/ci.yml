@@ -87,15 +87,25 @@ jobs:
         run: echo "No relevant changes; skipped."
       - if: needs.changes.outputs.backend == 'true'
         uses: actions/checkout@v4
+      - name: Cache Maven wrapper
+        if: needs.changes.outputs.backend == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/wrapper
+          key: ${{ runner.os }}-maven-wrapper-${{ hashFiles('backend/.mvn/wrapper/maven-wrapper.properties') }}
       - if: needs.changes.outputs.backend == 'true'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '25'
           cache: maven
-      # 集成测试用 Testcontainers 起 MySQL、Redis、RocketMQ（runner 自带 Docker）
-      - name: mvn verify
-        if: needs.changes.outputs.backend == 'true'
+      # PR 跑编译 + 全量单元测试 + ArchUnit（不启 Docker 容器）；push 到 main 跑全量含所有集成测试
+      - name: mvn test (unit + ArchUnit)
+        if: needs.changes.outputs.backend == 'true' && github.event_name == 'pull_request'
+        working-directory: backend
+        run: ./mvnw -B -ntp test -DexcludedGroups=integration
+      - name: mvn verify (full)
+        if: needs.changes.outputs.backend == 'true' && github.event_name != 'pull_request'
         working-directory: backend
         run: ./mvnw -B -ntp verify
       - name: Upload test reports
@@ -117,6 +127,12 @@ jobs:
         run: echo "No relevant changes; skipped."
       - if: needs.changes.outputs.mock_services == 'true'
         uses: actions/checkout@v4
+      - name: Cache Maven wrapper
+        if: needs.changes.outputs.mock_services == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/wrapper
+          key: ${{ runner.os }}-maven-wrapper-${{ hashFiles('mock-services/.mvn/wrapper/maven-wrapper.properties') }}
       - if: needs.changes.outputs.mock_services == 'true'
         uses: actions/setup-java@v4
         with:

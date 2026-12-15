@@ -21,8 +21,9 @@ class MerchantDirectoryTest {
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 15, 12, 0, 0);
 
     private final MerchantMapper merchants = mock(MerchantMapper.class);
+    private final MerchantSettingMapper settings = mock(MerchantSettingMapper.class);
     private final PlanMapper plans = mock(PlanMapper.class);
-    private final MerchantDirectory directory = new MerchantDirectory(merchants, mock(MerchantSettingMapper.class), plans,
+    private final MerchantDirectory directory = new MerchantDirectory(merchants, settings, plans,
             Clock.fixed(NOW.atZone(ZONE).toInstant(), ZONE));
 
     private static Merchant merchant(MerchantStatus status, LocalDateTime expireAt) {
@@ -88,5 +89,19 @@ class MerchantDirectoryTest {
         when(merchants.selectById(3L)).thenReturn(null);
         assertThatThrownBy(() -> directory.planLimits(3L))
                 .isInstanceOfSatisfying(BizException.class, e -> assertThat(e.code()).isEqualTo(113003));
+    }
+
+    @Test
+    void settingOfInsertsDefaultAndUsesCurrentReadWhenMissing() {
+        MerchantSetting committed = MerchantDirectory.defaultSetting(10L);
+        committed.setUnpaidCancelMinutes(30);
+        when(settings.selectById(10L)).thenReturn(null);
+        when(settings.insertDefaultIfAbsent(any(MerchantSetting.class))).thenReturn(0);
+        when(settings.selectByIdForShare(10L)).thenReturn(committed);
+
+        MerchantSetting result = directory.settingOf(10L);
+
+        assertThat(result).isSameAs(committed);
+        assertThat(result.getUnpaidCancelMinutes()).isEqualTo(30);
     }
 }

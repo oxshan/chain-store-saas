@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 满减活动（mkt_full_reduction）。merchant_id 由多租户插件自动注入。 -->
+<mapper namespace="com.chainstore.marketing.mapper.FullReductionMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.marketing.model.FullReduction">
+        <id column="id" property="id"/>
+        <result column="merchant_id" property="merchantId"/>
+        <result column="name" property="name"/>
+        <result column="tiers" property="tiers"/>
+        <result column="store_scope" property="storeScope"/>
+        <result column="product_scope" property="productScope"/>
+        <result column="start_at" property="startAt"/>
+        <result column="end_at" property="endAt"/>
+        <result column="status" property="status"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, merchant_id, name, tiers, store_scope, product_scope, start_at, end_at, status,
+        created_at, updated_at, created_by, updated_by
+    </sql>
+
+    <select id="selectActivityPage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM mkt_full_reduction
+        <where>
+            <if test="status != null and status != ''">
+                AND status = #{status}
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND name LIKE CONCAT('%', #{keyword}, '%')
+            </if>
+        </where>
+    </select>
+
+    <select id="selectActiveOverlappingForUpdate" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM mkt_full_reduction
+        WHERE status = 'ACTIVE'
+          AND start_at &lt; #{endAt}
+          AND end_at &gt; #{startAt}
+        <if test="excludeId != null">
+            AND id &lt;&gt; #{excludeId}
+        </if>
+        ORDER BY id ASC
+        FOR UPDATE
+    </select>
+
+    <select id="selectActiveAt" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM mkt_full_reduction
+        WHERE status = 'ACTIVE'
+          AND start_at &lt;= #{now}
+          AND end_at &gt;= #{now}
+        ORDER BY id ASC
+    </select>
+
+    <update id="updateStatusToStopped">
+        UPDATE mkt_full_reduction
+        SET status = 'STOPPED',
+            updated_at = #{now}
+        WHERE id = #{id}
+          AND status = 'ACTIVE'
+    </update>
+</mapper>

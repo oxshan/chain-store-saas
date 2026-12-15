@@ -146,6 +146,16 @@ const merchantRoutes: RouteRecordRaw[] = [
         component: () => import('@/views/member/MemberList.vue'),
       },
       {
+        path: 'coupons',
+        name: 'merchant-coupons',
+        component: () => import('@/views/marketing/CouponList.vue'),
+      },
+      {
+        path: 'full-reductions',
+        name: 'merchant-full-reductions',
+        component: () => import('@/views/marketing/FullReductionList.vue'),
+      },
+      {
         path: 'decoration',
         name: 'merchant-decoration',
         component: () => import('@/views/decoration/ShopDecoration.vue'),

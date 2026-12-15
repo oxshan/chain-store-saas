@@ -1,5 +1,6 @@
 package com.chainstore.app.arch;
 
+import com.baomidou.mybatisplus.annotation.InterceptorIgnore;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.chainstore.common.data.MerchantEntity;
@@ -211,6 +212,44 @@ final class ModuleRules {
     }
 
     /** 商户业务表的实体必须继承 MerchantEntity（merchantId 不参与写入），平台级表除外。 */
+    /**
+     * 跳过多租户插件（{@code @InterceptorIgnore(tenantLine = ...)} 取值为开启）只允许出现在白名单里的方法上：
+     * <ul>
+     *   <li>方法上：方法必须在 {@code allowedMethods} 里，格式 {@code 类全名#方法名}；</li>
+     *   <li>类 / 接口上：一律违规（会让整个 Mapper 的所有方法都跳过商户隔离）；</li>
+     *   <li>"开启"按 MyBatis-Plus 的解析：{@code tenantLine} 不是空串、{@code "false"}、{@code "0"}、{@code "off"} 都算开启
+     *       （例如 {@code "true"}、{@code "1"}、{@code "on"}），避免换个写法绕过检查。</li>
+     * </ul>
+     */
+    static ArchRule tenantLineIgnoreOnlyOn(Set<String> allowedMethods) {
+        return ArchRuleDefinition.classes().should(new ArchCondition<>("只在白名单方法上用 @InterceptorIgnore(tenantLine) 跳过多租户插件") {
+            @Override
+            public void check(JavaClass item, ConditionEvents events) {
+                item.tryGetAnnotationOfType(InterceptorIgnore.class.getName()).ifPresent(annotation -> {
+                    if (ignoresTenantLine(annotation)) {
+                        events.add(SimpleConditionEvent.violated(item, item.getName()
+                                + " 在类上用 @InterceptorIgnore 跳过了多租户插件：只允许加在白名单里的单个方法上"));
+                    }
+                });
+                for (JavaMethod method : item.getMethods()) {
+                    method.tryGetAnnotationOfType(InterceptorIgnore.class.getName()).ifPresent(annotation -> {
+                        String key = item.getName() + "#" + method.getName();
+                        if (ignoresTenantLine(annotation) && !allowedMethods.contains(key)) {
+                            events.add(SimpleConditionEvent.violated(method, key
+                                    + " 用 @InterceptorIgnore 跳过了多租户插件，但不在白名单里（加白名单须先经架构师同意）"));
+                        }
+                    });
+                }
+            }
+        });
+    }
+
+    private static boolean ignoresTenantLine(JavaAnnotation<?> annotation) {
+        Object value = annotation.get("tenantLine").orElse("");
+        String text = value.toString().trim().toLowerCase(Locale.ROOT);
+        return !(text.isEmpty() || text.equals("false") || text.equals("0") || text.equals("off"));
+    }
+
     ArchRule merchantTablesExtendMerchantEntity() {
         return ArchRuleDefinition.classes().that().areAnnotatedWith(TableName.class)
                 .should(new ArchCondition<>("继承 MerchantEntity（平台级表除外）") {

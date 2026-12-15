@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- plat_merchant 为平台级表（多租户忽略清单），所有读写均按当前商户上下文 ID 定位 -->
+<mapper namespace="com.chainstore.platform.mapper.ShopSetupMerchantMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.platform.internal.Merchant">
+        <id column="id" property="id"/>
+        <result column="shop_code" property="shopCode"/>
+        <result column="name" property="name"/>
+        <result column="logo_key" property="logoKey"/>
+        <result column="business_mode" property="businessMode"/>
+        <result column="inventory_mode" property="inventoryMode"/>
+        <result column="inventory_mode_locked" property="inventoryModeLocked"/>
+        <result column="express_enabled" property="expressEnabled"/>
+        <result column="pickup_enabled" property="pickupEnabled"/>
+        <result column="plan_id" property="planId"/>
+        <result column="plan_expire_at" property="planExpireAt"/>
+        <result column="status" property="status"/>
+        <result column="wx_sub_mchid" property="wxSubMchid"/>
+        <result column="application_id" property="applicationId"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+        <result column="deleted" property="deleted"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, shop_code, name, logo_key, business_mode, inventory_mode, inventory_mode_locked,
+        express_enabled, pickup_enabled, plan_id, plan_expire_at, status, wx_sub_mchid,
+        application_id, created_at, updated_at, created_by, updated_by, deleted
+    </sql>
+
+    <select id="selectActiveById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM plat_merchant
+        WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <update id="updateBusinessInfo">
+        UPDATE plat_merchant
+        SET name = #{name},
+            logo_key = #{logoKey},
+            updated_at = #{updatedAt}
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="lockInventoryMode">
+        UPDATE plat_merchant
+        SET inventory_mode = #{inventoryMode},
+            inventory_mode_locked = 1,
+            updated_at = #{updatedAt}
+        WHERE id = #{id} AND deleted = 0 AND inventory_mode_locked = 0
+    </update>
+
+    <update id="updateFulfillment">
+        UPDATE plat_merchant
+        SET express_enabled = #{expressEnabled},
+            pickup_enabled = #{pickupEnabled},
+            updated_at = #{updatedAt}
+        WHERE id = #{id} AND deleted = 0
+    </update>
+</mapper>

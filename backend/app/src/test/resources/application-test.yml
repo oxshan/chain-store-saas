@@ -14,6 +14,12 @@ chainstore:
     mock:
       # 集成测试用内存里的假通道（见 CustomerTestSupport）；这里只是让默认通道能装配
       app-secret: test-sms-mock-secret-0123456789
+  logistics:
+    kuaidi100:
+      # 只是让客户端能装配；对接物流模拟服务的端到端测试自己建客户端（见 LogisticsMockEndToEndTest）
+      customer: TESTCUSTOMER0123456789ABCDEF0123
+      key: testKey123456789
+      callback-salt: test-callback-salt-0123456789
   security:
     jwt:
       platform:

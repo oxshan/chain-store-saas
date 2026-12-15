@@ -76,6 +76,17 @@ chainstore:
       app-key: ${SMS_MOCK_APP_KEY:chain-store}
       # 签名密钥，至少 16 字节，与短信模拟服务的配置一致；没有默认值，缺失时启动失败
       app-secret: ${SMS_MOCK_APP_SECRET:}
+  logistics:
+    # 物流轨迹：快递 100 协议。第一期对接物流模拟服务（mock-services/logistics）；换成真实快递 100 时
+    # base-url 改为 https://poll.kuaidi100.com，并填真实的 customer / key
+    kuaidi100:
+      base-url: ${KUAIDI100_URL:http://localhost:8093}
+      # 授权信息与授权 key；没有默认值，缺失时启动失败
+      customer: ${KUAIDI100_CUSTOMER:}
+      key: ${KUAIDI100_KEY:}
+      # 订阅时提交给物流服务的回调地址（物流服务必须能访问到）和验签随机串（至少 16 字节，没有默认值）
+      callback-url: ${LOGISTICS_CALLBACK_URL:http://localhost:8080/api/callback/v1/logistics/kuaidi100}
+      callback-salt: ${LOGISTICS_CALLBACK_SALT:}
   security:
     # 免登录的接口（/api/mall/**、/api/callback/** 已默认放行）
     public-paths:

@@ -87,5 +87,5 @@ jobs:
         working-directory: deploy
         run: |
           cp .env.example .env
-          sed -i -E 's/^(MYSQL_ROOT_PASSWORD|MYSQL_PASSWORD|REDIS_PASSWORD|JWT_[A-Z]+_SECRET|SMS_MOCK_APP_SECRET)=$/\1=ci-placeholder-value-for-config-validation-only/' .env
+          sed -i -E 's/^(MYSQL_ROOT_PASSWORD|MYSQL_PASSWORD|REDIS_PASSWORD|JWT_[A-Z]+_SECRET|SMS_MOCK_APP_SECRET|KUAIDI100_CUSTOMER|KUAIDI100_KEY|LOGISTICS_CALLBACK_SALT)=$/\1=ci-placeholder-value-for-config-validation-only/' .env
           docker compose config -q

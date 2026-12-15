@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<style>
+  :root {
+    --brand: #E8432E;
+    --brand-start: #F4664A;
+    --brand-soft: #FDEDEA;
+    --link: #1677FF;
+    --link-soft: #EDF4FF;
+    --gold: #F7B500;
+    --text: #1F2329;
+    --text2: #4E5969;
+    --sub: #86909C;
+    --line: #E5E6EB;
+    --bg: #F2F3F5;
+    --card: #FFFFFF;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 375px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .status-bar {
+    height: 44px;
+    padding: 0 20px;
+    background: var(--card);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .nav-bar {
+    height: 44px;
+    padding: 0 14px;
+    background: var(--card);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--line);
+  }
+  .nav-side { width: 44px; display: flex; align-items: center; }
+  .nav-title { font-size: 16px; font-weight: 600; }
+  .tabs {
+    height: 42px;
+    background: var(--card);
+    display: flex;
+    border-bottom: 1px solid var(--line);
+  }
+  .tab {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    color: var(--text2);
+    position: relative;
+  }
+  .tab.active { color: var(--brand); font-weight: 600; }
+  .tab.active::after {
+    content: "";
+    position: absolute;
+    bottom: 0;
+    width: 24px;
+    height: 2.5px;
+    border-radius: 2px;
+    background: var(--brand);
+  }
+  .list {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .order-card {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 13px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .o-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .o-store {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .tag-pickup {
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: var(--brand-soft);
+    color: var(--brand);
+    font-size: 10px;
+    font-weight: 600;
+  }
+  .tag-express {
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: var(--link-soft);
+    color: var(--link);
+    font-size: 10px;
+    font-weight: 600;
+  }
+  .o-status { font-size: 12px; font-weight: 600; color: var(--brand); }
+  .o-item {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .thumb {
+    width: 60px;
+    height: 60px;
+    border-radius: 8px;
+    background: #FFF4F1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .o-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .o-name { font-size: 13px; font-weight: 600; color: var(--text); }
+  .o-spec { font-size: 11px; color: var(--sub); }
+  .o-price { text-align: right; flex-shrink: 0; }
+  .o-price-val { font-size: 13px; font-weight: 700; }
+  .o-price-qty { font-size: 11px; color: var(--sub); }
+  .info-bar {
+    padding: 7px 10px;
+    border-radius: 8px;
+    font-size: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .bar-warn { background: var(--brand-soft); color: var(--brand); }
+  .bar-pickup { background: #F7F8FA; color: var(--text2); }
+  .bar-logistics { background: var(--link-soft); color: var(--link); }
+  .o-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+  .o-total { font-size: 12px; color: var(--text2); }
+  .o-total strong { font-size: 14px; color: var(--text); }
+  .o-btns { display: flex; gap: 8px; }
+  .btn-def {
+    height: 28px;
+    padding: 0 11px;
+    border-radius: 14px;
+    border: 1px solid #C9CDD4;
+    color: var(--text2);
+    font-size: 11px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+  }
+  .btn-pri {
+    height: 28px;
+    padding: 0 12px;
+    border-radius: 14px;
+    background: linear-gradient(90deg, var(--brand-start), var(--brand));
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+  }
+  .anno-footer {
+    background: #1D2129;
+    border-top: 2px solid var(--brand);
+    padding: 10px 14px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .anno-title { font-size: 11px; font-weight: 600; color: var(--gold); }
+  .anno-text { font-size: 11px; color: #E5E6EB; line-height: 16px; }
+</style>
+<style data-cape-tokens>
+:root {
+  --purple: #7A4BB0;
+  --success: #00A870;
+  --warning: #F59A00;
+  --danger: #E8432E;
+  --brand-primary: #E86318;
+  --brand-dark: #C2410C;
+  --brand-light: #FFF0E3;
+  --bg-page: #FDF8F3;
+  --text-primary: #2B1B12;
+  --text-secondary: #6E5648;
+  --text-muted: #9C8476;
+  --border-line: #F1E6DC;
+  --bg-card: #FFFFFF;
+  --price-red: #EE0A24;
+  --warn-orange: #FF8917;
+  --text-2: #646566;
+  --text-3: #969799;
+  --border: #EBEDF0;
+  --warn: #D25F00;
+  --warn-soft: #FFF8E6;
+  --h5-brand: #E8432E;
+  --h5-brand-start: #F4664A;
+  --h5-brand-soft: #FDEDEA;
+  --h5-brand-border: #F7C6BE;
+  --h5-gold: #F7B500;
+  --h5-text: #1F2329;
+  --h5-text2: #4E5969;
+  --h5-sub: #86909C;
+  --h5-line: #E5E6EB;
+  --h5-bg: #F2F3F5;
+  --h5-surface: #F7F8FA;
+  --h5-card: #FFFFFF;
+  --h5-success: #00A870;
+  --h5-success-soft: #E8FFF3;
+  --h5-warn: #D25F00;
+  --h5-warn-soft: #FFF8E6;
+  --success-soft: #E8FFF3;
+}
+</style>
+</head>
+<body>
+  <div class="status-bar" data-name="Status Bar"><span>9:41</span><span>5G</span></div>
+  <div class="nav-bar" data-name="Nav Bar">
+    <div class="nav-side"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></div>
+    <div class="nav-title">我的订单</div>
+    <div class="nav-side"></div>
+  </div>
+
+  <div class="tabs" data-name="Order Status Tabs">
+    <div class="tab active">全部</div>
+    <div class="tab">待支付</div>
+    <div class="tab">待发货</div>
+    <div class="tab">待自提</div>
+    <div class="tab">待收货</div>
+  </div>
+
+  <div class="list" data-name="Order List">
+    <div class="order-card" data-name="Order Unpaid">
+      <div class="o-head">
+        <div class="o-store"><span>橘子蛋糕 · 静安寺烘焙坊</span><span class="tag-pickup">自提</span></div>
+        <div class="o-status">待支付</div>
+      </div>
+      <div class="o-item">
+        <div class="thumb"><svg width="26" height="26" viewBox="0 0 24 24" fill="none"><rect x="4" y="11" width="16" height="8" rx="2" fill="#FDE1D3"/><path d="M6 11c0-2 2-3 6-3s6 1 6 3" fill="#FFF"/><circle cx="12" cy="7" r="2" fill="#E8432E"/></svg></div>
+        <div class="o-info">
+          <div class="o-name">柑橘伯爵鲜奶生日蛋糕</div>
+          <div class="o-spec">6 寸 · 海盐橘子鲜奶 · 含数字蜡烛</div>
+        </div>
+        <div class="o-price">
+          <div class="o-price-val">¥198.00</div>
+          <div class="o-price-qty">×1</div>
+        </div>
+      </div>
+      <div class="info-bar bar-warn">
+        <span>待支付，超时将自动关闭订单</span>
+        <strong style="font-family:ui-monospace,monospace;">14:28</strong>
+      </div>
+      <div class="o-foot">
+        <div class="o-total">实付 <strong>¥168.00</strong></div>
+        <div class="o-btns">
+          <div class="btn-def">取消订单</div>
+          <div class="btn-pri">去支付</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="order-card" data-name="Order Pending Pickup">
+      <div class="o-head">
+        <div class="o-store"><span>橘子蛋糕 · 新天地手作店</span><span class="tag-pickup">到店自提</span></div>
+        <div class="o-status">待自提</div>
+      </div>
+      <div class="o-item">
+        <div class="thumb" style="background:#FFF6E8;"><svg width="26" height="26" viewBox="0 0 24 24" fill="none"><rect x="4" y="10" width="16" height="9" rx="2" fill="#F7C97E"/><path d="M4 14h16" stroke="#fff" stroke-width="1.6"/></svg></div>
+        <div class="o-info">
+          <div class="o-name">法式焦糖海盐千层蛋糕</div>
+          <div class="o-spec">6 寸 · 原味焦糖 · 共 2 件商品</div>
+        </div>
+        <div class="o-price">
+          <div class="o-price-val">¥158.00</div>
+          <div class="o-price-qty">×1</div>
+        </div>
+      </div>
+      <div class="info-bar bar-pickup">
+        <span>预约取货：今天 12/15 14:00–16:00</span>
+        <strong style="color:#E8432E;">新天地手作店</strong>
+      </div>
+      <div class="o-foot">
+        <div class="o-total">实付 <strong>¥188.00</strong></div>
+        <div class="o-btns">
+          <div class="btn-pri">查看核销码</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="order-card" data-name="Order Shipped Express">
+      <div class="o-head">
+        <div class="o-store"><span>橘子蛋糕 · 线上发货仓</span><span class="tag-express">快递配送</span></div>
+        <div class="o-status">待收货</div>
+      </div>
+      <div class="o-item">
+        <div class="thumb" style="background:#F3F0FA;"><svg width="26" height="26" viewBox="0 0 24 24" fill="none"><rect x="4" y="9" width="16" height="10" rx="2" fill="#D9C8F0"/><path d="M12 9v10M4 13h16" stroke="#fff" stroke-width="1.6"/></svg></div>
+        <div class="o-info">
+          <div class="o-name">手工发酵黄油可颂礼盒装</div>
+          <div class="o-spec">6 枚礼盒装 · 顺丰冷链直发</div>
+        </div>
+        <div class="o-price">
+          <div class="o-price-val">¥128.00</div>
+          <div class="o-price-qty">×1</div>
+        </div>
+      </div>
+      <div class="info-bar bar-logistics">
+        <span>顺丰速运 · 【上海市静安营业点】派件中</span>
+        <span>&gt;</span>
+      </div>
+      <div class="o-foot">
+        <div class="o-total">实付 <strong>¥118.00</strong></div>
+        <div class="o-btns">
+          <div class="btn-def">查看物流</div>
+          <div class="btn-pri">确认收货</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="anno-footer" data-name="Flow Annotation">
+    <div class="anno-title">跳转关系 · 06a 我的订单列表</div>
+    <div class="anno-text">入口：08 个人中心订单宫格｜点击自提单「查看核销码」→ 07 订单详情（自提）｜点击快递单 /「查看物流」→ 06 订单详情（快递）</div>
+  </div>
+</body>
+</html>

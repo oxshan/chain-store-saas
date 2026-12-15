@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<style>
+  :root {
+    --brand: #E8432E;
+    --brand-start: #F4664A;
+    --brand-soft: #FDEDEA;
+    --success: #00A870;
+    --success-soft: #E8FFF3;
+    --warn: #D25F00;
+    --warn-soft: #FFF8E6;
+    --gold: #F7B500;
+    --text: #1F2329;
+    --text2: #4E5969;
+    --sub: #86909C;
+    --line: #E5E6EB;
+    --bg: #F2F3F5;
+    --card: #FFFFFF;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 375px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .status-bar {
+    height: 44px;
+    padding: 0 20px;
+    background: var(--card);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .nav-bar {
+    height: 44px;
+    padding: 0 14px;
+    background: var(--card);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--line);
+  }
+  .nav-side { width: 44px; display: flex; align-items: center; }
+  .nav-title { font-size: 16px; font-weight: 600; }
+  .content {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .hero-card {
+    background: var(--card);
+    border-radius: 14px;
+    padding: 22px 16px 18px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 8px;
+  }
+  .ok-circle {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: var(--success-soft);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .hero-title { font-size: 18px; font-weight: 700; color: var(--text); }
+  .hero-amt { font-size: 28px; font-weight: 800; color: var(--brand); }
+  .hero-amt small { font-size: 15px; font-weight: 700; margin-right: 2px; }
+  .hero-no { font-size: 12px; color: var(--sub); }
+  .btn-pair {
+    width: 100%;
+    display: flex;
+    gap: 10px;
+    margin-top: 8px;
+  }
+  .btn-outline {
+    flex: 1;
+    height: 40px;
+    border-radius: 20px;
+    border: 1px solid var(--brand);
+    background: var(--card);
+    color: var(--brand);
+    font-size: 13px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .btn-primary {
+    flex: 1;
+    height: 40px;
+    border-radius: 20px;
+    background: linear-gradient(90deg, var(--brand-start), var(--brand));
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .card {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .card-title { font-size: 14px; font-weight: 600; }
+  .pill-brand {
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: var(--brand-soft);
+    color: var(--brand);
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .kv-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--text2);
+  }
+  .kv-row strong { color: var(--text); font-weight: 600; }
+  .code-box {
+    background: #F7F8FA;
+    border: 1px dashed #F7C6BE;
+    border-radius: 10px;
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .code-num {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: var(--text);
+  }
+  .code-link {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--brand);
+  }
+  .express-note {
+    font-size: 11px;
+    color: var(--sub);
+    padding-top: 6px;
+    border-top: 1px solid var(--line);
+  }
+  .divider-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+    color: var(--sub);
+    padding: 2px 2px 0;
+  }
+  .divider-line { flex: 1; height: 1px; background: var(--line); }
+  .pending-card {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 14px;
+    border: 1px solid #FDE2B8;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .pending-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .pending-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 12px;
+    background: var(--warn-soft);
+    color: var(--warn);
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .countdown {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--brand);
+  }
+  .pending-desc {
+    font-size: 12px;
+    color: var(--text2);
+    line-height: 18px;
+  }
+  .pending-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  .btn-sm-gray {
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 15px;
+    border: 1px solid var(--line);
+    color: var(--text2);
+    font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .btn-sm-brand {
+    height: 30px;
+    padding: 0 14px;
+    border-radius: 15px;
+    background: linear-gradient(90deg, var(--brand-start), var(--brand));
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+  }
+  .anno-footer {
+    background: #1D2129;
+    border-top: 2px solid var(--brand);
+    padding: 10px 14px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .anno-title { font-size: 11px; font-weight: 600; color: var(--gold); }
+  .anno-text { font-size: 11px; color: #E5E6EB; line-height: 16px; }
+</style>
+<style data-cape-tokens>
+:root {
+  --purple: #7A4BB0;
+  --warning: #F59A00;
+  --danger: #E8432E;
+  --link: #1677FF;
+  --brand-primary: #E86318;
+  --brand-dark: #C2410C;
+  --brand-light: #FFF0E3;
+  --bg-page: #FDF8F3;
+  --text-primary: #2B1B12;
+  --text-secondary: #6E5648;
+  --text-muted: #9C8476;
+  --border-line: #F1E6DC;
+  --bg-card: #FFFFFF;
+  --price-red: #EE0A24;
+  --warn-orange: #FF8917;
+  --text-2: #646566;
+  --text-3: #969799;
+  --border: #EBEDF0;
+  --h5-brand: #E8432E;
+  --h5-brand-start: #F4664A;
+  --h5-brand-soft: #FDEDEA;
+  --h5-brand-border: #F7C6BE;
+  --h5-gold: #F7B500;
+  --h5-text: #1F2329;
+  --h5-text2: #4E5969;
+  --h5-sub: #86909C;
+  --h5-line: #E5E6EB;
+  --h5-bg: #F2F3F5;
+  --h5-surface: #F7F8FA;
+  --h5-card: #FFFFFF;
+  --h5-success: #00A870;
+  --h5-success-soft: #E8FFF3;
+  --h5-warn: #D25F00;
+  --h5-warn-soft: #FFF8E6;
+}
+</style>
+</head>
+<body>
+  <div class="status-bar" data-name="Status Bar"><span>9:41</span><span>5G</span></div>
+  <div class="nav-bar" data-name="Nav Bar">
+    <div class="nav-side"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></div>
+    <div class="nav-title">支付结果</div>
+    <div class="nav-side"></div>
+  </div>
+
+  <div class="content">
+    <div class="hero-card" data-name="Pay Success Card">
+      <div class="ok-circle">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#00A870" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+      </div>
+      <div class="hero-title">支付成功</div>
+      <div class="hero-amt"><small>¥</small>188.00</div>
+      <div class="hero-no">订单号：JZ2026121516200089</div>
+      <div class="btn-pair">
+        <div class="btn-outline">返回店铺首页</div>
+        <div class="btn-primary">查看订单详情</div>
+      </div>
+    </div>
+
+    <div class="card" data-name="Fulfillment Summary Card">
+      <div class="card-head">
+        <span class="card-title">履约信息摘要</span>
+        <span class="pill-brand">到店自提</span>
+      </div>
+      <div class="kv-row"><span>自提门店</span><strong>橘子蛋糕 · 静安寺烘焙坊</strong></div>
+      <div class="kv-row"><span>预约取货时间</span><strong style="color:#E8432E;">今天 12/15 14:00–16:00</strong></div>
+      <div class="code-box">
+        <div>
+          <div style="font-size:11px;color:#86909C;margin-bottom:2px;">门店自提核销码</div>
+          <div class="code-num">8492 6105 3318</div>
+        </div>
+        <div class="code-link">出示二维码 &gt;</div>
+      </div>
+      <div class="express-note">注：若为「快递配送」订单，此处展示收货地址与「预计 12 月 16 日起陆续发货」提示。</div>
+    </div>
+
+    <div class="divider-label">
+      <span class="divider-line"></span>
+      <span>异常 / 待确认态卡片示意</span>
+      <span class="divider-line"></span>
+    </div>
+
+    <div class="pending-card" data-name="Pending Payment Card">
+      <div class="pending-top">
+        <span class="pending-badge">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+          支付待确认 / 未支付
+        </span>
+        <span class="countdown">剩余 14:32</span>
+      </div>
+      <div class="pending-desc">暂未收到微信支付成功通知，若您已完成扣款请稍后刷新；订单将在 15 分钟后自动取消。</div>
+      <div class="pending-actions">
+        <div class="btn-sm-gray">刷新状态</div>
+        <div class="btn-sm-brand">重新支付</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="anno-footer" data-name="Flow Annotation">
+    <div class="anno-title">跳转关系 · 05c 支付结果页</div>
+    <div class="anno-text">入口：05 确认订单拉起支付返回｜「查看订单详情 / 出示二维码」→ 06 快递详情或 07 自提详情｜「返回店铺首页」→ 01 店铺首页</div>
+  </div>
+</body>
+</html>

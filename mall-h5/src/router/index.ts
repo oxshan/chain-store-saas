@@ -30,6 +30,13 @@ const router = createRouter({
     { path: '/s/:shopCode', name: 'shop-home', component: () => import('@/views/mall/ShopHome.vue'), props: true },
     { path: '/s/:shopCode/stores', name: 'store-select', component: () => import('@/views/mall/StoreSelect.vue'), props: true },
     {
+      path: '/s/:shopCode/cart',
+      name: 'cart',
+      component: () => import('@/views/cart/CartPage.vue'),
+      props: true,
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/s/:shopCode/products/:id',
       name: 'product-detail',
       component: () => import('@/views/mall/ProductDetail.vue'),

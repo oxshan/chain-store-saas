@@ -3,14 +3,19 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { showToast } from 'vant'
 import { mallBrowseApi } from '@/api/mall'
-import { useShopStore } from '@/stores/useShopStore'
+import { isLoggedIn } from '@/api/session'
+import { useCart } from '@/composables/useCart'
+import { useCartStore } from '@/composables/useCartStore'
+import { cartAddition, maxQty } from '@/utils/cart'
 import type { MallProductDetail, MallSku } from '@/types/mall'
 import { formatFen } from '@/utils/mall'
 
 const props = defineProps<{ shopCode: string; hqProductId: string }>()
 const router = useRouter()
 const route = useRoute()
-const shopStore = useShopStore()
+const { summary, storeId, failed, reload } = useCartStore(() => props.shopCode)
+const { cart, change, pending, retry, dismiss, busy, error } =
+  useCart(() => props.shopCode, () => storeId.value, () => props.hqProductId)
 
 const api = computed(() => mallBrowseApi(props.shopCode))
 const loading = ref(true)
@@ -20,7 +25,6 @@ const showSkuSheet = ref(false)
 const selectedSkuId = ref<string | null>(null)
 const quantity = ref(1)
 const optionValues = reactive<Record<string, string>>({})
-let loadVersion = 0
 
 const gallery = computed(() => {
   if (!detail.value) return []
@@ -33,56 +37,46 @@ const selectedSku = computed<MallSku | null>(() => {
   return detail.value.skus.find((s) => s.skuId === selectedSkuId.value) ?? detail.value.skus[0] ?? null
 })
 
-const maxQuantity = computed(() => {
-  const stock = selectedSku.value?.availableStock
-  if (stock == null) return 99
-  return Math.max(1, stock)
-})
+const maxQuantity = computed(() => maxQty(selectedSku.value?.availableStock ?? null))
+const locked = computed(() => busy.value || !!pending.value)
 
 function isImageUrl(key: string | null | undefined): boolean {
   return Boolean(key && /^https?:\/\//i.test(key.trim()))
 }
 
-async function loadDetail() {
-  const version = ++loadVersion
+async function loadDetail(signal: AbortSignal) {
   loading.value = true
   detail.value = null
   showSkuSheet.value = false
   currentImageIdx.value = 0
-  for (const key of Object.keys(optionValues)) delete optionValues[key]
+  if (!summary.value) return
   try {
-    const storeId = shopStore.selectedId(props.shopCode, route.query.store)
-    const requiresStore = !storeId && (await api.value.shopSummary()).requireStoreSelection
-    if (version !== loadVersion) return
-    if (requiresStore) {
-      await router.replace({ name: 'store-select', params: { shopCode: props.shopCode }, query: { redirect: route.fullPath } })
-      return
-    }
-    const data = await api.value.productDetail(props.hqProductId, storeId ?? undefined)
-    if (version !== loadVersion) return
+    const data = await api.value.productDetail(props.hqProductId, storeId.value ?? undefined, signal)
+    if (signal.aborted) return
     detail.value = data
     const firstBuyable = data.skus.find((s) => !s.soldOut) ?? data.skus[0] ?? null
     selectedSkuId.value = firstBuyable?.skuId ?? null
     quantity.value = 1
     initDefaultOptions(firstBuyable)
   } catch {
-    if (version === loadVersion) detail.value = null
+    if (!signal.aborted) detail.value = null
   } finally {
-    if (version === loadVersion) loading.value = false
+    if (!signal.aborted) loading.value = false
   }
 }
 
 function initDefaultOptions(sku: MallSku | null) {
+  for (const key of Object.keys(optionValues)) delete optionValues[key]
   if (!sku) return
   for (const opt of sku.options) {
-    if (opt.type === 'SELECT' && opt.choices.length > 0 && !optionValues[opt.id]) {
+    if (opt.required && opt.type === 'SELECT' && opt.choices.length > 0) {
       optionValues[opt.id] = opt.choices[0] ?? ''
     }
   }
 }
 
 function selectSku(sku: MallSku) {
-  if (sku.soldOut) return
+  if (sku.soldOut || sku.skuId === selectedSkuId.value) return
   selectedSkuId.value = sku.skuId
   quantity.value = 1
   initDefaultOptions(sku)
@@ -104,10 +98,21 @@ function validateBeforeAction(): boolean {
 }
 
 function handleAddToCart() {
-  if (!validateBeforeAction()) return
-  showSkuSheet.value = false
-  showToast('已选好规格，购物车与下单功能将在下一期上线')
+  if (!selectedSku.value || locked.value) return
+  if (!storeId.value) return showToast('暂无可用门店')
+  if (!isLoggedIn()) {
+    return router.push({ name: 'login', params: { shopCode: props.shopCode }, query: { redirect: route.fullPath } })
+  }
+  const item = cartAddition(selectedSku.value, quantity.value, optionValues)
+  if (typeof item === 'string') return showToast(item)
+  void change({ kind: 'add', item })
 }
+
+watch(cart, data => {
+  if (!data) return
+  showSkuSheet.value = false
+  showToast('已加入购物车')
+})
 
 function handleBuyNow() {
   if (!validateBeforeAction()) return
@@ -124,17 +129,20 @@ function goBack() {
 }
 
 watch(
-  [() => props.shopCode, () => props.hqProductId, () => route.query.store],
-  () => {
-    void loadDetail()
+  [() => props.shopCode, () => props.hqProductId, summary, storeId],
+  (_, __, cleanup) => {
+    const controller = new AbortController()
+    cleanup(() => controller.abort())
+    void loadDetail(controller.signal)
   },
-  { immediate: true },
+  { immediate: true, flush: 'sync' },
 )
 </script>
 
 <template>
   <div class="detail-page">
-    <van-skeleton v-if="loading" title :row="8" class="skeleton-box" />
+    <van-empty v-if="failed" description="门店加载失败"><van-button @click="reload">重试</van-button></van-empty>
+    <van-skeleton v-else-if="loading" title :row="8" class="skeleton-box" />
 
     <template v-else-if="detail">
       <!-- 主图轮播 -->
@@ -202,6 +210,9 @@ watch(
 
       <!-- 底部固定操作条 -->
       <div class="bottom-bar">
+        <router-link class="cart-link" :to="{ name: 'cart', params: { shopCode }, query: { store: route.query.store } }">
+          <van-icon name="shopping-cart-o" size="22" />购物车
+        </router-link>
         <div class="dual-bar">
           <button type="button" class="btn-cart" :disabled="detail.soldOut" @click="showSkuSheet = true">
             加入购物车
@@ -215,6 +226,7 @@ watch(
       <!-- SKU 规格选择弹层 -->
       <van-popup v-model:show="showSkuSheet" position="bottom" round closeable>
         <div class="sku-sheet">
+          <fieldset :disabled="locked">
           <div class="sheet-head">
             <div class="thumb">
               <img
@@ -266,7 +278,7 @@ watch(
                 type="button"
                 class="chip"
                 :class="{ on: optionValues[opt.id] === choice }"
-                @click="optionValues[opt.id] = choice"
+                @click="optionValues[opt.id] = !opt.required && optionValues[opt.id] === choice ? '' : choice"
               >
                 {{ choice }}
               </button>
@@ -277,20 +289,25 @@ watch(
               type="text"
               class="opt-input"
               :placeholder="`请输入${opt.name}`"
-              maxlength="64"
+              maxlength="200"
             />
           </div>
 
           <div class="qty-row">
             <span class="g-title">购买数量</span>
-            <van-stepper v-model="quantity" :min="1" :max="maxQuantity" integer />
+            <van-stepper v-model="quantity" :min="1" :max="maxQuantity" :disabled="locked" integer />
           </div>
-
-          <div class="dual-bar">
-            <button type="button" class="btn-cart" :disabled="selectedSku?.soldOut" @click="handleAddToCart">
-              加入购物车
+          </fieldset>
+          <p v-if="error" role="alert">{{ error }}</p>
+          <div v-if="pending" class="dual-bar">
+            <button :disabled="busy" @click="dismiss">放弃重试</button>
+            <button class="btn-cart" :disabled="busy" @click="retry">重试本次加购</button>
+          </div>
+          <div v-else class="dual-bar">
+            <button type="button" class="btn-cart" :disabled="selectedSku?.soldOut || busy" @click="handleAddToCart">
+              {{ busy ? '加购中…' : '加入购物车' }}
             </button>
-            <button type="button" class="btn-buy" :disabled="selectedSku?.soldOut" @click="handleBuyNow">
+            <button type="button" class="btn-buy" :disabled="selectedSku?.soldOut || busy" @click="handleBuyNow">
               立即购买
             </button>
           </div>
@@ -508,6 +525,9 @@ watch(
 }
 
 .bottom-bar {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: 10px;
   position: fixed;
   left: 0;
   right: 0;
@@ -515,6 +535,25 @@ watch(
   background: var(--card);
   border-top: 1px solid var(--line);
   padding: 10px 14px;
+}
+
+.cart-link {
+  display: grid;
+  justify-items: center;
+  font-size: 11px;
+  color: var(--text2);
+}
+
+.sku-sheet fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.sku-sheet [role="alert"] {
+  font-size: 13px;
+  color: var(--danger);
 }
 
 .dual-bar {

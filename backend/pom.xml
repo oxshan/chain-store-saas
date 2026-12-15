@@ -22,6 +22,7 @@
         <module>module-platform</module>
         <module>module-auth</module>
         <module>module-store</module>
+        <module>module-mall</module>
         <module>module-product</module>
         <module>module-inventory</module>
         <module>module-order</module>
@@ -98,6 +99,11 @@
             <dependency>
                 <groupId>com.chainstore</groupId>
                 <artifactId>module-store</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.chainstore</groupId>
+                <artifactId>module-mall</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

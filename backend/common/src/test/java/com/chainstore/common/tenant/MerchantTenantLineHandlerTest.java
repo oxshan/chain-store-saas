@@ -12,7 +12,7 @@ import org.junit.jupiter.api.Test;
 class MerchantTenantLineHandlerTest {
 
     private final MerchantTenantLineHandler handler = new MerchantTenantLineHandler(new TenantProperties(null, null));
-    private final TenantLineInnerInterceptor interceptor = new TenantLineInnerInterceptor(handler);
+    private final TenantLineInnerInterceptor interceptor = new StrictTenantLineInnerInterceptor(handler);
 
     @AfterEach
     void clear() {
@@ -113,6 +113,31 @@ class MerchantTenantLineHandlerTest {
 
         assertThat(rewrite("INSERT INTO ord_order (id, status) VALUES (1, 'X')"))
                 .isEqualTo("INSERT INTO ord_order (id, status, merchant_id) VALUES (1, 'X', 42)");
+    }
+
+    @Test
+    void writingTheMerchantColumnByHandIsRejected() {
+        MerchantContext.set(42L);
+
+        // 官方插件看到已有 merchant_id 列就不再注入，会原样写入 43
+        assertThatThrownBy(() -> rewrite("INSERT INTO ord_order (id, merchant_id) VALUES (1, 43)"))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("merchant_id");
+        assertThatThrownBy(() -> rewrite("INSERT INTO ord_order (id, `MERCHANT_ID`) VALUES (1, ?)"))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> rewrite("UPDATE ord_order SET merchant_id = 43 WHERE id = 1"))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> rewrite("UPDATE ord_order SET status = 'X', merchant_id = ? WHERE id = 1"))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void platformTablesMayWriteAMerchantIdColumn() {
+        // 平台级表里的 merchant_id 只是普通外键（例如入驻申请回填商户）
+        String sql = "UPDATE plat_merchant_application SET merchant_id = 43 WHERE id = 1";
+
+        assertThat(rewrite(sql)).isEqualTo(sql);
+        assertThat(rewrite("INSERT INTO plat_merchant_application (id, merchant_id) VALUES (1, 43)"))
+                .isEqualTo("INSERT INTO plat_merchant_application (id, merchant_id) VALUES (1, 43)");
     }
 
     @Test

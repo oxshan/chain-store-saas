@@ -7,10 +7,10 @@ import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.handler.TenantLineHandler;
 import com.baomidou.mybatisplus.extension.plugins.inner.OptimisticLockerInnerInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor;
-import com.baomidou.mybatisplus.extension.plugins.inner.TenantLineInnerInterceptor;
 import com.chainstore.common.data.AuditMetaObjectHandler;
 import com.chainstore.common.id.SnowflakeIdGenerator;
 import com.chainstore.common.tenant.MerchantTenantLineHandler;
+import com.chainstore.common.tenant.StrictTenantLineInnerInterceptor;
 import com.chainstore.common.tenant.TenantProperties;
 import com.chainstore.common.web.PageQuery;
 import java.time.Clock;
@@ -39,7 +39,7 @@ public class CommonMybatisAutoConfiguration {
     @ConditionalOnMissingBean
     public MybatisPlusInterceptor mybatisPlusInterceptor(TenantLineHandler tenantLineHandler) {
         MybatisPlusInterceptor interceptor = new MybatisPlusInterceptor();
-        interceptor.addInnerInterceptor(new TenantLineInnerInterceptor(tenantLineHandler));
+        interceptor.addInnerInterceptor(new StrictTenantLineInnerInterceptor(tenantLineHandler));
         PaginationInnerInterceptor pagination = new PaginationInnerInterceptor(DbType.MYSQL);
         pagination.setMaxLimit((long) PageQuery.MAX_PAGE_SIZE);
         interceptor.addInnerInterceptor(pagination);

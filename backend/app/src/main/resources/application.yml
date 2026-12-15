@@ -2,8 +2,8 @@ spring:
   application:
     name: chain-store-app
   datasource:
-    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:chainstore}?useUnicode=true&characterEncoding=utf8&connectionTimeZone=Asia/Shanghai&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true&useSSL=false
-    username: ${MYSQL_USER:chainstore}
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:chain_store}?useUnicode=true&characterEncoding=utf8&connectionTimeZone=Asia/Shanghai&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true&useSSL=false
+    username: ${MYSQL_USER:chain_store}
     password: ${MYSQL_PASSWORD:}
   data:
     redis:
@@ -55,14 +55,10 @@ management:
       exposure:
         include: health
 
-# RocketMQ 5（gRPC 代理端口，默认 8081）。不配置 ROCKETMQ_ENDPOINTS 时不创建生产者，本地消息表里的消息会留在 PENDING。
-rocketmq:
-  producer:
-    endpoints: ${ROCKETMQ_ENDPOINTS:}
-  push-consumer:
-    endpoints: ${ROCKETMQ_ENDPOINTS:}
-
 chainstore:
+  mq:
+    # RocketMQ 5 代理的 gRPC 地址（默认端口 8081）。留空 = 不启用 RocketMQ，本地消息表里的消息停在 PENDING
+    endpoints: ${ROCKETMQ_ENDPOINTS:}
   time-zone: Asia/Shanghai
   id:
     # 多实例部署时每个实例必须不同（0–1023）

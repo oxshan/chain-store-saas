@@ -32,6 +32,10 @@
         </dependency>
         <dependency>
             <groupId>com.chainstore</groupId>
+            <artifactId>module-mall</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.chainstore</groupId>
             <artifactId>module-product</artifactId>
         </dependency>
         <dependency>

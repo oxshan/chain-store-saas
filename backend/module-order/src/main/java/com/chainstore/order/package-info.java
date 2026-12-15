@@ -10,6 +10,6 @@
  *   <li>{@code api}：对外接口、DTO、错误码枚举，其他模块只能依赖这个包；</li>
  *   <li>{@code internal}：实现（实体、Mapper、Service 实现），其他模块禁止访问。</li>
  * </ul>
- * 本模块的表只能由本模块访问，其他模块通过 {@code api} 包里的接口读写。
+ * 表前缀：{@code ord_}。本模块只能读写这个前缀的表，其他模块通过本模块 {@code api} 包里的接口读写（ArchUnit 强制）。
  */
 package com.chainstore.order;

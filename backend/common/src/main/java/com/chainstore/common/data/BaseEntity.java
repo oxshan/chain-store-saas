@@ -14,7 +14,7 @@ import java.time.LocalDateTime;
  *   <li>{@code createdAt / updatedAt / createdBy / updatedBy}：插入、更新时自动填充（操作人取当前登录用户，系统任务为 null）。</li>
  * </ul>
  * 时间用 {@link LocalDateTime}，含义是 Asia/Shanghai 的本地时间（数据库列为 DATETIME(3)）。
- * 商户业务表<b>不要</b>在实体里声明 merchantId 的 setter 逻辑去手工赋值：插入时由多租户插件写入。
+ * 带 merchant_id 的表请继承 {@link MerchantEntity}。
  * 配置类表需要逻辑删除时，在实体里自己声明 {@code @TableLogic private Boolean deleted;}。
  */
 public abstract class BaseEntity {

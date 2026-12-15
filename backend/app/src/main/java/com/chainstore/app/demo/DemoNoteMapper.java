@@ -17,6 +17,10 @@ public interface DemoNoteMapper extends BaseMapper<DemoNote> {
     @Select("SELECT id FROM sys_demo_note WHERE deleted = 0 AND (title = #{title} OR 1 = 1) ORDER BY id")
     List<Long> idsWithAlwaysTrueOr(@Param("title") String title);
 
+    /** 反例，仅供隔离测试使用：自己写 merchant_id 会被多租户插件拒绝。 */
+    @Update("UPDATE sys_demo_note SET merchant_id = #{merchantId} WHERE id = #{id}")
+    int moveToMerchant(@Param("id") long id, @Param("merchantId") long merchantId);
+
     @Update("UPDATE sys_demo_note SET title = #{title} WHERE id = #{id}")
     int renameById(@Param("id") long id, @Param("title") String title);
 }

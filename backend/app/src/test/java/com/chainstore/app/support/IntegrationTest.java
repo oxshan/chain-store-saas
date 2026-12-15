@@ -23,7 +23,7 @@ public abstract class IntegrationTest {
 
     @ServiceConnection
     static final MySQLContainer MYSQL = new MySQLContainer(DockerImageName.parse("mysql:8.4"))
-            .withDatabaseName("chainstore")
+            .withDatabaseName("chain_store")
             .withCommand("--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci");
 
     @ServiceConnection(name = "redis")

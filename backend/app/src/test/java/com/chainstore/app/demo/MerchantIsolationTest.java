@@ -205,23 +205,35 @@ class MerchantIsolationTest extends IntegrationTest {
     void insertAlwaysUsesTheContextMerchantEvenIfTheEntityClaimsAnother() {
         DemoNote forged = MerchantContext.callAs(A, () -> {
             DemoNote note = new DemoNote();
-            note.setMerchantId(B); // 代码里误传了别的商户
+            note.setMerchantId(B); // 代码里误传了别的商户（或复制了别的实体）
             note.setTitle("forged");
             note.setStatus(DemoNoteStatus.DRAFT);
             note.setPriceAmount(1L);
-            try {
-                mapper.insert(note);
-            } catch (RuntimeException e) {
-                return null; // 拒绝写入也是可接受的结果
-            }
+            mapper.insert(note);
             return note;
         });
 
-        if (forged != null) {
-            assertThat(merchantIdInDb(forged.getId())).as("绝不能写进别的商户").isEqualTo(A);
-        }
+        assertThat(merchantIdInDb(forged.getId())).as("实体上的 merchantId 不参与写入").isEqualTo(A);
         assertThat(jdbc.sql("SELECT COUNT(*) FROM sys_demo_note WHERE merchant_id = ?").param(B).query(Long.class).single())
                 .isZero();
+    }
+
+    @Test
+    void aRowCannotBeMovedToAnotherMerchant() {
+        DemoNote a = insertAs(A, "a");
+
+        MerchantContext.runAs(A, () -> {
+            DemoNote update = new DemoNote();
+            update.setId(a.getId());
+            update.setMerchantId(B);
+            update.setTitle("a2");
+            assertThat(mapper.updateById(update)).isEqualTo(1);
+            // 手写 SQL 改 merchant_id：直接拒绝
+            assertThatThrownBy(() -> mapper.moveToMerchant(a.getId(), B)).hasRootCauseInstanceOf(IllegalStateException.class);
+        });
+
+        assertThat(merchantIdInDb(a.getId())).isEqualTo(A);
+        assertThat(MerchantContext.callAs(A, () -> mapper.selectById(a.getId())).getMerchantId()).isEqualTo(A);
     }
 
     @Test

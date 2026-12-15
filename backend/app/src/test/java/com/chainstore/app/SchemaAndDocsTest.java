@@ -43,7 +43,9 @@ class SchemaAndDocsTest extends IntegrationTest {
                 "V202612151830__common_create_region.sql",
                 "V202612151831__common_init_region_data.sql",
                 "V202612151832__common_create_sms_log.sql",
-                "V202612151833__auth_create_customer.sql");
+                "V202612151833__auth_create_customer.sql",
+                "V202612152210__fulfillment_create_freight_template.sql",
+                "V202612152211__fulfillment_create_logistics_company.sql");
     }
 
     @Test
@@ -131,6 +133,38 @@ class SchemaAndDocsTest extends IntegrationTest {
         assertThat(uniqueIndexColumns("sys_region")).containsExactly("code");
     }
 
+    @Test
+    void freightTablesMatchTheDataModel() {
+        assertThat(columns("ful_freight_template"))
+                .containsEntry("merchant_id", "bigint")
+                .containsEntry("name", "varchar(64)")
+                .containsEntry("charge_type", "varchar(32)")
+                .containsEntry("free_threshold_amount", "bigint")
+                .containsEntry("deleted", "tinyint(1)");
+        assertThat(indexColumns("ful_freight_template").getFirst()).isEqualTo("merchant_id");
+
+        assertThat(columns("ful_freight_rule"))
+                .containsEntry("merchant_id", "bigint")
+                .containsEntry("template_id", "bigint")
+                .containsEntry("region_codes", "json")
+                .containsEntry("is_default", "tinyint(1)")
+                .containsEntry("first_unit", "int")
+                .containsEntry("first_fee", "bigint")
+                .containsEntry("additional_unit", "int")
+                .containsEntry("additional_fee", "bigint")
+                .containsEntry("deliverable", "tinyint(1)");
+        assertThat(indexColumns("ful_freight_rule")).containsExactly("merchant_id", "template_id");
+
+        assertThat(columns("ful_logistics_company"))
+                .containsEntry("code", "varchar(32)")
+                .containsEntry("name", "varchar(64)")
+                .containsEntry("provider_code", "varchar(32)")
+                .containsEntry("sort", "int")
+                .containsEntry("enabled", "tinyint(1)")
+                .doesNotContainKey("merchant_id");
+        assertThat(uniqueIndexColumns("ful_logistics_company")).contains("code");
+    }
+
     private List<String> indexColumns(String table) {
         return jdbc.sql("SELECT column_name FROM information_schema.statistics WHERE table_schema = DATABASE() "
                 + "AND table_name = ? AND index_name <> 'PRIMARY' ORDER BY index_name, seq_in_index").param(table)
@@ -149,7 +183,7 @@ class SchemaAndDocsTest extends IntegrationTest {
                 + "FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name <> 'flyway_schema_history'")
                 .query().listOfRows();
 
-        assertThat(tables).hasSize(7).allSatisfy(row -> {
+        assertThat(tables).hasSize(10).allSatisfy(row -> {
             assertThat(row.get("e")).isEqualTo("InnoDB");
             assertThat(row.get("c")).isEqualTo("utf8mb4_0900_ai_ci");
         });
@@ -175,13 +209,14 @@ class SchemaAndDocsTest extends IntegrationTest {
         assertThat(platform.propertyNames()).isNotEmpty().allMatch(p -> p.startsWith("/api/platform/v1/"));
         assertThat(merchant.propertyNames()).contains("/api/merchant/v1/demo-notes", "/api/merchant/v1/demo-notes/{id}")
                 .allMatch(p -> p.startsWith("/api/merchant/v1/"));
-        // C 端接口都在店铺路径下；唯一的例外是与店铺无关的平台通用数据（行政区划）
+        // C 端接口都在店铺路径下；例外是与店铺无关的平台通用数据（行政区划、物流公司）
+        List<String> platformWide = List.of("/api/mall/v1/regions", "/api/mall/v1/logistics-companies");
         assertThat(mall.propertyNames())
                 .contains("/api/mall/v1/{shopCode}/auth/sms-code", "/api/mall/v1/{shopCode}/auth/login-by-sms",
                         "/api/mall/v1/{shopCode}/me", "/api/mall/v1/{shopCode}/addresses",
                         "/api/mall/v1/{shopCode}/addresses/{id}", "/api/mall/v1/{shopCode}/addresses/{id}/default",
-                        "/api/mall/v1/regions")
-                .allMatch(p -> p.startsWith("/api/mall/v1/{shopCode}/") || p.equals("/api/mall/v1/regions"));
+                        "/api/mall/v1/regions", "/api/mall/v1/logistics-companies")
+                .allMatch(p -> p.startsWith("/api/mall/v1/{shopCode}/") || platformWide.contains(p));
 
         // 分页参数以查询参数形式出现在文档里
         List<String> params = new java.util.ArrayList<>();

@@ -40,9 +40,9 @@ class MerchantLifecycleTest extends PlatformTestSupport {
         return new Opened(Long.parseLong(approved.get("merchantId").asString()), approved.get("shopCode").asString(), planId);
     }
 
-    /** 老板登录后拿到的商户后台 token（登录接口在 F2，这里直接签发）。 */
+    /** 老板登录后拿到的商户后台 token（登录流程见 StaffLoginTest，这里直接签发）。 */
     private String ownerToken(long merchantId) {
-        return "Bearer " + tokens.issue(LoginUser.merchant(1L, merchantId, "OWNER"));
+        return ownerTokenOf(merchantId);
     }
 
     private void expectBackofficeUsable(String token) throws Exception {

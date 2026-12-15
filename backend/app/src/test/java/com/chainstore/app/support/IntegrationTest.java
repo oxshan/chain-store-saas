@@ -44,15 +44,38 @@ public abstract class IntegrationTest {
     @Autowired
     private JdbcClient fixtureJdbc;
 
-    /** 商户 OWNER 的 token。商户后台接口会校验商户存在且可用，所以顺带保证这个测试商户已建好。 */
+    /** 商户 OWNER 的 token。商户后台接口会校验商户存在且可用、员工存在且启用，所以顺带保证测试商户和员工已建好。 */
     protected String merchantToken(long merchantId) {
         return merchantToken(merchantId, "OWNER");
     }
 
+    /**
+     * 测试商户里某个角色的员工 token。每个角色一个固定员工：ID = merchantId × 10 + 角色序号（OWNER 0、ADMIN 1、
+     * STORE_MANAGER 2、CLERK 3）；店长、店员没有分配门店（需要门店的测试自己写 auth_staff_location_relation）。
+     */
     protected String merchantToken(long merchantId, String role) {
-        ensureMerchant(merchantId);
-        return "Bearer " + tokens.issue(LoginUser.merchant(merchantId * 10, merchantId, role));
+        return "Bearer " + tokens.issue(LoginUser.merchant(ensureStaff(merchantId, role), merchantId, role));
     }
+
+    /** 建测试商户里某个角色的固定员工（已存在则不动），返回员工 ID（也是它的账号 ID）。 */
+    protected long ensureStaff(long merchantId, String role) {
+        ensureMerchant(merchantId);
+        long staffId = merchantId * 10 + ROLES.indexOf(role);
+        if (ROLES.indexOf(role) < 0) {
+            throw new IllegalArgumentException("未知角色: " + role);
+        }
+        fixtureJdbc.sql("""
+                INSERT IGNORE INTO auth_staff_account (id, phone, password_hash, name, status, created_at, updated_at)
+                VALUES (?, ?, NULL, ?, 'ACTIVE', NOW(3), NOW(3))
+                """).params(staffId, "fixture-" + staffId, "测试员工 " + staffId).update();
+        fixtureJdbc.sql("""
+                INSERT IGNORE INTO auth_merchant_staff (id, merchant_id, account_id, role, all_locations, status, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, 'ACTIVE', NOW(3), NOW(3))
+                """).params(staffId, merchantId, staffId, role, ROLES.indexOf(role) < 2).update();
+        return staffId;
+    }
+
+    private static final java.util.List<String> ROLES = java.util.List.of("OWNER", "ADMIN", "STORE_MANAGER", "CLERK");
 
     /** 测试商户的店铺编码，用于 {@code /api/mall/v1/{shopCode}/...}。 */
     protected String shopCode(long merchantId) {

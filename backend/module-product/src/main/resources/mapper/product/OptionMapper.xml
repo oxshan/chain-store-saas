@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 加购选项（prd_option）。merchant_id 条件由多租户插件自动加，这里不写。 -->
+<mapper namespace="com.chainstore.product.mapper.OptionMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.product.model.Option">
+        <id column="id" property="id"/>
+        <result column="merchant_id" property="merchantId"/>
+        <result column="product_id" property="productId"/>
+        <result column="name" property="name"/>
+        <result column="type" property="type"/>
+        <result column="required" property="required"/>
+        <result column="choices" property="choices"/>
+        <result column="source_option_id" property="sourceOptionId"/>
+        <result column="deleted" property="deleted"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, merchant_id, product_id, name, type, required, choices, source_option_id, deleted, created_at, updated_at,
+        created_by, updated_by
+    </sql>
+
+    <select id="selectByProductIds" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM prd_option
+        WHERE deleted = 0 AND product_id IN
+        <foreach collection="productIds" item="pid" open="(" separator="," close=")">#{pid}</foreach>
+        ORDER BY id
+    </select>
+</mapper>

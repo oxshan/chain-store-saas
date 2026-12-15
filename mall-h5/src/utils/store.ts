@@ -1,6 +1,6 @@
 import type { BusinessHours, MallLocationItem } from '@/types/store'
 
-const SELECTED_STORE_PREFIX = 'chainstore.mall.selectedStore.'
+const SELECTED_STORE_PREFIX = 'mall.store.'
 
 export function formatDistance(meters: number | null | undefined): string {
   if (meters == null || Number.isNaN(meters)) return ''

@@ -7,6 +7,8 @@ export interface NavItem {
   name: string
   /** 需要的权限点；不填表示所有员工可见 */
   permission?: string
+  /** 也算作选中这个菜单的其他路由（例如列表下的编辑页） */
+  match?: string[]
 }
 
 export interface NavGroup {
@@ -23,6 +25,15 @@ export const MERCHANT_NAV: NavGroup[] = [
     label: '概况',
     icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
     items: [{ label: '经营概况', name: 'merchant-home', permission: 'dashboard:view' }],
+  },
+  {
+    key: 'product',
+    label: '商品',
+    icon: 'M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01',
+    items: [
+      { label: '商品列表', name: 'merchant-products', permission: 'product:edit', match: ['merchant-product-create', 'merchant-product-edit'] },
+      { label: '商品分类', name: 'merchant-categories', permission: 'product:edit' },
+    ],
   },
   {
     key: 'store',
@@ -66,7 +77,7 @@ export function visibleNav(groups: NavGroup[], can: (permission: string) => bool
 /** 路由需要的权限点（与导航一致）。 */
 export function permissionOfRoute(groups: NavGroup[], name: string): string | undefined {
   for (const group of groups) {
-    const item = group.items.find((i) => i.name === name)
+    const item = group.items.find((i) => i.name === name || i.match?.includes(name))
     if (item) {
       return item.permission
     }

@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root {
+    --brand: #155BD4;
+    --brand-light: #EDF4FF;
+    --bg: #F7F8FA;
+    --text: #323233;
+    --text-2: #646566;
+    --text-3: #969799;
+    --border: #EBEDF0;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 1440px;
+    background: var(--bg);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+    color: var(--text);
+  }
+  .layout { display: flex; min-height: 876px; }
+  .nav-l1 {
+    width: 84px;
+    background: #222429;
+    color: #A6ACB8;
+    padding: 14px 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .l1-logo {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 14px;
+  }
+  .l1-item {
+    width: 68px;
+    height: 46px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+  }
+  .l1-item.active { background: var(--brand); color: #fff; font-weight: 700; }
+  .nav-l2 {
+    width: 136px;
+    background: #fff;
+    border-right: 1px solid var(--border);
+    padding: 18px 10px;
+    flex-shrink: 0;
+  }
+  .l2-title { font-size: 14px; font-weight: 800; padding: 0 10px 14px; }
+  .l2-item {
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 6px;
+    font-size: 13px;
+    color: var(--text-2);
+    display: flex;
+    align-items: center;
+    margin-bottom: 4px;
+  }
+  .l2-item.active { background: var(--brand-light); color: var(--brand); font-weight: 700; }
+  .main-wrap { flex: 1; display: flex; flex-direction: column; }
+  .topbar {
+    height: 56px;
+    background: #fff;
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .rule-banner {
+    margin: 16px 24px 0;
+    padding: 10px 14px;
+    border-radius: 6px;
+    background: var(--brand-light);
+    border: 1px solid #C6DCFF;
+    color: #1D4ED8;
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .content {
+    padding: 16px 24px 20px;
+    display: grid;
+    grid-template-columns: 1fr 456px;
+    gap: 18px;
+    align-items: start;
+  }
+  .card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 18px 20px;
+  }
+  .drawer {
+    background: #fff;
+    border: 1.5px solid #C6DCFF;
+    border-radius: 8px;
+    padding: 18px 20px;
+    box-shadow: 0 8px 24px rgba(21, 91, 212, 0.08);
+  }
+  .btn-pri {
+    height: 32px;
+    padding: 0 14px;
+    border-radius: 5px;
+    background: var(--brand);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .btn-def {
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 5px;
+    border: 1px solid #DCDFE6;
+    background: #fff;
+    color: var(--text-2);
+    font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .btn-add-tier {
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 5px;
+    border: 1px dashed var(--brand);
+    background: var(--brand-light);
+    color: var(--brand);
+    font-size: 12px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 6px;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th {
+    background: #F7F8FA;
+    color: var(--text-2);
+    font-weight: 600;
+    text-align: left;
+    padding: 10px 8px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  td {
+    padding: 12px 8px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  .el-tag {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    background: var(--brand-light);
+    color: var(--brand);
+    white-space: nowrap;
+  }
+  .el-tag-gray {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    background: #F2F3F5;
+    color: #86909C;
+    white-space: nowrap;
+  }
+  .tier-chip {
+    display: inline-block;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: #F0F6FF;
+    color: var(--brand);
+    font-size: 11px;
+    font-weight: 600;
+    margin: 0 4px 4px 0;
+    white-space: nowrap;
+  }
+  .f-item { margin-bottom: 12px; }
+  .f-label { font-size: 12px; font-weight: 600; color: var(--text-2); margin-bottom: 5px; }
+  .f-in {
+    height: 34px;
+    border: 1px solid #DCDFE6;
+    border-radius: 5px;
+    padding: 0 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--text);
+  }
+  .tier-box {
+    background: #F7F8FA;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px;
+  }
+  .tier-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+    font-size: 12px;
+    color: var(--text-2);
+  }
+  .tier-row:last-of-type { margin-bottom: 0; }
+  .tier-badge {
+    width: 40px;
+    font-size: 11px;
+    color: var(--text-3);
+    font-weight: 600;
+  }
+  .tier-num {
+    width: 76px;
+    height: 30px;
+    background: #fff;
+    border: 1px solid #DCDFE6;
+    border-radius: 4px;
+    padding: 0 8px;
+    display: flex;
+    align-items: center;
+    color: var(--text);
+    font-weight: 600;
+  }
+  .tier-del {
+    margin-left: auto;
+    color: #969799;
+    font-size: 12px;
+    padding: 2px 6px;
+  }
+  .radio-line {
+    display: flex;
+    gap: 18px;
+    font-size: 12px;
+    margin-bottom: 6px;
+  }
+  .radio-on { color: var(--brand); font-weight: 700; }
+  .flow-bar {
+    background: #222429;
+    color: #E5E7EB;
+    padding: 10px 24px;
+    font-size: 12px;
+    display: flex;
+    justify-content: space-between;
+    border-top: 2px solid var(--brand);
+  }
+  .flow-title { font-weight: 700; color: #93C5FD; }
+</style>
+<style data-cape-tokens>
+:root {
+  --brand-soft: #FDEDEA;
+  --gold: #F7B500;
+  --purple: #7A4BB0;
+  --success: #00A870;
+  --warning: #F59A00;
+  --danger: #E8432E;
+  --link: #1677FF;
+  --text2: #4E5969;
+  --sub: #86909C;
+  --line: #E5E6EB;
+  --brand-primary: #E86318;
+  --brand-dark: #C2410C;
+  --bg-page: #FDF8F3;
+  --text-primary: #2B1B12;
+  --text-secondary: #6E5648;
+  --text-muted: #9C8476;
+  --border-line: #F1E6DC;
+  --bg-card: #FFFFFF;
+  --price-red: #EE0A24;
+  --warn-orange: #FF8917;
+  --brand-start: #F4664A;
+  --card: #FFFFFF;
+  --h5-brand: #E8432E;
+  --h5-brand-start: #F4664A;
+  --h5-brand-soft: #FDEDEA;
+  --h5-brand-border: #F7C6BE;
+  --h5-gold: #F7B500;
+  --h5-text: #1F2329;
+  --h5-text2: #4E5969;
+  --h5-sub: #86909C;
+  --h5-line: #E5E6EB;
+  --h5-bg: #F2F3F5;
+  --h5-surface: #F7F8FA;
+  --h5-card: #FFFFFF;
+  --h5-success: #00A870;
+  --h5-success-soft: #E8FFF3;
+  --h5-warn: #D25F00;
+  --h5-warn-soft: #FFF8E6;
+  --warn: #D25F00;
+  --warn-soft: #FFF8E6;
+}
+</style>
+</head>
+<body>
+  <div class="layout" data-name="Full Reduction Layout">
+    <div class="nav-l1" data-name="Primary Sidebar">
+      <div class="l1-logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="13" r="7.5" fill="#E86318"/><ellipse cx="14.6" cy="5.2" rx="2.8" ry="1.4" transform="rotate(-25 14.6 5.2)" fill="#FBBF24"/></svg></div>
+      <div class="l1-item">概况</div><div class="l1-item">商品</div><div class="l1-item">门店</div><div class="l1-item">库存</div><div class="l1-item">订单</div><div class="l1-item">核销</div><div class="l1-item">售后</div><div class="l1-item">会员</div><div class="l1-item active">营销</div><div class="l1-item">设置</div>
+    </div>
+    <div class="nav-l2" data-name="Secondary Sidebar">
+      <div class="l2-title">营销中心</div>
+      <div class="l2-item">优惠券</div>
+      <div class="l2-item active">满减活动</div>
+    </div>
+    <div class="main-wrap">
+      <div class="topbar" data-name="Top Bar">
+        <div style="font-size:15px;font-weight:700;">满减活动列表与新建</div>
+        <div style="display:flex;align-items:center;gap:14px;font-size:12px;color:var(--text-2);">
+          <span style="padding:4px 10px;background:#F7F8FA;border:1px solid var(--border);border-radius:5px;color:var(--text);font-weight:600;">总部（全部门店）▾</span>
+          <span>橘子蛋糕 · 老板-陈思远</span>
+        </div>
+      </div>
+
+      <div class="rule-banner" data-name="Rule Notice Banner">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" fill="#155BD4"/><path d="M12 10v6" stroke="#fff" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="7.2" r="1.1" fill="#fff"/></svg>
+        <span><strong>叠加规则：</strong>同一商品同一时间仅参与一个满减活动，可与 1 张优惠券及积分叠加（计价顺序：商品价 → 满减 → 优惠券 → 积分 → 运费）。</span>
+      </div>
+
+      <div class="content">
+        <div class="card" data-name="Full Reduction Table">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <div style="font-size:15px;font-weight:700;">全部满减活动 (3)</div>
+              <span style="font-size:12px;color:var(--text-3);">按阶梯自动命中最高档位</span>
+            </div>
+            <div class="btn-pri">+ 新建满减活动</div>
+          </div>
+
+          <table>
+            <thead>
+              <tr>
+                <th>活动名称</th>
+                <th>阶梯规则</th>
+                <th>适用门店</th>
+                <th>适用商品</th>
+                <th>活动时间</th>
+                <th>状态</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr style="background:#FAFCFF;">
+                <td>
+                  <strong>冬日烘焙满额立减</strong>
+                  <div style="font-size:11px;color:#969799;margin-top:2px;">ID: FR20261201</div>
+                </td>
+                <td>
+                  <span class="tier-chip">满 100 减 15</span>
+                  <span class="tier-chip">满 200 减 35</span>
+                  <span class="tier-chip">满 300 减 60</span>
+                </td>
+                <td style="white-space:nowrap;">全部 3 家门店</td>
+                <td>全部商品</td>
+                <td style="color:#646566;line-height:17px;white-space:nowrap;">12-10 00:00<br/>至 12-31 23:59</td>
+                <td><span class="el-tag">进行中</span></td>
+                <td style="color:#155BD4;font-weight:600;white-space:nowrap;">编辑 · 停用</td>
+              </tr>
+              <tr>
+                <td>
+                  <strong>门店下午茶切块满减</strong>
+                  <div style="font-size:11px;color:#969799;margin-top:2px;">ID: FR20261208</div>
+                </td>
+                <td>
+                  <span class="tier-chip">满 68 减 10</span>
+                  <span class="tier-chip">满 128 减 22</span>
+                </td>
+                <td>静安寺 / 新天地</td>
+                <td>切块蛋糕、面包甜点</td>
+                <td style="color:#646566;line-height:17px;white-space:nowrap;">12-12 10:00<br/>至 12-25 22:00</td>
+                <td><span class="el-tag">进行中</span></td>
+                <td style="color:#155BD4;font-weight:600;white-space:nowrap;">编辑 · 停用</td>
+              </tr>
+              <tr>
+                <td>
+                  <strong>双十一周年庆全场满减</strong>
+                  <div style="font-size:11px;color:#969799;margin-top:2px;">ID: FR20261101</div>
+                </td>
+                <td>
+                  <span class="tier-chip" style="background:#F2F3F5;color:#86909C;">满 150 减 25</span>
+                  <span class="tier-chip" style="background:#F2F3F5;color:#86909C;">满 280 减 55</span>
+                </td>
+                <td style="white-space:nowrap;">全部 3 家门店</td>
+                <td>全部商品</td>
+                <td style="color:#969799;line-height:17px;white-space:nowrap;">11-01 00:00<br/>至 11-15 23:59</td>
+                <td><span class="el-tag-gray">已停用</span></td>
+                <td style="color:#155BD4;font-weight:600;white-space:nowrap;">编辑 · 启用</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="drawer" data-name="Create Full Reduction Drawer">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;border-bottom:1px solid var(--border);margin-bottom:12px;">
+            <div style="font-size:15px;font-weight:700;">新建满减活动（el-drawer）</div>
+            <div style="color:#969799;font-size:16px;">×</div>
+          </div>
+
+          <div class="f-item">
+            <div class="f-label">* 活动名称</div>
+            <div class="f-in">圣诞暖冬蛋糕满额立减</div>
+          </div>
+
+          <div class="f-item">
+            <div class="f-label">* 阶梯配置（按满足条件自动匹配最高一档）</div>
+            <div class="tier-box">
+              <div class="tier-row">
+                <span class="tier-badge">档位 1</span>
+                <span>满</span><div class="tier-num">100.00</div><span>元，减</span><div class="tier-num">15.00</div><span>元</span>
+                <span class="tier-del">删除</span>
+              </div>
+              <div class="tier-row">
+                <span class="tier-badge">档位 2</span>
+                <span>满</span><div class="tier-num">200.00</div><span>元，减</span><div class="tier-num">35.00</div><span>元</span>
+                <span class="tier-del">删除</span>
+              </div>
+              <div class="btn-add-tier">+ 添加满减档位（最多 5 档）</div>
+            </div>
+          </div>
+
+          <div class="f-item">
+            <div class="f-label">* 适用门店</div>
+            <div class="radio-line">
+              <span class="radio-on">● 全部门店（3家）</span>
+              <span style="color:var(--text-2);">○ 指定门店</span>
+            </div>
+          </div>
+
+          <div class="f-item">
+            <div class="f-label">* 适用商品</div>
+            <div class="radio-line">
+              <span style="color:var(--text-2);">○ 全部商品</span>
+              <span class="radio-on">● 指定商品 / 分类</span>
+            </div>
+            <div class="f-in"><span>已选：生日蛋糕、慕斯、手工千层（共 18 款）</span><span>▾</span></div>
+          </div>
+
+          <div class="f-item">
+            <div class="f-label">* 活动起止时间</div>
+            <div class="f-in"><span>2026-12-16 00:00:00 &nbsp;至&nbsp; 2026-12-31 23:59:59</span><span>▾</span></div>
+          </div>
+
+          <div style="display:flex;justify-content:flex-end;gap:10px;padding-top:12px;border-top:1px solid var(--border);margin-top:8px;">
+            <div class="btn-def">取消</div>
+            <div class="btn-pri">发布活动</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="flow-bar" data-name="Flow Spec">
+    <div class="flow-title">跳转关系 · 13b 满减活动列表与新建</div>
+    <div>与「13 优惠券列表与新建」同属营销中心｜发布后自动作用于 C 端「04 购物车」与「05 确认订单」第 2 步（满减）</div>
+  </div>
+</body>
+</html>

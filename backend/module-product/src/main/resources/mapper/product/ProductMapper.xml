@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 商品（prd_product，总部商品 + 门店副本）。merchant_id 条件由多租户插件自动加，这里不写。 -->
+<mapper namespace="com.chainstore.product.mapper.ProductMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.product.model.Product">
+        <id column="id" property="id"/>
+        <result column="merchant_id" property="merchantId"/>
+        <result column="owner_type" property="ownerType"/>
+        <result column="location_id" property="locationId"/>
+        <result column="source_product_id" property="sourceProductId"/>
+        <result column="category_id" property="categoryId"/>
+        <result column="title" property="title"/>
+        <result column="subtitle" property="subtitle"/>
+        <result column="main_image_key" property="mainImageKey"/>
+        <result column="image_keys" property="imageKeys"/>
+        <result column="detail_html" property="detailHtml"/>
+        <result column="fulfillment_type" property="fulfillmentType"/>
+        <result column="presale_lead_minutes" property="presaleLeadMinutes"/>
+        <result column="seven_day_return" property="sevenDayReturn"/>
+        <result column="freight_template_id" property="freightTemplateId"/>
+        <result column="status" property="status"/>
+        <result column="sort" property="sort"/>
+        <result column="content_version" property="contentVersion"/>
+        <result column="deleted" property="deleted"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, merchant_id, owner_type, location_id, source_product_id, category_id, title, subtitle, main_image_key, image_keys,
+        detail_html, fulfillment_type, presale_lead_minutes, seven_day_return, freight_template_id, status, sort,
+        content_version, deleted, created_at, updated_at, created_by, updated_by
+    </sql>
+
+    <!-- 同上，带表别名 p -->
+    <sql id="Prefixed_Column_List">
+        p.id, p.merchant_id, p.owner_type, p.location_id, p.source_product_id, p.category_id, p.title, p.subtitle,
+        p.main_image_key, p.image_keys, p.detail_html, p.fulfillment_type, p.presale_lead_minutes, p.seven_day_return,
+        p.freight_template_id, p.status, p.sort, p.content_version, p.deleted, p.created_at, p.updated_at, p.created_by,
+        p.updated_by
+    </sql>
+
+    <select id="selectHqPage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM prd_product
+        WHERE owner_type = 'HQ' AND deleted = 0
+        <if test="keyword != null and keyword != ''">AND title LIKE CONCAT('%', #{keyword}, '%')</if>
+        <if test="categoryIds != null">
+            AND category_id IN
+            <foreach collection="categoryIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+        </if>
+        <if test="status != null">AND status = #{status}</if>
+    </select>
+
+    <select id="countHq" resultType="long">
+        SELECT COUNT(*) FROM prd_product WHERE owner_type = 'HQ' AND deleted = 0
+    </select>
+
+    <select id="countHqGroupByCategory" resultType="com.chainstore.product.bo.CategoryCountBO">
+        SELECT category_id AS categoryId, COUNT(*) AS productCount FROM prd_product
+        WHERE owner_type = 'HQ' AND deleted = 0
+        GROUP BY category_id
+    </select>
+
+    <select id="countHqByCategory" resultType="long">
+        SELECT COUNT(*) FROM prd_product WHERE owner_type = 'HQ' AND deleted = 0 AND category_id = #{categoryId}
+    </select>
+
+    <update id="updateHqStatus">
+        UPDATE prd_product SET status = #{status}
+        WHERE owner_type = 'HQ' AND deleted = 0 AND status &lt;&gt; #{status} AND id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </update>
+
+    <select id="countHqUsingFreightTemplate" resultType="long">
+        SELECT COUNT(DISTINCT IF(owner_type = 'HQ', id, source_product_id)) FROM prd_product
+        WHERE freight_template_id = #{templateId} AND deleted = 0
+    </select>
+
+    <!-- hqId：总部商品为自身 ID，副本为来源商品 ID -->
+    <sql id="Hq_Id">
+        <choose>
+            <when test="ownerType.name() == 'HQ'">p.id</when>
+            <otherwise>p.source_product_id</otherwise>
+        </choose>
+    </sql>
+
+    <select id="selectOnSalePage" resultMap="BaseResultMap">
+        SELECT <include refid="Prefixed_Column_List"/> FROM prd_product p
+        <if test="ownerType.name() == 'BRANCH'">
+            JOIN prd_product h ON h.id = p.source_product_id AND h.owner_type = 'HQ' AND h.status = 'ON_SALE' AND h.deleted = 0
+        </if>
+        WHERE p.owner_type = #{ownerType} AND p.location_id = #{locationId} AND p.status = 'ON_SALE' AND p.deleted = 0
+        AND EXISTS (SELECT 1 FROM prd_sku s WHERE s.product_id = p.id AND s.status = 'ACTIVE' AND s.deleted = 0)
+        <if test="categoryIds != null">
+            AND p.category_id IN
+            <foreach collection="categoryIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+        </if>
+        <if test="cursorSort != null and cursorHqId != null">
+            AND (p.sort &gt; #{cursorSort} OR (p.sort = #{cursorSort} AND <include refid="Hq_Id"/> &lt; #{cursorHqId}))
+        </if>
+        ORDER BY p.sort ASC, <include refid="Hq_Id"/> DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectByHqIds" resultMap="BaseResultMap">
+        SELECT <include refid="Prefixed_Column_List"/> FROM prd_product p
+        WHERE p.owner_type = #{ownerType} AND p.location_id = #{locationId} AND p.deleted = 0
+        AND <include refid="Hq_Id"/> IN
+        <foreach collection="hqProductIds" item="hid" open="(" separator="," close=")">#{hid}</foreach>
+    </select>
+</mapper>

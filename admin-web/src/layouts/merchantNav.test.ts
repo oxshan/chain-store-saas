@@ -6,7 +6,7 @@ import type { MeContext } from '@/types/merchantAuth'
 // 与后端 Permission 的角色映射一致（节选）
 const MANAGER = new Set(['dashboard:view', 'store:view', 'staff:view', 'staff:manage', 'member:view', 'marketing:view', 'shop-settings:view'])
 const CLERK = new Set(['dashboard:view', 'store:view', 'order:view', 'pickup:verify'])
-const OWNER = new Set([...MANAGER, 'store:edit', 'shop-settings:edit', 'member:adjust-points', 'marketing:edit'])
+const OWNER = new Set([...MANAGER, 'store:edit', 'product:edit', 'shop-settings:edit', 'member:adjust-points', 'marketing:edit'])
 
 const labels = (can: Set<string>) => visibleNav(MERCHANT_NAV, (p) => can.has(p)).map((g) => [g.label, g.items.map((i) => i.label)])
 
@@ -14,6 +14,7 @@ describe('visibleNav', () => {
   it('shows everything implemented to the owner', () => {
     expect(labels(OWNER)).toEqual([
       ['概况', ['经营概况']],
+      ['商品', ['商品列表', '商品分类']],
       ['门店', ['门店列表', '仓库管理']],
       ['员工', ['员工管理']],
       ['会员', ['会员列表']],
@@ -41,6 +42,7 @@ describe('visibleNav', () => {
 
   it('maps routes to permissions', () => {
     expect(permissionOfRoute(MERCHANT_NAV, 'merchant-staff')).toBe('staff:view')
+    expect(permissionOfRoute(MERCHANT_NAV, 'merchant-product-edit')).toBe('product:edit')
     expect(permissionOfRoute(MERCHANT_NAV, 'merchant-password')).toBeUndefined()
     expect(permissionOfRoute(MERCHANT_NAV, 'nope')).toBeUndefined()
   })

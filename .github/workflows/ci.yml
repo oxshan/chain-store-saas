@@ -13,23 +13,93 @@ permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      mock_services: ${{ steps.filter.outputs.mock_services }}
+      admin_web: ${{ steps.filter.outputs.admin_web }}
+      mall_h5: ${{ steps.filter.outputs.mall_h5 }}
+      compose: ${{ steps.filter.outputs.compose }}
+    steps:
+      - if: github.event_name == 'pull_request'
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: filter
+        name: Detect changed paths
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          if [ "${EVENT_NAME}" != "pull_request" ]; then
+            {
+              echo "backend=true"
+              echo "mock_services=true"
+              echo "admin_web=true"
+              echo "mall_h5=true"
+              echo "compose=true"
+            } >> "$GITHUB_OUTPUT"
+            echo "Non-PR event (${EVENT_NAME}): running all checks."
+            exit 0
+          fi
+
+          changed_files="$(git -c core.quotepath=false diff --name-only "origin/${BASE_REF}...HEAD")"
+          echo "Changed files:"
+          echo "${changed_files}"
+
+          match() {
+            local pattern="$1"
+            if printf '%s\n' "${changed_files}" | grep -Eq "${pattern}"; then
+              echo "true"
+            else
+              echo "false"
+            fi
+          }
+
+          backend="$(match '^(backend/|mock-services/|docs/architecture/data-model\.md$|\.github/workflows/ci\.yml$)')"
+          mock_services="$(match '^(mock-services/|\.github/workflows/ci\.yml$)')"
+          admin_web="$(match '^(admin-web/|\.github/workflows/ci\.yml$)')"
+          mall_h5="$(match '^(mall-h5/|\.github/workflows/ci\.yml$)')"
+          compose="$(match '^(deploy/|\.github/workflows/ci\.yml$)')"
+
+          {
+            echo "backend=${backend}"
+            echo "mock_services=${mock_services}"
+            echo "admin_web=${admin_web}"
+            echo "mall_h5=${mall_h5}"
+            echo "compose=${compose}"
+          } >> "$GITHUB_OUTPUT"
+
+          echo "Filter results: backend=${backend}, mock_services=${mock_services}, admin_web=${admin_web}, mall_h5=${mall_h5}, compose=${compose}"
+
   backend:
     name: backend (mvn verify)
+    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Skip (no relevant changes)
+        if: needs.changes.outputs.backend != 'true'
+        run: echo "No relevant changes; skipped."
+      - if: needs.changes.outputs.backend == 'true'
+        uses: actions/checkout@v4
+      - if: needs.changes.outputs.backend == 'true'
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '25'
           cache: maven
       # 集成测试用 Testcontainers 起 MySQL、Redis、RocketMQ（runner 自带 Docker）
       - name: mvn verify
+        if: needs.changes.outputs.backend == 'true'
         working-directory: backend
         run: ./mvnw -B -ntp verify
       - name: Upload test reports
-        if: failure()
+        if: failure() && needs.changes.outputs.backend == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: backend-surefire-reports
@@ -38,52 +108,81 @@ jobs:
 
   mock-services:
     name: mock-services (mvn verify)
+    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - name: Skip (no relevant changes)
+        if: needs.changes.outputs.mock_services != 'true'
+        run: echo "No relevant changes; skipped."
+      - if: needs.changes.outputs.mock_services == 'true'
+        uses: actions/checkout@v4
+      - if: needs.changes.outputs.mock_services == 'true'
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '25'
           cache: maven
       - name: mvn verify
+        if: needs.changes.outputs.mock_services == 'true'
         working-directory: mock-services
         run: ./mvnw -B -ntp verify
 
   frontend:
     name: ${{ matrix.app }} (lint + test + build)
+    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        app: [admin-web, mall-h5]
+        include:
+          - app: admin-web
+            change_key: admin_web
+          - app: mall-h5
+            change_key: mall_h5
     defaults:
       run:
         working-directory: ${{ matrix.app }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - name: Skip (no relevant changes)
+        if: needs.changes.outputs[matrix.change_key] != 'true'
+        working-directory: .
+        run: echo "No relevant changes; skipped."
+      - if: needs.changes.outputs[matrix.change_key] == 'true'
+        uses: actions/checkout@v4
+      - if: needs.changes.outputs[matrix.change_key] == 'true'
+        uses: pnpm/action-setup@v4
         with:
           package_json_file: ${{ matrix.app }}/package.json
-      - uses: actions/setup-node@v4
+      - if: needs.changes.outputs[matrix.change_key] == 'true'
+        uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: pnpm
           cache-dependency-path: ${{ matrix.app }}/pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm test
-      - run: pnpm build
+      - if: needs.changes.outputs[matrix.change_key] == 'true'
+        run: pnpm install --frozen-lockfile
+      - if: needs.changes.outputs[matrix.change_key] == 'true'
+        run: pnpm lint
+      - if: needs.changes.outputs[matrix.change_key] == 'true'
+        run: pnpm test
+      - if: needs.changes.outputs[matrix.change_key] == 'true'
+        run: pnpm build
 
   compose:
     name: docker-compose config
+    needs: changes
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
+      - name: Skip (no relevant changes)
+        if: needs.changes.outputs.compose != 'true'
+        run: echo "No relevant changes; skipped."
+      - if: needs.changes.outputs.compose == 'true'
+        uses: actions/checkout@v4
       - name: Validate compose file
+        if: needs.changes.outputs.compose == 'true'
         working-directory: deploy
         run: |
           cp .env.example .env

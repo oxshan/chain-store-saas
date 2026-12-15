@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 商户配置（plat_merchant_setting，平台级表，主键 = merchant_id）。 -->
+<mapper namespace="com.chainstore.platform.internal.MerchantSettingMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.platform.internal.MerchantSetting">
+        <id column="merchant_id" property="merchantId"/>
+        <result column="unpaid_cancel_minutes" property="unpaidCancelMinutes"/>
+        <result column="auto_confirm_days" property="autoConfirmDays"/>
+        <result column="points_earn_per_yuan" property="pointsEarnPerYuan"/>
+        <result column="points_per_yuan" property="pointsPerYuan"/>
+        <result column="points_max_deduct_ratio" property="pointsMaxDeductRatio"/>
+        <result column="after_sale_days" property="afterSaleDays"/>
+        <result column="pickup_overdue_days" property="pickupOverdueDays"/>
+        <result column="signed_auto_confirm_days" property="signedAutoConfirmDays"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        merchant_id, unpaid_cancel_minutes, auto_confirm_days, points_earn_per_yuan, points_per_yuan,
+        points_max_deduct_ratio, after_sale_days, pickup_overdue_days, signed_auto_confirm_days,
+        created_at, updated_at, created_by, updated_by
+    </sql>
+
+    <!-- 并发补建默认配置：已有记录时不修改任何字段，同时持有 X 锁避免 S 锁升级死锁 -->
+    <insert id="insertDefaultIfAbsent" parameterType="com.chainstore.platform.internal.MerchantSetting">
+        INSERT INTO plat_merchant_setting (
+            merchant_id, unpaid_cancel_minutes, auto_confirm_days, points_earn_per_yuan, points_per_yuan,
+            points_max_deduct_ratio, after_sale_days, pickup_overdue_days, signed_auto_confirm_days,
+            created_at, updated_at, created_by, updated_by
+        ) VALUES (
+            #{merchantId}, #{unpaidCancelMinutes}, #{autoConfirmDays}, #{pointsEarnPerYuan}, #{pointsPerYuan},
+            #{pointsMaxDeductRatio}, #{afterSaleDays}, #{pickupOverdueDays}, #{signedAutoConfirmDays},
+            #{createdAt}, #{updatedAt}, #{createdBy}, #{updatedBy}
+        )
+        ON DUPLICATE KEY UPDATE merchant_id = merchant_id
+    </insert>
+
+    <!-- 当前读（FOR SHARE）：并发补建后读胜出方已提交的行，不受事务快照影响 -->
+    <select id="selectByIdForShare" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM plat_merchant_setting
+        WHERE merchant_id = #{merchantId}
+        FOR SHARE
+    </select>
+</mapper>

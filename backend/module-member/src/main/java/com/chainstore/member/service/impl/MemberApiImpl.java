@@ -1,11 +1,14 @@
 package com.chainstore.member.service.impl;
 
+import com.chainstore.auth.api.CustomerApi;
+import com.chainstore.auth.api.dto.CustomerBriefDTO;
 import com.chainstore.common.tenant.MerchantContext;
 import com.chainstore.member.api.MemberApi;
 import com.chainstore.member.mapper.MemberMapper;
 import com.chainstore.member.model.Member;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,10 +18,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class MemberApiImpl implements MemberApi {
 
     private final MemberMapper members;
+    private final CustomerApi customers;
     private final Clock clock;
 
-    public MemberApiImpl(MemberMapper members, Clock clock) {
+    public MemberApiImpl(MemberMapper members, CustomerApi customers, Clock clock) {
         this.members = members;
+        this.customers = customers;
         this.clock = clock;
     }
 
@@ -36,6 +41,7 @@ public class MemberApiImpl implements MemberApi {
         }
         Member member = new Member();
         member.setCustomerId(customerId);
+        member.setPhoneLast4(resolvePhoneLast4(customerId));
         member.setPointsBalance(0);
         member.setTotalPaidAmount(0L);
         member.setOrderCount(0);
@@ -51,5 +57,18 @@ public class MemberApiImpl implements MemberApi {
             }
             return winner.getId();
         }
+    }
+
+    private String resolvePhoneLast4(long customerId) {
+        CustomerBriefDTO brief = customers.findBriefs(List.of(customerId)).get(customerId);
+        if (brief == null || brief.getMaskedPhone() == null) {
+            return null;
+        }
+        String masked = brief.getMaskedPhone();
+        if (masked.length() < 4) {
+            return null;
+        }
+        String tail = masked.substring(masked.length() - 4);
+        return tail.matches("\\d{4}") ? tail : null;
     }
 }

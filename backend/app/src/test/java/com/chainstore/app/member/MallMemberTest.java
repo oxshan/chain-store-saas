@@ -72,6 +72,8 @@ class MallMemberTest extends CustomerTestSupport {
 
         deliverLoginEvents(session.customerId());
         long inA = memberId(A, session.customerId());
+        assertThat(jdbc.sql("SELECT phone_last4 FROM mbr_member WHERE id = ?").param(inA).query(String.class).single())
+                .isEqualTo(phone.substring(phone.length() - 4));
         mvc.perform(get(mall(shopA, "/me/member")).header("Authorization", session.bearer()))
                 .andExpect(jsonPath("$.data.id").value(Long.toString(inA)))
                 .andExpect(jsonPath("$.data.pointsBalance").value(0))

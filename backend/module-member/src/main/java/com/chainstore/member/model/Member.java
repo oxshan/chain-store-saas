@@ -14,6 +14,8 @@ import lombok.EqualsAndHashCode;
 public class Member extends MerchantEntity {
 
     private Long customerId;
+    /** 手机号后四位（冗余自 auth_customer.phone，供后台按后四位走索引筛选） */
+    private String phoneLast4;
     private Integer pointsBalance;
     /** 累计实付（分） */
     private Long totalPaidAmount;

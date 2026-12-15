@@ -16,7 +16,6 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.regex.Pattern;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 
 /** 商户信息查询：给其他模块（{@link MerchantApi}、{@link MerchantSettingApi}、{@link MerchantInfoApi}）和本模块的访问校验用。 */
@@ -58,19 +57,22 @@ class MerchantDirectory implements MerchantApi, MerchantSettingApi {
         return merchant.getStatus() == MerchantStatus.ACTIVE && !isPlanExpired(merchant);
     }
 
-    /** 商户配置行；审核通过时创建，缺失时按默认值补建。 */
+    /**
+     * 商户配置行；审核通过时创建，缺失时按默认值补建。
+     * 并发补建使用 {@code INSERT ... ON DUPLICATE KEY UPDATE} + 当前读（FOR SHARE），
+     * 既避免调用方事务的读快照返回 null，也避免普通 INSERT 撞主键留 S 锁后死锁或 REQUIRES_NEW 耗尽连接池。
+     */
     MerchantSetting settingOf(long merchantId) {
         MerchantSetting setting = settings.selectById(merchantId);
-        if (setting == null) {
-            MerchantSetting created = defaultSetting(merchantId);
-            try {
-                settings.insert(created);
-            } catch (DuplicateKeyException e) {
-                // 并发补建：主键兜底，读先写入的那条
-            }
-            setting = settings.selectById(merchantId);
+        if (setting != null) {
+            return setting;
         }
-        return setting;
+        MerchantSetting created = defaultSetting(merchantId);
+        LocalDateTime now = LocalDateTime.now(clock);
+        created.setCreatedAt(now);
+        created.setUpdatedAt(now);
+        settings.insertDefaultIfAbsent(created);
+        return settings.selectByIdForShare(merchantId);
     }
 
     /** data-model「M0」plat_merchant_setting 的默认值。 */

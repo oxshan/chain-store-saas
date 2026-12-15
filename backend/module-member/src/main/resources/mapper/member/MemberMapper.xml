@@ -7,6 +7,7 @@
         <id column="id" property="id"/>
         <result column="merchant_id" property="merchantId"/>
         <result column="customer_id" property="customerId"/>
+        <result column="phone_last4" property="phoneLast4"/>
         <result column="points_balance" property="pointsBalance"/>
         <result column="total_paid_amount" property="totalPaidAmount"/>
         <result column="order_count" property="orderCount"/>
@@ -20,7 +21,7 @@
     </resultMap>
 
     <sql id="Base_Column_List">
-        id, merchant_id, customer_id, points_balance, total_paid_amount, order_count, joined_at, last_order_at, version,
+        id, merchant_id, customer_id, phone_last4, points_balance, total_paid_amount, order_count, joined_at, last_order_at, version,
         created_at, updated_at, created_by, updated_by
     </sql>
 
@@ -43,6 +44,7 @@
                 customer_id IN
                 <foreach collection="customerIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
             </if>
+            <if test="phoneLast4 != null">AND phone_last4 = #{phoneLast4}</if>
             <if test="joinedFrom != null">AND joined_at &gt;= #{joinedFrom}</if>
             <if test="joinedBefore != null">AND joined_at &lt; #{joinedBefore}</if>
         </where>

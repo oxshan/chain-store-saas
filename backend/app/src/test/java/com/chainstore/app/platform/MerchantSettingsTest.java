@@ -27,7 +27,9 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 
 /** 商户后台的店铺设置：读写、库存模式只能设置一次、角色限制、商户隔离。 */
@@ -41,6 +43,8 @@ class MerchantSettingsTest extends PlatformTestSupport {
     MerchantSettingApi settingApi;
     @Autowired
     MerchantInfoApi infoApi;
+    @Autowired
+    TransactionTemplate tx;
 
     /** 模块间调用的方式：在某个商户的上下文里读当前商户的设置。 */
     private MerchantSettings settingsOf(long merchantId) {
@@ -244,6 +248,41 @@ class MerchantSettingsTest extends PlatformTestSupport {
             assertThat(merchantRow(A)).containsEntry("inventory_mode_locked", true);
         } finally {
             pool.shutdownNow();
+        }
+    }
+
+    @Test
+    @Timeout(60)
+    void concurrentSettingOfInsideTransactionsNeverReturnsNull() throws Exception {
+        MerchantSettings expected = new MerchantSettings(15, 7, 1, 100, 50, 7, 0, 3, false, false, InventoryMode.PER_STORE, false);
+        int threads = 16;
+        for (int round = 0; round < 3; round++) {
+            jdbc.sql("DELETE FROM plat_merchant_setting WHERE merchant_id = ?").param(A).update();
+            ExecutorService pool = Executors.newFixedThreadPool(threads);
+            CountDownLatch ready = new CountDownLatch(threads);
+            CountDownLatch start = new CountDownLatch(1);
+            try {
+                List<Future<MerchantSettings>> futures = new ArrayList<>();
+                for (int i = 0; i < threads; i++) {
+                    futures.add(pool.submit(() -> {
+                        ready.countDown();
+                        start.await(10, TimeUnit.SECONDS);
+                        // 在调用方事务里触发并发补建：current() 会先查 plat_merchant 建立 REPEATABLE READ 快照，再进 settingOf
+                        return MerchantContext.callAs(A, () -> tx.execute(status -> settingApi.current()));
+                    }));
+                }
+                assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue();
+                start.countDown();
+                for (Future<MerchantSettings> future : futures) {
+                    assertThat(future.get(30, TimeUnit.SECONDS)).isEqualTo(expected);
+                }
+            } finally {
+                start.countDown();
+                pool.shutdownNow();
+                pool.awaitTermination(10, TimeUnit.SECONDS);
+            }
+            assertThat(jdbc.sql("SELECT COUNT(*) FROM plat_merchant_setting WHERE merchant_id = ?").param(A)
+                    .query(Long.class).single()).isEqualTo(1L);
         }
     }
 

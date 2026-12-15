@@ -144,6 +144,41 @@ class MemberAdminApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$.data.list[0].id").value(Long.toString(linInA)));
         mvc.perform(get(BASE).param("sort", "customer_id,desc").header("Authorization", token))
                 .andExpect(jsonPath("$.code").value(100005));
+
+        // phone_last4 已在入会时冗余写入本表
+        assertThat(jdbc.sql("SELECT phone_last4 FROM mbr_member WHERE id = ?").param(linInA).query(String.class).single())
+                .isEqualTo("8821");
+        assertThat(jdbc.sql("SELECT phone_last4 FROM mbr_member WHERE id = ?").param(zhouInA).query(String.class).single())
+                .isEqualTo("2010");
+        assertThat(jdbc.sql("SELECT phone_last4 FROM mbr_member WHERE id = ?").param(suInA).query(String.class).single())
+                .isEqualTo("8821");
+    }
+
+    @Test
+    void phoneSuffixFilterQueriesMemberTableDirectlyWithMerchantIsolation() throws Exception {
+        // 构造一个只存在于 mbr_member.phone_last4 的后缀值（不依赖 auth_customer 后缀扫描），验证直接查本表
+        jdbc.sql("UPDATE mbr_member SET phone_last4 = '7799' WHERE id = ?").param(suInA).update();
+        // 商户 B 也放一条相同 phone_last4，验证按后四位筛选严格按商户隔离
+        jdbc.sql("UPDATE mbr_member SET phone_last4 = '7799' WHERE id = ?").param(linInB).update();
+
+        mvc.perform(get(BASE).param("phone", "7799").header("Authorization", merchantToken(A)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.list[0].id").value(Long.toString(suInA)));
+
+        mvc.perform(get(BASE).param("phone", "7799").header("Authorization", merchantToken(B)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.total").value(1))
+                .andExpect(jsonPath("$.data.list[0].id").value(Long.toString(linInB)));
+
+        // 商户 B 查商户 A 独有的后四位：查不到
+        mvc.perform(get(BASE).param("phone", "2010").header("Authorization", merchantToken(B)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.total").value(0))
+                .andExpect(jsonPath("$.data.list.length()").value(0));
     }
 
     @Test

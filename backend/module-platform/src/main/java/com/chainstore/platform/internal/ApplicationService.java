@@ -100,6 +100,7 @@ class ApplicationService {
         if (objectStorage == null) {
             throw new BizException(PlatformErrorCode.STORAGE_UNAVAILABLE);
         }
+        // 粗粒度的上限，防止被刷：经过反向代理时 clientIp 是代理的地址，相当于全站每小时 300 次
         if (!limiter.tryAcquire("plat:apply:upload:" + clientIp, 300, Duration.ofHours(1))) {
             throw new BizException(PlatformErrorCode.TOO_MANY_REQUESTS);
         }

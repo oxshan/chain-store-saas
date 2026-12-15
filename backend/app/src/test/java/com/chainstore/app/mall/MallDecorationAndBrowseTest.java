@@ -37,9 +37,9 @@ class MallDecorationAndBrowseTest extends IntegrationTest {
     private static final long MERCHANT_B = 59102L;
     private static final long MERCHANT_SUSPENDED = 59103L;
 
-    private static final long STORE_A_NEAR = 910101L;
-    private static final long STORE_A_FAR = 910102L;
-    private static final long STORE_A_NO_COORD = 910103L;
+    private static final long STORE_A_NEAR = 59101001L;
+    private static final long STORE_A_FAR = 59101002L;
+    private static final long STORE_A_NO_COORD = 59101003L;
 
     @Autowired
     JdbcClient jdbc;
@@ -364,7 +364,7 @@ class MallDecorationAndBrowseTest extends IntegrationTest {
         jdbc.sql("UPDATE store_location SET pickup_enabled = 0 WHERE id = ?").param(STORE_A_FAR).update();
         jdbc.sql("""
                 INSERT INTO store_location (id, merchant_id, type, is_hq_warehouse, name, code, status, created_at, updated_at)
-                VALUES (910104, ?, 'WAREHOUSE', 1, '总部仓', 'HQ', 'ACTIVE', NOW(3), NOW(3))
+                VALUES (59101004, ?, 'WAREHOUSE', 1, '总部仓', 'HQ', 'ACTIVE', NOW(3), NOW(3))
                 """).param(MERCHANT_A).update();
         String base = "/api/mall/v1/" + shopCode(MERCHANT_A);
         mvc.perform(get(base + "/shop")).andExpect(jsonPath("$.data.setupCompleted").value(true));

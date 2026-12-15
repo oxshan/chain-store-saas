@@ -52,7 +52,10 @@ class ModuleBoundaryTest {
         // 新增模块时必须同时：建 Maven 模块、加进 app 的依赖、在 ModuleRules 里登记表前缀
         for (String module : ModuleRules.MODULE_TABLE_PREFIX.keySet()) {
             assertThat(production.containPackage(ROOT + "." + module + ".api")).as(module + ".api 包").isTrue();
-            assertThat(production.containPackage(ROOT + "." + module + ".internal")).as(module + ".internal 包").isTrue();
+            // 实现代码：旧结构在 internal 包，CONVENTIONS 1.1 的新结构在 service 等包（旧模块的重构见 issue #33）
+            assertThat(production.containPackage(ROOT + "." + module + ".internal")
+                    || production.containPackage(ROOT + "." + module + ".service"))
+                    .as(module + " 的实现包（internal 或 service）").isTrue();
         }
         assertThat(ModuleRules.MODULE_TABLE_PREFIX.values()).doesNotHaveDuplicates().doesNotContain(ModuleRules.SHARED_PREFIX);
     }

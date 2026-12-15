@@ -52,6 +52,13 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/s/:shopCode/points',
+      name: 'points-ledger',
+      component: () => import('@/views/points/PointsLedger.vue'),
+      props: true,
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/s/:shopCode/unavailable',
       name: 'shop-unavailable',
       component: () => import('@/views/ShopUnavailable.vue'),

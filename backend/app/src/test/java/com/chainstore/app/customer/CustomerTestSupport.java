@@ -34,7 +34,7 @@ import tools.jackson.databind.json.JsonMapper;
  * 每个测试用自己随机生成的手机号、IP 和店铺，互不影响。
  */
 @Import(CustomerTestSupport.Config.class)
-abstract class CustomerTestSupport extends IntegrationTest {
+public abstract class CustomerTestSupport extends IntegrationTest {
 
     /** 记录发出去的短信；{@code failing = true} 时模拟通道故障。 */
     static final class RecordingSmsSender implements SmsSender {
@@ -152,7 +152,7 @@ abstract class CustomerTestSupport extends IntegrationTest {
 
     protected record Session(String token, long customerId) {
 
-        String bearer() {
+        public String bearer() {
             return "Bearer " + token;
         }
     }

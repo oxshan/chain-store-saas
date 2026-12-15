@@ -104,8 +104,9 @@ services:
         group() { sh mqadmin updateSubGroup -n rocketmq-namesrv:9876 -c DefaultCluster -g "$$1"; }
         topic foundation-demo
         group foundation-demo-consumer
-        # F4：顾客在店铺登录成功（会员模块 F8 订阅，届时在这里登记它的消费组）
+        # F4：顾客在店铺登录成功；F8 会员模块订阅做自动入会
         topic customer-logged-in-shop
+        group member-customer-logged-in-shop
     restart: "no"
 
   backend:

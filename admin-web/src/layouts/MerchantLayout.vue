@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { merchantApi } from '@/api/merchant'
 import { clearToken } from '@/api/session'
+import { planExpiredNotice } from '@/utils/format'
 
 // 商户后台的框架：左侧一级导航 + 二级菜单 + 顶栏。登录接入（F2）前沿用占位登录页的 token。
 const route = useRoute()
@@ -31,6 +33,13 @@ const groups: NavGroup[] = [
 ]
 
 const activeGroup = computed(() => groups.find((g) => g.items.some((i) => i.name === route.name)) ?? groups[0])
+
+// 套餐到期后仍可登录，顶部提示联系平台续期（issue #1）
+const planNotice = ref('')
+onMounted(async () => {
+  const shop = await merchantApi.shopStatus().catch(() => null)
+  planNotice.value = shop ? planExpiredNotice(shop) : ''
+})
 
 function go(name: string) {
   if (route.name !== name) {
@@ -80,6 +89,7 @@ function logout() {
         <span class="brand">商户后台</span>
         <el-button text @click="logout">退出登录</el-button>
       </header>
+      <el-alert v-if="planNotice" type="warning" :closable="false" show-icon :title="planNotice" />
       <main class="content">
         <router-view />
       </main>

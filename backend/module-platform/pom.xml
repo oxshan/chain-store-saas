@@ -18,7 +18,8 @@
             <groupId>com.chainstore</groupId>
             <artifactId>common</artifactId>
         </dependency>
-        <!-- 依赖其他业务模块时只能使用对方的 api 包（ArchUnit 强制，见 app 模块的 ModuleBoundaryTest） -->
+        <!-- 平台模块是最底层的业务模块，不依赖其他业务模块：其他模块实现 platform.api 里的扩展点
+             （MerchantOpenedListener 等）来参与商户开通，并可以反过来依赖本模块 -->
 
         <dependency>
             <groupId>org.springframework.boot</groupId>

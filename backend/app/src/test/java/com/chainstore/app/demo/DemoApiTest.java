@@ -274,9 +274,9 @@ class DemoApiTest extends IntegrationTest {
                 .andExpect(jsonPath("$.data.serverTime").value(org.hamcrest.Matchers.endsWith("+08:00")));
         mvc.perform(get("/api/platform/v1/demo/ping").header("Authorization", merchantToken(M)))
                 .andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/mall/v1/cake-shop/demo/ping"))
+        mvc.perform(get("/api/mall/v1/" + shopCode(M) + "/demo/ping"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.shopCode").value("cake-shop"))
+                .andExpect(jsonPath("$.data.shopCode").value(shopCode(M)))
                 .andExpect(jsonPath("$.data.userId").value(org.hamcrest.Matchers.nullValue()));
     }
 }

@@ -14,3 +14,18 @@ export function setToken(portal: Portal, token: string): void {
 export function clearToken(portal: Portal): void {
   localStorage.removeItem(key(portal))
 }
+
+// 平台管理员的展示信息（登录时保存，只用于页面右上角显示）
+const ADMIN_NAME_KEY = 'chainstore.platform.admin-name'
+
+export function getAdminName(): string {
+  return localStorage.getItem(ADMIN_NAME_KEY) ?? ''
+}
+
+export function setAdminName(name: string): void {
+  localStorage.setItem(ADMIN_NAME_KEY, name)
+}
+
+export function clearAdminName(): void {
+  localStorage.removeItem(ADMIN_NAME_KEY)
+}

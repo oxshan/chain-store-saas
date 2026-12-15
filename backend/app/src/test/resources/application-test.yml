@@ -2,10 +2,24 @@ chainstore:
   outbox:
     # 测试里手动调用投递器，不启动定时扫描
     enabled: false
+  storage:
+    # 预签名是本地计算，测试用假的密钥即可
+    endpoint: https://s3.test.invalid
+    region: cn-east-1
+    access-key: test-access-key
+    secret-key: test-secret-key
+    public-bucket: test-public
+    private-bucket: test-private
   sms:
     mock:
       # 集成测试用内存里的假通道（见 CustomerTestSupport）；这里只是让默认通道能装配
       app-secret: test-sms-mock-secret-0123456789
+  logistics:
+    kuaidi100:
+      # 只是让客户端能装配；对接物流模拟服务的端到端测试自己建客户端（见 LogisticsMockEndToEndTest）
+      customer: TESTCUSTOMER0123456789ABCDEF0123
+      key: testKey123456789
+      callback-salt: test-callback-salt-0123456789
   security:
     jwt:
       platform:

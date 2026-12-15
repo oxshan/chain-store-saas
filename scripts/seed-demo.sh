@@ -24,7 +24,8 @@ def require(condition, message):
 require(sys.argv[1:] in ([], ["--init"]), "只支持 --init 或无参数复跑，不接受目标地址")
 require(os.environ.get("SPRING_PROFILES_ACTIVE") == "dev", "必须显式设置 SPRING_PROFILES_ACTIVE=dev")
 for key in ("DOCKER_HOST", "DOCKER_CONTEXT", "COMPOSE_FILE", "COMPOSE_PROJECT_NAME", "BASE_URL",
-            "API_BASE_URL", "SMS_MOCK_URL", "MYSQL_HOST", "REDIS_HOST", "ROCKETMQ_ENDPOINTS"):
+            "API_BASE_URL", "DEMO_BASE_URL", "SEED_BASE_URL", "BACKEND_URL", "SMS_MOCK_URL", "MYSQL_HOST",
+            "REDIS_HOST", "ROCKETMQ_ENDPOINTS", "SPRING_DATASOURCE_URL", "SPRING_APPLICATION_JSON"):
     require(not os.environ.get(key), f"请移除外部目标设置 {key}")
 
 root = Path.cwd()
@@ -53,6 +54,7 @@ def save():
 
 
 def prepare():
+    require(not work.exists(), f"{work} 已存在，请无参数复跑")
     project = "f21-" + secrets.token_hex(10)
     print("准备独立 dev 项目", project)
     env = dict(clean_env, SPRING_PROFILES_ACTIVE="dev", PLATFORM_ADMIN_USERNAME="f21admin")
@@ -65,6 +67,7 @@ def prepare():
                                "deploy/docker-compose.yml", "config", "--format", "json", env=env))
     services = config["services"]
     del services["admin-web"]
+    services["backend"]["environment"]["BITIFUL_ENDPOINT"] = "http://127.0.0.1:1"
     config["networks"]["default"]["internal"] = True
     config["networks"]["web"] = {}
     for name, service in services.items():
@@ -87,11 +90,10 @@ def prepare():
             require(jar.is_file(), f"请先构建 {jar.name}")
             service.update(image="eclipse-temurin:25-jre", volumes=[f"{jar}:/app.jar:ro"],
                            command=["java", "-jar", "/app.jar"])
-    require(not work.exists(), f"{work} 已存在，请无参数复跑")
     work.mkdir(parents=True, mode=0o700)
     config_file.write_text(json.dumps(config))
     docker("compose", "--env-file", "/dev/null", "-p", project, "-f", str(config_file),
-           "up", "-d", "--no-build", "--pull", "never")
+           "up", "-d", "--no-build", "--pull", "never", "--wait", "--wait-timeout", "240")
     ids = docker("ps", "--no-trunc", "--filter", f"label=com.docker.compose.project={project}",
                  "--format", "{{.ID}}").splitlines()
     state.update(project=project, ids=ids, password=env["PLATFORM_ADMIN_PASSWORD"])
@@ -103,20 +105,33 @@ def check_instance():
     require(re.fullmatch("f21-[0-9a-f]{20}", project), "无效的项目标记")
     network = json.loads(docker("network", "inspect", project + "_default"))[0]
     ids = state["ids"]
-    require(network["Internal"] and set(network["Containers"]) == set(ids), "隔离网络成员变化")
+    require(network["Internal"] and set(network["Containers"]) == set(ids)
+            and all(re.fullmatch("[a-f0-9]{64}", item) for item in ids), "隔离网络成员变化")
     services = {}
     for item in json.loads(docker("inspect", *ids)):
         labels = item["Config"]["Labels"]
         require(labels["com.docker.compose.project"] == project and item["State"]["Running"],
                 "实例已更换或停止")
-        services[labels["com.docker.compose.service"]] = item
+        name = labels["com.docker.compose.service"]
+        expected = {project + "_default"}
+        if name in ("mall-h5", "mock-sms"):
+            expected.add(project + "_web")
+        require(set(item["NetworkSettings"]["Networks"]) == expected, f"{name} 网络不匹配")
+        services[name] = item
     for name, mount in (("mysql", "mysql-data"), ("redis", "redis-data"), ("rocketmq-broker", "rocketmq-store")):
         volumes = [entry["Name"] for entry in services[name]["Mounts"] if entry["Type"] == "volume"]
         require(project + "_" + mount in volumes, f"{name} 不是独立卷")
+    web = json.loads(docker("network", "inspect", project + "_web"))[0]
+    require(set(web["Containers"]) == {services[name]["Id"] for name in ("mock-sms", "mall-h5")},
+            "本地端口网络成员变化")
     backend = services["backend"]["Config"]
+    require(backend["Cmd"] == ["java", "-jar", "/app.jar"]
+            and "BACKEND_URL=http://backend:8080" in services["mall-h5"]["Config"]["Env"]
+            and "MYSQL_HOST=mysql" in services["mock-sms"]["Config"]["Env"], "服务目标异常")
     for setting in ("SPRING_PROFILES_ACTIVE=dev", "MYSQL_HOST=mysql", "REDIS_HOST=redis",
                     "ROCKETMQ_ENDPOINTS=rocketmq-broker:8081", "SMS_MOCK_URL=http://mock-sms:8092",
-                    "PLATFORM_ADMIN_USERNAME=f21admin"):
+                    "AMAP_URL=http://mock-map:8094", "WECHATPAY_BASE_URL=http://mock-wechatpay:8091",
+                    "KUAIDI100_URL=http://mock-logistics:8093", "PLATFORM_ADMIN_USERNAME=f21admin"):
         require(setting in backend["Env"], "后端 dev 配置与隔离实例不符")
 
     def port(name, target):
@@ -235,6 +250,8 @@ def onboard():
             "当前账号或库存模式不匹配")
     if not progress["inventoryModeLocked"]:
         merchant.call("/shop-setup/inventory-mode", dict(inventoryMode="PER_STORE"))
+    if not progress["expressEnabled"] and not progress["pickupEnabled"]:
+        merchant.call("/shop-setup/fulfillment", dict(expressEnabled=True, pickupEnabled=True), "PUT")
     return shop["shopCode"]
 
 
@@ -261,17 +278,160 @@ def stores():
     return result
 
 
-for attempt in range(90):
-    try:
-        mall.call("/logistics-companies")
-    except (OSError, RuntimeError):
-        time.sleep(2)
-        continue
-    break
-else:
-    sys.exit("后端未就绪，请检查专属实例后无参数复跑")
+catalog = {
+    "生日蛋糕": [("橘子云朵生日蛋糕", 16700), ("莓果花园生日蛋糕", 18700), ("榛子可可生日蛋糕", 20700)],
+    "慕斯": [("白桃乌龙慕斯", 5800), ("青柠酸奶慕斯", 4800)],
+    "千层": [("抹茶红豆千层", 8800), ("香草栗子千层", 9800)],
+    "切块": [("黑森林切块", 3300), ("海盐芝士切块", 2900)],
+    "面包": [("橙皮核桃欧包", 2600), ("北海道牛奶吐司", 3100), ("黄油海盐卷", 1100)],
+}
+
+
+def products():
+    freight = merchant.ensure("/freight-templates", dict(
+        name="橘子面包配送 · 满99包邮", chargeType="BY_PIECE", freeThresholdAmount=9900,
+        rules=[dict(regionCodes=[], isDefault=True, deliverable=True, firstUnit=1, firstFeeAmount=1000,
+                    additionalUnit=1, additionalFeeAmount=200)]))
+    categories = merchant.call("/categories")
+    existing = merchant.page("/hq-products")
+    entries, groups, ids = [], [], []
+    for sort, (name, items) in enumerate(catalog.items()):
+        category = merchant.ensure("/categories", dict(name=name, sort=sort), rows=categories)
+        entries.append(dict(categoryId=category["id"], name=name))
+        group = []
+        for title, price in items:
+            birthday = name == "生日蛋糕"
+            bread = name == "面包"
+            skus = [dict(price=price)]
+            options = []
+            if birthday:
+                skus = [dict(spec={"尺寸": size, "口味": flavor}, price=price + extra + fee)
+                        for size, extra in [("6寸", 0), ("8寸", 6000)]
+                        for flavor, fee in [("原味奶油", 0), ("海盐奶油", 1000)]]
+                options = [dict(name="蜡烛", type="SELECT", required=False, choices=["彩色蜡烛", "数字蜡烛"]),
+                           dict(name="生日牌", type="TEXT", required=False)]
+            product = merchant.ensure("/hq-products", dict(
+                title=title, categoryId=category["id"], sort=len(ids), sevenDayReturn=False,
+                detailHtml=f"<p>{title} · {'当日烘焙，常温保存' if bread else '取货后请冷藏，当日食用风味更佳'}。</p>",
+                fulfillmentType="BOTH" if bread else "PICKUP_ONLY", freightTemplateId=freight["id"] if bread else None,
+                presaleLeadMinutes=240 if birthday else 120 if name in ("慕斯", "千层") else 0,
+                skus=skus, options=options), key="title", rows=existing)
+            ids.append(product["id"])
+            group.append(product["id"])
+        groups.append(dict(title=name, hqProductIds=group))
+    if not merchant.call("/decoration/home")["publishedAt"]:
+        merchant.call("/decoration/home", dict(notice="生日蛋糕请提前 4 小时预订，门店自提 10:00–20:00",
+                                                categoryEntries=entries, productGroups=groups), "PUT")
+    return ids
+
+
+def distribute(ids, branches):
+    def wait_for_sync():
+        for attempt in range(90):
+            tasks = merchant.page("/sync-tasks")
+            require(not any(task["failed"] for task in tasks), "存在失败的下发任务，请检查本地 RocketMQ")
+            if all(task["status"] == "SUCCESS" for task in tasks):
+                return
+            time.sleep(2)
+        sys.exit("仍在同步，请稍后复跑，未重新下发")
+
+    wait_for_sync()
+    locations = {}
+    for branch in branches:
+        location = branch["id"]
+        copies = merchant.page("/branch-products?locationId=" + location)
+        missing = tuple(product for product in ids if not any(row["hqProductId"] == product for row in copies))
+        if missing:
+            locations.setdefault(missing, []).append(location)
+    for missing, targets in locations.items():
+        merchant.call("/hq-products/distribute", dict(hqProductIds=missing, locationIds=targets))
+        print(f"下发 {len(missing)} 款 × {len(targets)} 店，等待同步")
+    if locations:
+        wait_for_sync()
+
+
+def stock_store(store, index, ids):
+    location = store["id"]
+    query = "?locationId=" + location
+    copies = merchant.page("/branch-products" + query)
+    stocked = {row["skuId"] for row in merchant.page("/inventory/ledgers" + query)}
+    stocked.update(row["skuId"] for row in merchant.page("/inventory/stocks" + query) if row["available"])
+    for copy in copies:
+        if copy["hqProductId"] not in ids:
+            continue
+        path = "/branch-products/" + copy["id"]
+        skus = merchant.call(path)["skus"]
+        prices = [dict(hqSkuId=sku["hqSkuId"], price=sku["hqPrice"] + index * 100)
+                  for sku in skus if not sku["priceOverridden"] and sku["price"] == sku["hqPrice"]
+                  and sku["id"] not in stocked]
+        if prices:
+            merchant.call(path, dict(skus=prices), "PUT")
+        for sku in skus:
+            if sku["id"] not in stocked:
+                merchant.call("/inventory/stocks/adjust", dict(
+                    locationId=location, skuId=sku["id"], quantity=4 * (index + 1),
+                    bizType="MANUAL_IN", bizNo=f"F21-{location}-{sku['id']}", reason="橘子蛋糕演示初始库存"))
+
+
+def marketing():
+    start = (now - dt.timedelta(days=1)).isoformat()
+    merchant.ensure("/coupons", dict(
+        name="橘子尝鲜券 · 满60减6", type="AMOUNT_OFF", thresholdAmount=6000, discountAmount=600,
+        storeScope="ALL", productScope="ALL", validType="FIXED", validStart=start, validEnd=expires,
+        totalQty=100, perCustomerLimit=1))
+    merchant.ensure("/full-reductions", dict(
+        name="甜蜜分享 · 满200减20", tiers=[dict(thresholdAmount=20000, reduceAmount=2000)],
+        storeScope="ALL", productScope="ALL", startAt=start, endAt=expires))
+
+
+def address():
+    mall.sms_login(customer)
+    addresses = mall.call("/addresses")
+    mall.ensure("/addresses", dict(
+        receiverName="演示顾客", receiverPhone=customer, provinceCode="310000", cityCode="310100",
+        districtCode="310106", detail="演示路 21 号 301 室", isDefault=not addresses),
+        key="detail", rows=addresses)
+
+
+def verify(ids, branches):
+    require(len(mall.call("/stores")) == len(branches), "C 端门店数量不符")
+    for client, paths in ((platform, ["/plans", "/merchant-applications", "/merchants"]),
+                          (merchant, ["/freight-templates", "/coupons", "/full-reductions"])):
+        for path in paths:
+            require(len(client.page(path)) == 1, f"{path} 数量不符")
+    require(len(mall.call("/addresses")) == 1 and len(mall.call("/catalog/categories")) == 5,
+            "地址或分类数量不符")
+    print(f"套餐、申请、商户、运费模板、优惠券、满减、顾客地址各 1，分类 5，下发任务 {len(merchant.page('/sync-tasks'))}")
+    tomorrow = (now.date() + dt.timedelta(days=1)).isoformat()
+    for store in branches:
+        location = store["id"]
+        rules = merchant.call(f"/locations/{location}/pickup-slot-rules")
+        slots = mall.call(f"/locations/{location}/pickup-slots?date={tomorrow}")
+        require(len(rules) == 1 and len(slots) == len({slot["start"] for slot in slots}) == 10, "自提时段不符")
+        cards = mall.call("/catalog/products?storeId=" + location)["list"]
+        require(len(cards) == len(ids) and {card["hqProductId"] for card in cards} == set(ids), "C 端商品不完整")
+        stocks = merchant.page("/inventory/stocks?locationId=" + location)
+        ledgers = merchant.page("/inventory/ledgers?locationId=" + location)
+        total = sum(row["available"] for row in stocks)
+        require(len(stocks) == 21 and {row["skuId"] for row in stocks} == {row["skuId"] for row in ledgers}
+                and total == sum(card["totalStock"] for card in cards), "库存记录、流水与 C 端不符")
+        cake = mall.call(f"/catalog/products/{ids[0]}?storeId={location}")
+        require(len(cake["skus"]) == 4 and cake["presaleLeadMinutes"] == 240
+                and len(cake["skus"][0]["options"]) == 2, "生日蛋糕规格、预订时长或可选项不符")
+        print(f"{store['name']}：{len(cards)} 款，{len(stocks)} SKU，流水 {len(ledgers)} 笔，库存 {total}，"
+              f"自提 {len(rules)} 条规则 / 明日 {len(slots)} 段，橘子云朵 ¥{cake['minPrice']/100:g} 起，余 {cake['totalStock']}")
+    print("业务写请求", sum(client.writes for client in (merchant, platform, mall)))
+
 
 shop_code = onboard()
 branches = stores()
+ids = products()
+distribute(ids, branches)
+for index, store in enumerate(branches, 1):
+    stock_store(store, index, ids)
+marketing()
+address()
+verify(ids, branches)
 print(f"http://127.0.0.1:{web_port}/s/{shop_code}")
+print(f"本地短信 http://127.0.0.1:{sms_port}/")
 PYTHON

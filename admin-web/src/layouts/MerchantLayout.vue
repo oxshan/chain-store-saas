@@ -19,7 +19,7 @@ function isItemActive(item: NavItem) {
   return item.name === route.name || (!!item.match && typeof route.name === 'string' && item.match.includes(route.name))
 }
 
-const groups = computed(() => visibleNav(MERCHANT_NAV, store.can))
+const groups = computed(() => visibleNav(MERCHANT_NAV, store.can, store.isChainCopyMode))
 const activeGroup = computed(() => groups.value.find((g) => g.items.some((i) => isItemActive(i))) ?? groups.value[0])
 const context = computed(() => store.context)
 const roleLabel = computed(() => (context.value ? ROLE_LABELS[context.value.staff.role] : ''))

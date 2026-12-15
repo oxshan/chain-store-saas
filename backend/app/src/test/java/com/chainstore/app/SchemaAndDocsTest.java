@@ -54,6 +54,7 @@ class SchemaAndDocsTest extends IntegrationTest {
                 "V202612152330__member_create_member_points_ledger.sql",
                 "V202612152355__inventory_create_stock_and_ledger.sql",
                 "V202612160100__product_create_catalog.sql",
+                "V202612160101__product_create_sync.sql",
                 "V202612160210__common_create_notification_log.sql");
     }
 
@@ -250,7 +251,7 @@ class SchemaAndDocsTest extends IntegrationTest {
                 + "FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name <> 'flyway_schema_history'")
                 .query().listOfRows();
 
-        assertThat(tables).hasSize(29).allSatisfy(row -> {
+        assertThat(tables).hasSize(32).allSatisfy(row -> {
             assertThat(row.get("e")).isEqualTo("InnoDB");
             assertThat(row.get("c")).isEqualTo("utf8mb4_0900_ai_ci");
         });

@@ -17,6 +17,10 @@ export const useMerchantContextStore = defineStore('merchantContext', () => {
 
   const permissions = computed(() => new Set(context.value?.permissions ?? []))
   const currentStore = computed(() => context.value?.stores.find((s) => s.id === currentStoreId.value) ?? null)
+  /** 仅连锁 + 独立库存模式展示商品下发、同步任务、门店商品、同步策略（PRD 4.1） */
+  const isChainCopyMode = computed(
+    () => context.value?.merchant.businessMode === 'CHAIN' && context.value?.merchant.inventoryMode === 'PER_STORE',
+  )
 
   function can(permission: string): boolean {
     return permissions.value.has(permission)
@@ -53,5 +57,5 @@ export const useMerchantContextStore = defineStore('merchantContext', () => {
     currentStoreId.value = null
   }
 
-  return { context, currentStoreId, currentStore, can, load, selectStore, startSession, reset }
+  return { context, currentStoreId, currentStore, isChainCopyMode, can, load, selectStore, startSession, reset }
 })

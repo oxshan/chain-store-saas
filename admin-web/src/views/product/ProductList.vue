@@ -3,12 +3,19 @@ import { ElMessage } from 'element-plus'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { categoryApi, hqProductApi } from '@/api/product'
+import { useMerchantContextStore } from '@/stores/useMerchantContextStore'
 import type { CategoryRsp, HqProductListRsp, ProductStatus } from '@/types/product'
 import { formatDateTime } from '@/utils/format'
+import DistributeDialog from './DistributeDialog.vue'
 import { FULFILLMENT_LABEL, categoryOptions, presaleText, priceRangeText } from './product'
 
 // 总部商品库（原型「商户后台 · 核心流程」03 商品列表）
 const router = useRouter()
+const store = useMerchantContextStore()
+
+const distributeVisible = ref(false)
+const distributeIds = ref<string[]>([])
+const distributeSummary = ref('')
 
 const tab = ref<ProductStatus>('ON_SALE')
 const counts = reactive<Record<ProductStatus, number>>({ ON_SALE: 0, OFF_SHELF: 0 })
@@ -75,6 +82,15 @@ function edit(id?: string) {
   void router.push(id ? { name: 'merchant-product-edit', params: { id } } : { name: 'merchant-product-create' })
 }
 
+function openDistribute(list: HqProductListRsp[]) {
+  if (!list.length) {
+    return
+  }
+  distributeIds.value = list.map((r) => r.id)
+  distributeSummary.value = list.length === 1 ? list[0].title : `${list[0].title} 等`
+  distributeVisible.value = true
+}
+
 onMounted(async () => {
   categories.value = await categoryApi.tree().catch(() => [])
   await load()
@@ -100,6 +116,9 @@ onMounted(async () => {
             批量上架
           </el-button>
           <el-button v-else :disabled="!selected.length" @click="setStatus(selected.map((r) => r.id), 'OFF_SHELF')">批量下架</el-button>
+          <el-button v-if="store.isChainCopyMode" type="primary" plain :disabled="!selected.length" @click="openDistribute(selected)">
+            批量下发到门店
+          </el-button>
           <span v-if="selected.length" class="hint">已选 {{ selected.length }} 个</span>
         </div>
         <div class="filters">
@@ -143,13 +162,25 @@ onMounted(async () => {
             </el-tag>
           </template>
         </el-table-column>
+        <el-table-column v-if="store.isChainCopyMode" label="已下发门店" width="140">
+          <template #default="{ row }">
+            <span>{{ row.distributedCount }} 家</span>
+            <el-tag v-if="row.syncFailedCount > 0" size="small" type="danger" style="margin-left: 6px">
+              失败 {{ row.syncFailedCount }}
+            </el-tag>
+            <el-tag v-else-if="row.syncPendingCount > 0" size="small" type="warning" style="margin-left: 6px">
+              待同步 {{ row.syncPendingCount }}
+            </el-tag>
+          </template>
+        </el-table-column>
         <el-table-column prop="sort" label="排序" width="80" />
         <el-table-column label="更新时间" width="150">
           <template #default="{ row }">{{ formatDateTime(row.updatedAt) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="140" fixed="right">
+        <el-table-column label="操作" :width="store.isChainCopyMode ? 180 : 140" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="edit(row.id)">编辑</el-button>
+            <el-button v-if="store.isChainCopyMode" link type="primary" @click="openDistribute([row])">下发</el-button>
             <el-button v-if="row.status === 'ON_SALE'" link type="primary" @click="setStatus([row.id], 'OFF_SHELF')">下架</el-button>
             <el-button v-else link type="primary" @click="setStatus([row.id], 'ON_SALE')">上架</el-button>
           </template>
@@ -167,6 +198,12 @@ onMounted(async () => {
         />
       </div>
     </el-card>
+    <DistributeDialog
+      v-model:visible="distributeVisible"
+      :product-ids="distributeIds"
+      :product-summary="distributeSummary"
+      @distributed="load"
+    />
   </div>
 </template>
 

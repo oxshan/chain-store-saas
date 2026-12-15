@@ -28,4 +28,10 @@ public class HqProductListRspDTO {
     private ProductStatus status;
     private Integer sort;
     private LocalDateTime updatedAt;
+    /** 已下发的门店数 */
+    private Integer distributedCount = 0;
+    /** 待同步的门店数 */
+    private Integer syncPendingCount = 0;
+    /** 同步失败的门店数 */
+    private Integer syncFailedCount = 0;
 }

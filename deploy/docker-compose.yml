@@ -107,6 +107,9 @@ services:
         # F4：顾客在店铺登录成功；F8 会员模块订阅做自动入会
         topic customer-logged-in-shop
         group member-customer-logged-in-shop
+        # F5：总部商品下发 / 更新同步到门店副本
+        topic product-sync
+        group product-sync
         # F19：顾客侧短信通知（即时 + 延时）
         topic notification-sms
         group notification-sms

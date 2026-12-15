@@ -97,6 +97,43 @@ class ProductIsolationTest extends ProductTestSupport {
     }
 
     @Test
+    void merchantCannotSeeOrChangeAnotherMerchantsSyncAndBranchData() throws Exception {
+        // 切回独立库存，商户 B 下发商品到分店并改同步策略
+        jdbc.sql("UPDATE plat_merchant SET inventory_mode = 'PER_STORE' WHERE id IN (?, ?)").params(A, B).update();
+        long branchA = 851101L;
+        long branchB = 851201L;
+        addBranch(A, branchA, "A01", "A 店");
+        addBranch(B, branchB, "B01", "B 店");
+        long hqB = productB.get("id").asLong();
+        data(putJson(SYNC_POLICY, owner(B), Map.of("branchEditableFields", List.of("price", "status", "title"), "autoDistributeNew", true)));
+        long taskB = data(postJson(HQ + "/distribute", owner(B),
+                Map.of("hqProductIds", List.of(hqB), "locationIds", List.of(branchB)))).get("taskId").asLong();
+        drainSyncOutbox(B);
+        long copyB = data(getAs(BRANCH + "?locationId=" + branchB, owner(B))).get("list").get(0).get("id").asLong();
+
+        // 商户 A 看不到 B 的同步任务、重试 B 的任务按不存在处理
+        assertThat(data(getAs(SYNC_TASKS, owner(A))).get("total").asLong()).isZero();
+        getAs(SYNC_TASKS + "/" + taskB, owner(A)).andExpect(jsonPath("$.code").value(143007));
+        postJson(SYNC_TASKS + "/" + taskB + "/retry", owner(A), Map.of()).andExpect(jsonPath("$.code").value(143007));
+
+        // 商户 A 看到自己的默认策略，不受 B 影响
+        assertThat(data(getAs(SYNC_POLICY, owner(A))).get("autoDistributeNew").asBoolean()).isFalse();
+
+        // 商户 A 读不到、改不了、恢复不了 B 的门店副本
+        getAs(BRANCH + "/" + copyB, owner(A)).andExpect(jsonPath("$.code").value(143006));
+        putJson(BRANCH + "/" + copyB, owner(A), Map.of("status", "OFF_SHELF")).andExpect(jsonPath("$.code").value(143006));
+        postJson(BRANCH + "/" + copyB + "/follow-hq", owner(A), Map.of()).andExpect(jsonPath("$.code").value(143006));
+
+        // 商户 A 不能把 B 的商品下发到自己的门店，也不能把自己的商品下发到 B 的门店
+        long catA = createCategory(A, "A 的分类", 0);
+        long hqA = createProduct(A, cake(catA, "A 的蛋糕")).get("id").asLong();
+        postJson(HQ + "/distribute", owner(A), Map.of("hqProductIds", List.of(hqB), "locationIds", List.of(branchA)))
+                .andExpect(jsonPath("$.code").value(143001));
+        postJson(HQ + "/distribute", owner(A), Map.of("hqProductIds", List.of(hqA), "locationIds", List.of(branchB)))
+                .andExpect(jsonPath("$.code").value(143005));
+    }
+
+    @Test
     void crossModuleQueriesRequireMerchantContext() {
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> queryApi.categories())
                 .satisfies(e -> assertThat(rootOf(e)).isInstanceOf(MissingMerchantContextException.class));

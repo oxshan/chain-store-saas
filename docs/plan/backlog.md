@@ -23,7 +23,7 @@
 | F2 | `staff-auth` | M1 | F1 | 员工账号、商户员工与角色、门店范围权限、商户后台登录、店铺切换 |
 | F3 | `store-location` | M2 | F2 | 门店/仓库、营业时间、自提时段规则、不可预约日期、时段占用 |
 | F4 | `sms-mock-and-customer-login` | M7b、M1 | F0 | 短信模拟服务 + C 端手机号验证码登录、顾客与收货地址、行政区划数据 |
-| F5 | `product-catalog` | M3 | F3 | 分类、商品、SKU、加购选项、Bitiful 图片上传、门店上下架与覆盖价 |
+| F5 | `product-catalog` | M3 | F3 | 分类、总部商品与 SKU、加购选项、Bitiful 图片上传、复制模式（下发、同步、门店改价 / 上下架、同步策略与任务） |
 | F6 | `inventory` | M4 | F5 | 库存、出入库、流水、预警 |
 | F7 | `freight` | M6b | F4、F5 | 物流公司字典、运费模板与计算 |
 | F8 | `member-points` | M8 | F4 | 会员自动入会、积分流水、手动调整 |

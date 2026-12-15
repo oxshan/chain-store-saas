@@ -1,6 +1,13 @@
 spring:
   application:
     name: mock-sms
+  datasource:
+    # 独立库 mock_sms（与主库同一个 MySQL 实例，由 deploy/mysql/01-create-databases.sh 创建）
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:mock_sms}?useUnicode=true&characterEncoding=utf8&connectionTimeZone=Asia/Shanghai&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true&useSSL=false
+    username: ${MYSQL_USER:chain_store}
+    password: ${MYSQL_PASSWORD:}
+  jackson:
+    time-zone: Asia/Shanghai
 
 server:
   port: ${PORT:8092}
@@ -11,4 +18,12 @@ management:
       exposure:
         include: health
 
-# 独立库 mock_sms（同一个 MySQL 实例，docker-compose 已创建）；骨架阶段还没有接数据库，实现业务时再加数据源与迁移。
+mock-sms:
+  # 调用方凭证：AppKey + AppSecret（HMAC-SHA256 签名）。密钥没有默认值，缺失时启动失败
+  app-key: ${SMS_MOCK_APP_KEY:chain-store}
+  app-secret: ${SMS_MOCK_APP_SECRET:}
+  # 请求时间戳允许的偏差
+  timestamp-tolerance: 5m
+  # 模板码 → 内容，占位符 ${参数名}；未登记的模板码按「模板码 + 参数」原样展示
+  templates:
+    LOGIN_CODE: "【连锁商城】您的登录验证码是 ${code}，${minutes} 分钟内有效，请勿泄露给他人。"

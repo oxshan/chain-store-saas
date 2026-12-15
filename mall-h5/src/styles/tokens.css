@@ -1,0 +1,129 @@
+/*
+ * C 端 H5 设计 token（参考 Cape「C 端 H5 · 核心购物流程」的页面 tokens）。
+ *
+ * 规则：页面和组件里不写死任何颜色，只用这里的变量（或下面映射好的 --van-* 变量）。
+ * 以后支持商户自定义主题色时，只需要在运行时覆盖 --brand / --brand-light / --brand-soft。
+ */
+:root {
+  /* 品牌色：价格、主按钮、选中态 */
+  --brand: #e8432e;
+  /* 品牌浅色：渐变的起点 */
+  --brand-light: #f4664a;
+  /* 品牌浅底：券底、选中标签底 */
+  --brand-soft: #fdedea;
+  /* 品牌色上的文字 / 图标 */
+  --on-brand: #ffffff;
+  /* 主按钮渐变 */
+  --brand-gradient: linear-gradient(90deg, var(--brand-light) 0%, var(--brand) 100%);
+  /* 页头渐变（个人中心顶部） */
+  --brand-header-gradient: linear-gradient(180deg, var(--brand) 0%, var(--brand-light) 100%);
+
+  /* 认证 / 会员标、Banner CTA */
+  --gold: #f7b500;
+  /* 活动 Banner、分类图标 */
+  --purple: #7a4bb0;
+
+  --success: #00a870;
+  --success-soft: #e8fff3;
+  --warning: #f59a00;
+  --warning-text: #d25f00;
+  --warning-soft: #fff4e0;
+  --danger: #e8432e;
+  --danger-soft: #fdedea;
+  --link: #1677ff;
+  --link-soft: #e8f3ff;
+
+  /* 加入购物车按钮专用（只在商品详情用） */
+  --cart-light: #ffb13d;
+  --cart: #ff8a1f;
+  --cart-gradient: linear-gradient(90deg, var(--cart-light) 0%, var(--cart) 100%);
+
+  /* 文字：主 / 次 / 辅助 / 划线价 */
+  --text: #1f2329;
+  --text2: #4e5969;
+  --sub: #86909c;
+  --strike: #b5bac1;
+
+  /* 背景与线 */
+  --bg: #f2f3f5;
+  --card: #ffffff;
+  /* 输入框 / 表头底 */
+  --fill: #f7f8fa;
+  --line: #e5e6eb;
+  /* 遮罩 */
+  --mask: rgba(0, 0, 0, 0.7);
+}
+
+/*
+ * 映射到 Vant 主题变量。Vant 的变量定义在 :root 上，这里用 :root:root 提高优先级，
+ * 不依赖样式文件的加载顺序。
+ */
+:root:root {
+  --van-primary-color: var(--brand);
+  --van-success-color: var(--success);
+  --van-danger-color: var(--danger);
+  --van-warning-color: var(--warning);
+  --van-orange-dark: var(--warning-text);
+
+  --van-text-color: var(--text);
+  --van-text-color-2: var(--sub);
+  --van-text-color-3: var(--strike);
+  --van-border-color: var(--line);
+  --van-active-color: var(--bg);
+  --van-background: var(--bg);
+  --van-background-2: var(--card);
+  --van-background-3: var(--card);
+
+  /* 按钮：主按钮用品牌渐变 */
+  --van-button-primary-background: var(--brand-gradient);
+  --van-button-primary-border-color: transparent;
+  --van-button-primary-color: var(--on-brand);
+  --van-button-danger-background: var(--danger);
+  --van-button-danger-border-color: var(--danger);
+  --van-button-default-color: var(--text);
+  --van-button-default-border-color: var(--line);
+
+  /* 导航栏：图标和文字用正文色，不用主题色 */
+  --van-nav-bar-icon-color: var(--text);
+  --van-nav-bar-text-color: var(--text);
+  --van-nav-bar-title-text-color: var(--text);
+
+  --van-tabbar-item-text-color: var(--text2);
+  --van-tabbar-item-active-color: var(--brand);
+
+  /* 表单 */
+  --van-field-label-color: var(--text);
+  --van-field-input-text-color: var(--text);
+  --van-field-placeholder-text-color: var(--sub);
+  --van-field-error-message-color: var(--danger);
+  --van-cell-value-color: var(--sub);
+  --van-cell-label-color: var(--sub);
+
+  /* 选中态 */
+  --van-cascader-active-color: var(--brand);
+  --van-checkbox-checked-icon-color: var(--brand);
+  --van-radio-checked-icon-color: var(--brand);
+  --van-switch-on-background: var(--brand);
+  --van-tabs-bottom-bar-color: var(--brand);
+  --van-tag-primary-color: var(--brand);
+  --van-tag-danger-color: var(--danger);
+  --van-badge-background: var(--brand);
+
+  --van-dialog-confirm-button-text-color: var(--brand);
+  --van-toast-background: var(--mask);
+}
+
+/* 朴素主按钮的文字色取自 --van-button-primary-background；它现在是渐变，不能当文字色用，这里改回品牌色 */
+.van-button--plain.van-button--primary {
+  color: var(--brand);
+  border-color: var(--brand);
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}

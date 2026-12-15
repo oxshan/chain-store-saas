@@ -14,7 +14,7 @@
 | `backend/` | 后端，Java 25 + Spring Boot 4.2，Maven 多模块：`common`、各业务模块 `module-*`、启动模块 `app` |
 | `admin-web/` | 平台后台 + 商户后台，Vue 3 + Vite + Element Plus |
 | `mall-h5/` | C 端 H5，Vue 3 + Vite + Vant |
-| `mock-services/` | 第三方模拟服务：`wechatpay`、`sms`、`logistics`（目前是可运行的空骨架） |
+| `mock-services/` | 第三方模拟服务：`sms`（短信，已实现）、`wechatpay`、`logistics`（后两个目前是可运行的空骨架） |
 | `deploy/` | `docker-compose.yml`：MySQL、Redis、RocketMQ、后端、前端、模拟服务 |
 | `docs/` | 需求、架构、计划 |
 
@@ -48,7 +48,7 @@ cd backend && ./mvnw -v              # 确认输出里的 Java version 是 25
 
 ```bash
 cd deploy
-cp .env.example .env      # 填上各个密码和三个 JWT 密钥（都没有默认值；密钥可用 openssl rand -base64 48 生成）
+cp .env.example .env      # 填上各个密码、三个 JWT 密钥和短信模拟服务的签名密钥（都没有默认值；密钥可用 openssl rand -base64 48 生成）
 docker compose up -d --build
 docker compose ps         # 等 backend 变成 healthy
 ```
@@ -59,7 +59,7 @@ docker compose ps         # 等 backend 变成 healthy
 | 管理后台 | http://localhost:8081 （商户后台 `/merchant`，平台后台 `/platform`） |
 | C 端 H5 | http://localhost:8082/s/{shopCode} |
 | 微信支付模拟 | http://localhost:8091 |
-| 短信模拟 | http://localhost:8092 |
+| 短信模拟 | http://localhost:8092 （打开就是收到的短信列表，在这里看验证码） |
 | 物流模拟 | http://localhost:8093 |
 | MySQL / Redis | 只绑定本机 `127.0.0.1:3306` / `127.0.0.1:6379` |
 
@@ -76,6 +76,7 @@ docker compose up -d mysql redis rocketmq-namesrv rocketmq-broker rocketmq-init
 cd backend
 export MYSQL_PASSWORD=... REDIS_PASSWORD=...
 export JWT_PLATFORM_SECRET=... JWT_MERCHANT_SECRET=... JWT_CUSTOMER_SECRET=...
+export SMS_MOCK_APP_SECRET=...       # 与短信模拟服务一致；后端默认调 http://localhost:8092（SMS_MOCK_URL 可改）
 export SPRING_PROFILES_ACTIVE=dev
 ./mvnw -q install -DskipTests
 ./mvnw -pl app spring-boot:run
@@ -84,7 +85,8 @@ export SPRING_PROFILES_ACTIVE=dev
 cd admin-web && pnpm install && pnpm dev     # http://localhost:5173
 cd mall-h5   && pnpm install && pnpm dev     # http://localhost:5174
 
-# 4. 模拟服务（按需）
+# 4. 模拟服务（按需）。C 端登录要用短信模拟服务：
+(cd mock-services && MYSQL_PASSWORD=... SMS_MOCK_APP_SECRET=... ./mvnw -pl sms spring-boot:run)   # http://localhost:8092
 (cd mock-services && ./mvnw -pl wechatpay spring-boot:run)
 ```
 
@@ -92,7 +94,8 @@ cd mall-h5   && pnpm install && pnpm dev     # http://localhost:5174
 
 - 数据库表由 Flyway 在后端启动时自动创建，不需要手工执行 SQL。
 - 方式二里后端默认**不连 RocketMQ**（本地消息表里的消息会停在 `PENDING`）。要连的话需要让本机能按 broker 登记的地址访问到它，最简单的办法是用方式一；细节见 `backend/common` 的 `MqEnvironmentPostProcessor` 说明。
-- 登录功能（F1 / F2 / F4）还没做。`dev` profile 下后端启动日志会打印平台、商户 A、商户 B、顾客各一个**测试 token**，可以粘贴到 Swagger 的 Authorize 或管理后台的占位登录页里。正式环境不要启用 `dev`。
+- **C 端登录**（F4）：打开 `http://localhost:8082/s/{shopCode}/login`（方式二是 5174），输入手机号获取验证码，到短信模拟服务的页面（8092）看验证码后登录。店铺由 `plat_merchant.shop_code` 决定；商户管理（F1）合并前需要手工插入一条商户记录。
+- 平台、商户后台的登录功能（F1 / F2）还没做。`dev` profile 下后端启动日志会打印平台、商户 A、商户 B、顾客各一个**测试 token**，可以粘贴到 Swagger 的 Authorize 或管理后台的占位登录页里。正式环境不要启用 `dev`。
 
 ### 试一下示例接口
 

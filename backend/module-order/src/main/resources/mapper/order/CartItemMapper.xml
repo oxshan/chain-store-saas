@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.chainstore.order.mapper.CartItemMapper">
+    <resultMap id="BaseResultMap" type="com.chainstore.order.model.CartItem">
+        <id column="id" property="id"/>
+        <result column="merchant_id" property="merchantId"/>
+        <result column="customer_id" property="customerId"/>
+        <result column="hq_product_id" property="hqProductId"/>
+        <result column="hq_sku_id" property="hqSkuId"/>
+        <result column="options_json" property="optionsJson"/>
+        <result column="options_hash" property="optionsHash"/>
+        <result column="qty" property="qty"/>
+        <result column="selected" property="selected"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, merchant_id, customer_id, hq_product_id, hq_sku_id, options_json, options_hash,
+        qty, selected, created_at, updated_at, created_by, updated_by
+    </sql>
+
+    <select id="listByCustomer" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM ord_cart_item
+        WHERE customer_id = #{customerId}
+        ORDER BY id DESC
+    </select>
+
+    <insert id="addOrIncrement">
+        INSERT INTO ord_cart_item
+            (id, customer_id, hq_product_id, hq_sku_id, options_json, options_hash, qty, selected,
+             created_at, updated_at, created_by, updated_by)
+        VALUES
+            (#{id}, #{customerId}, #{hqProductId}, #{hqSkuId}, #{optionsJson}, #{optionsHash}, #{qty}, 1,
+             #{createdAt}, #{updatedAt}, #{customerId}, #{customerId})
+        ON DUPLICATE KEY UPDATE qty = qty + #{qty}, selected = 1,
+            updated_at = #{updatedAt}, updated_by = #{customerId}
+    </insert>
+
+    <update id="updateItem">
+        UPDATE ord_cart_item
+        <set>
+            <if test="qty != null">qty = #{qty},</if>
+            <if test="selected != null">selected = #{selected},</if>
+            updated_at = #{now}, updated_by = #{customerId}
+        </set>
+        WHERE customer_id = #{customerId} AND id = #{id}
+    </update>
+
+    <sql id="Customer_Items">
+        WHERE customer_id = #{customerId} AND id IN
+        <foreach collection="ids" item="itemId" open="(" separator="," close=")">#{itemId}</foreach>
+    </sql>
+
+    <update id="selectItems">
+        UPDATE ord_cart_item SET selected = #{selected}, updated_at = #{now}, updated_by = #{customerId}
+        <include refid="Customer_Items"/>
+    </update>
+
+    <delete id="deleteItems">
+        DELETE FROM ord_cart_item
+        <include refid="Customer_Items"/>
+    </delete>
+</mapper>

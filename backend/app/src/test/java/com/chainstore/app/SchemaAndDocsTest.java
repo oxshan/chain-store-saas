@@ -59,7 +59,25 @@ class SchemaAndDocsTest extends IntegrationTest {
                 "V202612160101__product_create_sync.sql",
                 "V202612160200__marketing_create_coupon_and_full_reduction.sql",
                 "V202612160210__common_create_notification_log.sql",
-                "V202612161000__mall_create_home_config.sql");
+                "V202612161000__mall_create_home_config.sql",
+                "V202612161105__order_create_cart_item.sql");
+    }
+
+    @Test
+    void cartItemsAreUniquePerCustomerSkuAndOptions() {
+        assertThat(columns("ord_cart_item"))
+                .containsEntry("merchant_id", "bigint")
+                .containsEntry("customer_id", "bigint")
+                .containsEntry("hq_product_id", "bigint")
+                .containsEntry("hq_sku_id", "bigint")
+                .containsEntry("options_json", "json")
+                .containsEntry("options_hash", "char(32)")
+                .containsEntry("qty", "int")
+                .containsEntry("selected", "tinyint(1)");
+        assertThat(uniqueIndexColumns("ord_cart_item"))
+                .containsExactly("id", "merchant_id", "customer_id", "hq_sku_id", "options_hash");
+        assertThat(indexColumns("ord_cart_item"))
+                .containsExactly("merchant_id", "customer_id", "merchant_id", "customer_id", "hq_sku_id", "options_hash");
     }
 
     @Test
@@ -323,7 +341,7 @@ class SchemaAndDocsTest extends IntegrationTest {
                 + "FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name <> 'flyway_schema_history'")
                 .query().listOfRows();
 
-        assertThat(tables).hasSize(42).allSatisfy(row -> {
+        assertThat(tables).hasSize(43).allSatisfy(row -> {
             assertThat(row.get("e")).isEqualTo("InnoDB");
             assertThat(row.get("c")).isEqualTo("utf8mb4_0900_ai_ci");
         });
@@ -338,6 +356,20 @@ class SchemaAndDocsTest extends IntegrationTest {
     private JsonNode docs(String group) throws Exception {
         MvcResult result = mvc.perform(get("/v3/api-docs/" + group)).andExpect(status().isOk()).andReturn();
         return json.readTree(result.getResponse().getContentAsString());
+    }
+
+    @Test
+    void cartDocumentsAllOperationsAndRequiredWriteKeys() throws Exception {
+        JsonNode paths = docs("mall").get("paths");
+        String cart = "/api/mall/v1/{shopCode}/cart";
+        assertThat(paths.get(cart).has("get")).isTrue();
+        for (String operation : List.of("post /items", "put /items/{id}", "delete /items/{id}",
+                "patch /selection", "post /items/clear-invalid")) {
+            String[] parts = operation.split(" ");
+            JsonNode params = paths.get(cart + parts[1]).get(parts[0]).get("parameters");
+            assertThat(params.values()).anyMatch(parameter -> parameter.get("name").asString().equals("Idempotency-Key")
+                    && parameter.get("in").asString().equals("header") && parameter.get("required").asBoolean());
+        }
     }
 
     @Test

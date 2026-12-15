@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 多租户插件给 store_location 自动加 merchant_id 条件 -->
+<mapper namespace="com.chainstore.store.mapper.ShopSetupLocationMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.store.internal.Location">
+        <id column="id" property="id"/>
+        <result column="merchant_id" property="merchantId"/>
+        <result column="type" property="type"/>
+        <result column="is_hq_warehouse" property="hqWarehouse"/>
+        <result column="name" property="name"/>
+        <result column="code" property="code"/>
+        <result column="province_code" property="provinceCode"/>
+        <result column="city_code" property="cityCode"/>
+        <result column="district_code" property="districtCode"/>
+        <result column="address" property="address"/>
+        <result column="lat" property="lat"/>
+        <result column="lng" property="lng"/>
+        <result column="phone" property="phone"/>
+        <result column="business_hours" property="businessHours"/>
+        <result column="pickup_enabled" property="pickupEnabled"/>
+        <result column="status" property="status"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+        <result column="deleted" property="deleted"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, merchant_id, type, is_hq_warehouse, name, code, province_code, city_code, district_code, address, lat, lng,
+        phone, business_hours, pickup_enabled, status, created_at, updated_at, created_by, updated_by, deleted
+    </sql>
+
+    <select id="selectActiveStoresOrderByCode" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM store_location
+        WHERE deleted = 0 AND type = 'STORE' AND status = 'ACTIVE'
+        ORDER BY code, id
+    </select>
+
+    <select id="countActiveHqWarehouses" resultType="int">
+        SELECT COUNT(*)
+        FROM store_location
+        WHERE deleted = 0 AND type = 'WAREHOUSE' AND is_hq_warehouse = 1 AND status = 'ACTIVE'
+    </select>
+
+    <select id="countByCode" resultType="int">
+        SELECT COUNT(*)
+        FROM store_location
+        WHERE deleted = 0 AND code = #{code}
+    </select>
+</mapper>

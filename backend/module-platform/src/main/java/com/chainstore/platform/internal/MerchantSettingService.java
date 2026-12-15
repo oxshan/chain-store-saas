@@ -3,9 +3,12 @@ package com.chainstore.platform.internal;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chainstore.common.error.BizException;
 import com.chainstore.common.tenant.MerchantContext;
+import com.chainstore.platform.api.InventoryModeLocked;
+import com.chainstore.platform.api.InventoryModeLockedListener;
 import com.chainstore.platform.api.PlatformErrorCode;
 import com.chainstore.platform.internal.PlatformDtos.SettingsRequest;
 import com.chainstore.platform.internal.PlatformDtos.SettingsView;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,13 +23,15 @@ class MerchantSettingService {
     private final MerchantSettingMapper settings;
     private final MerchantDirectory directory;
     private final PlanMapper plans;
+    private final ObjectProvider<InventoryModeLockedListener> inventoryModeLockedListeners;
 
     MerchantSettingService(MerchantMapper merchants, MerchantSettingMapper settings, MerchantDirectory directory,
-            PlanMapper plans) {
+            PlanMapper plans, ObjectProvider<InventoryModeLockedListener> inventoryModeLockedListeners) {
         this.merchants = merchants;
         this.settings = settings;
         this.directory = directory;
         this.plans = plans;
+        this.inventoryModeLockedListeners = inventoryModeLockedListeners;
     }
 
     SettingsView get() {
@@ -89,5 +94,7 @@ class MerchantSettingService {
         if (updated == 0) {
             throw new BizException(PlatformErrorCode.INVENTORY_MODE_LOCKED);
         }
+        InventoryModeLocked event = new InventoryModeLocked(merchant.getId(), request.inventoryMode());
+        inventoryModeLockedListeners.orderedStream().forEach(listener -> listener.onInventoryModeLocked(event));
     }
 }

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import org.springframework.http.MediaType;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -248,6 +249,18 @@ class MerchantLifecycleTest extends PlatformTestSupport {
                 .andExpect(jsonPath("$.code").value(112002));
         assertThat(merchantApi.planLimits(m.id())).isEqualTo(new PlanLimits(1, 20));
         assertThat(auditActions(m.id())).containsExactly("MERCHANT_CHANGE_PLAN");
+
+        // 商品用量随总部商品数变化
+        String owner = merchantToken(m.id());
+        String category = json.readTree(mvc.perform(post("/api/merchant/v1/categories").header("Authorization", owner)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"吐司\"}"))
+                .andReturn().getResponse().getContentAsString()).get("data").get("id").asString();
+        mvc.perform(post("/api/merchant/v1/hq-products").header("Authorization", owner).contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"categoryId":"%s","title":"原味吐司","fulfillmentType":"PICKUP_ONLY","presaleLeadMinutes":0,
+                                 "sevenDayReturn":false,"skus":[{"price":1800}]}""".formatted(category)))
+                .andExpect(jsonPath("$.code").value(0));
+        asPlatform(get(MERCHANTS + "/" + m.id())).andExpect(jsonPath("$.data.usage.productCount").value(1));
     }
 
     @Test

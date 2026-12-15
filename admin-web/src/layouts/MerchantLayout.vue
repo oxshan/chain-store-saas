@@ -3,15 +3,17 @@ import { ElMessage } from 'element-plus'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { merchantApi } from '@/api/merchant'
-import { merchantAuthApi, ROLE_LABELS, type MerchantOption } from '@/api/merchantAuth'
-import { useMerchantContext } from '@/stores/merchantContext'
+import { merchantAuthApi } from '@/api/merchantAuth'
+import type { MerchantOption } from '@/types/merchantAuth'
+import { ROLE_LABELS } from '@/utils/staff'
+import { useMerchantContextStore } from '@/stores/useMerchantContextStore'
 import { planExpiredNotice } from '@/utils/format'
 import { MERCHANT_NAV, visibleNav } from './merchantNav'
 
 // 商户后台的框架：左侧一级导航 + 二级菜单 + 顶栏。菜单按 /me/context 的权限点过滤（路由守卫已加载上下文）。
 const route = useRoute()
 const router = useRouter()
-const store = useMerchantContext()
+const store = useMerchantContextStore()
 
 const groups = computed(() => visibleNav(MERCHANT_NAV, store.can))
 const activeGroup = computed(() => groups.value.find((g) => g.items.some((i) => i.name === route.name)) ?? groups.value[0])
@@ -160,7 +162,7 @@ function onUserCommand(command: string) {
 .rail {
   width: 64px;
   flex: none;
-  background: #1f2023;
+  background: var(--cs-nav-bg);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -172,7 +174,7 @@ function onUserCommand(command: string) {
   height: 32px;
   border-radius: 8px;
   background: var(--el-color-primary);
-  color: #fff;
+  color: var(--el-color-white);
   font-weight: 600;
   display: grid;
   place-items: center;
@@ -184,7 +186,7 @@ function onUserCommand(command: string) {
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: #a6a8ad;
+  color: var(--cs-nav-text);
   font-size: 12px;
   display: flex;
   flex-direction: column;
@@ -193,16 +195,16 @@ function onUserCommand(command: string) {
   cursor: pointer;
 }
 .rail-item:hover {
-  color: #fff;
+  color: var(--el-color-white);
 }
 .rail-item.active {
   background: var(--el-color-primary);
-  color: #fff;
+  color: var(--el-color-white);
 }
 .submenu {
   width: 128px;
   flex: none;
-  background: #fff;
+  background: var(--el-color-white);
   border-right: 1px solid var(--el-border-color-lighter);
   padding: 16px 8px;
 }
@@ -220,7 +222,7 @@ function onUserCommand(command: string) {
   padding: 9px 12px;
   border-radius: 4px;
   font-size: 13px;
-  color: #323233;
+  color: var(--el-text-color-primary);
   cursor: pointer;
 }
 .submenu-item:hover {
@@ -240,7 +242,7 @@ function onUserCommand(command: string) {
 .topbar {
   height: 56px;
   flex: none;
-  background: #fff;
+  background: var(--el-color-white);
   border-bottom: 1px solid var(--el-border-color-lighter);
   display: flex;
   align-items: center;
@@ -258,7 +260,7 @@ function onUserCommand(command: string) {
 }
 .reason {
   margin-left: 6px;
-  color: #969799;
+  color: var(--el-text-color-secondary);
   font-size: 12px;
 }
 .store-switch {
@@ -268,7 +270,7 @@ function onUserCommand(command: string) {
   margin-left: 24px;
 }
 .store-label {
-  color: #969799;
+  color: var(--el-text-color-secondary);
   font-size: 13px;
 }
 .store-select {
@@ -282,7 +284,7 @@ function onUserCommand(command: string) {
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  color: #323233;
+  color: var(--el-text-color-primary);
   cursor: pointer;
 }
 .avatar {
@@ -290,7 +292,7 @@ function onUserCommand(command: string) {
   height: 28px;
   border-radius: 50%;
   background: var(--el-color-primary);
-  color: #fff;
+  color: var(--el-color-white);
   font-size: 12px;
   display: grid;
   place-items: center;

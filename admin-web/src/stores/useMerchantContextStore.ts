@@ -1,8 +1,9 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { merchantAuthApi, type MeContext, type MerchantSession } from '@/api/merchantAuth'
+import { merchantAuthApi } from '@/api/merchantAuth'
+import type { MeContext, MerchantSession } from '@/types/merchantAuth'
 import { clearToken, setToken } from '@/api/session'
-import { resolveStoreId } from './storeScope'
+import { resolveStoreId } from '@/utils/storeScope'
 
 const STORE_KEY = (merchantId: string) => `chainstore.merchant.store.${merchantId}`
 
@@ -10,7 +11,7 @@ const STORE_KEY = (merchantId: string) => `chainstore.merchant.store.${merchantI
  * 商户后台的当前上下文（GET /me/context）：商户、角色、可访问门店、权限点，以及顶部选中的门店。
  * 菜单、路由守卫、按钮的只读状态都从这里取。
  */
-export const useMerchantContext = defineStore('merchantContext', () => {
+export const useMerchantContextStore = defineStore('merchantContext', () => {
   const context = ref<MeContext | null>(null)
   const currentStoreId = ref<string | null>(null)
 

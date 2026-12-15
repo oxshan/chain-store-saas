@@ -1,5 +1,6 @@
-package com.chainstore.auth.internal.staff;
+package com.chainstore.auth.config;
 
+import com.chainstore.auth.enums.Permission;
 import com.chainstore.common.security.RequirePermission;
 import java.util.ArrayList;
 import java.util.List;

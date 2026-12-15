@@ -2,14 +2,16 @@
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '@/api'
-import { clearPendingLogin, getPendingLogin, safeMerchantRedirect } from '@/api/loginTicket'
-import { merchantAuthApi, ROLE_LABELS, type MerchantOption } from '@/api/merchantAuth'
-import { useMerchantContext } from '@/stores/merchantContext'
+import { clearPendingLogin, getPendingLogin, safeMerchantRedirect } from '@/utils/loginTicket'
+import { merchantAuthApi } from '@/api/merchantAuth'
+import type { MerchantOption } from '@/types/merchantAuth'
+import { ROLE_LABELS } from '@/utils/staff'
+import { useMerchantContextStore } from '@/stores/useMerchantContextStore'
 import AuthShell from './AuthShell.vue'
 
 const route = useRoute()
 const router = useRouter()
-const store = useMerchantContext()
+const store = useMerchantContextStore()
 const pending = getPendingLogin()
 const choosing = ref('')
 const error = ref('')
@@ -92,9 +94,9 @@ function back() {
   align-items: center;
   gap: 12px;
   padding: 14px 16px;
-  border: 1px solid #ebedf0;
+  border: 1px solid var(--el-border-color-lighter);
   border-radius: 8px;
-  background: #fff;
+  background: var(--el-color-white);
   text-align: left;
   cursor: pointer;
 }
@@ -104,7 +106,7 @@ function back() {
 }
 .item.disabled {
   cursor: not-allowed;
-  background: #f7f8fa;
+  background: var(--el-bg-color-page);
 }
 .avatar {
   width: 40px;
@@ -112,13 +114,13 @@ function back() {
   flex: none;
   border-radius: 8px;
   background: var(--el-color-primary);
-  color: #fff;
+  color: var(--el-color-white);
   font-weight: 600;
   display: grid;
   place-items: center;
 }
 .item.disabled .avatar {
-  background: #c8c9cc;
+  background: var(--el-text-color-disabled);
 }
 .info {
   flex: 1;
@@ -130,25 +132,25 @@ function back() {
 .name {
   font-size: 15px;
   font-weight: 600;
-  color: #323233;
+  color: var(--el-text-color-primary);
 }
 .meta {
   font-size: 12px;
-  color: #969799;
+  color: var(--el-text-color-secondary);
   display: flex;
   align-items: center;
   gap: 6px;
 }
 .reason {
   font-size: 12px;
-  color: #ee0a24;
+  color: var(--el-color-danger);
 }
 .go {
   font-size: 13px;
   color: var(--el-color-primary);
 }
 .item.disabled .go {
-  color: #c8c9cc;
+  color: var(--el-text-color-disabled);
 }
 .error {
   margin-bottom: 12px;

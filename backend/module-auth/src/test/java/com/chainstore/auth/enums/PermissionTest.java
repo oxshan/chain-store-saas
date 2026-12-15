@@ -1,4 +1,4 @@
-package com.chainstore.auth.internal.staff;
+package com.chainstore.auth.enums;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

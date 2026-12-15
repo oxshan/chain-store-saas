@@ -3,13 +3,14 @@ import type { FormInstance, FormRules } from 'element-plus'
 import { onBeforeUnmount, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ApiError } from '@/api'
-import { safeMerchantRedirect, savePendingLogin } from '@/api/loginTicket'
-import { merchantAuthApi, type LoginResult } from '@/api/merchantAuth'
-import { useMerchantContext } from '@/stores/merchantContext'
+import { safeMerchantRedirect, savePendingLogin } from '@/utils/loginTicket'
+import { merchantAuthApi } from '@/api/merchantAuth'
+import type { LoginResult } from '@/types/merchantAuth'
+import { useMerchantContextStore } from '@/stores/useMerchantContextStore'
 
 const route = useRoute()
 const router = useRouter()
-const store = useMerchantContext()
+const store = useMerchantContextStore()
 
 const PHONE = /^1[3-9]\d{9}$/
 const mode = ref<'password' | 'sms'>('password')
@@ -115,7 +116,7 @@ function switchMode(next: 'password' | 'sms') {
     <section class="brand">
       <div class="logo-row">
         <span class="logo">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M20 6 9 17l-5-5" />
           </svg>
         </span>
@@ -188,8 +189,8 @@ function switchMode(next: 'password' | 'sms') {
   padding: 40px 56px;
   display: flex;
   flex-direction: column;
-  color: #fff;
-  background: linear-gradient(135deg, #0f1f45 0%, #13306d 55%, #155bd4 100%);
+  color: var(--el-color-white);
+  background: var(--cs-brand-gradient);
 }
 .logo-row {
   display: flex;
@@ -200,8 +201,8 @@ function switchMode(next: 'password' | 'sms') {
   width: 36px;
   height: 36px;
   border-radius: 9px;
-  background: #155bd4;
-  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: var(--el-color-primary);
+  border: 1px solid var(--cs-on-brand-border-strong);
   display: grid;
   place-items: center;
 }
@@ -225,7 +226,7 @@ function switchMode(next: 'password' | 'sms') {
   align-self: flex-start;
   padding: 4px 10px;
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--cs-on-brand-fill-strong);
   font-size: 12px;
 }
 .pitch h1 {
@@ -247,8 +248,8 @@ function switchMode(next: 'password' | 'sms') {
   flex: 1;
   padding: 14px 16px;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: var(--cs-on-brand-fill);
+  border: 1px solid var(--cs-on-brand-border);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -272,30 +273,30 @@ function switchMode(next: 'password' | 'sms') {
   align-items: center;
   justify-content: center;
   padding: 40px 24px;
-  background: #f7f8fa;
+  background: var(--el-bg-color-page);
 }
 .login-card {
   width: 420px;
   max-width: 100%;
   padding: 32px 32px 24px;
   border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 12px 40px rgba(20, 40, 90, 0.08);
+  background: var(--el-color-white);
+  box-shadow: var(--el-box-shadow-light);
 }
 .login-card h2 {
   margin: 0;
   font-size: 22px;
-  color: #323233;
+  color: var(--el-text-color-primary);
 }
 .sub {
   margin: 6px 0 20px;
-  color: #969799;
+  color: var(--el-text-color-secondary);
   font-size: 13px;
 }
 .tabs {
   display: flex;
   gap: 24px;
-  border-bottom: 1px solid #ebedf0;
+  border-bottom: 1px solid var(--el-border-color-lighter);
   margin-bottom: 20px;
 }
 .tabs button {
@@ -303,7 +304,7 @@ function switchMode(next: 'password' | 'sms') {
   background: transparent;
   padding: 0 0 10px;
   font-size: 14px;
-  color: #646566;
+  color: var(--el-text-color-regular);
   cursor: pointer;
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
@@ -332,8 +333,8 @@ function switchMode(next: 'password' | 'sms') {
   margin-top: 20px;
   padding: 12px;
   border-radius: 6px;
-  background: #f7f8fa;
-  color: #646566;
+  background: var(--el-bg-color-page);
+  color: var(--el-text-color-regular);
   font-size: 12px;
   line-height: 1.7;
 }

@@ -1,4 +1,4 @@
-import type { MerchantOption } from './merchantAuth'
+import type { MerchantOption } from '@/types/merchantAuth'
 
 // 登录第一步拿到的选择凭证和商户列表，只在当前标签页里暂存（sessionStorage），选完商户即清除。
 const KEY = 'chainstore.merchant.login-ticket'

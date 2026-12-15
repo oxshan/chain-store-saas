@@ -1,14 +1,15 @@
-package com.chainstore.auth.internal.staff;
+package com.chainstore.auth.controller;
 
-import com.chainstore.auth.internal.staff.StaffDtos.LoginResult;
-import com.chainstore.auth.internal.staff.StaffDtos.MerchantOption;
-import com.chainstore.auth.internal.staff.StaffDtos.MerchantSession;
-import com.chainstore.auth.internal.staff.StaffDtos.PasswordLoginRequest;
-import com.chainstore.auth.internal.staff.StaffDtos.SelectMerchantRequest;
-import com.chainstore.auth.internal.staff.StaffDtos.SendCodeRequest;
-import com.chainstore.auth.internal.staff.StaffDtos.SendCodeResponse;
-import com.chainstore.auth.internal.staff.StaffDtos.SmsLoginRequest;
-import com.chainstore.auth.internal.staff.StaffDtos.SwitchMerchantRequest;
+import com.chainstore.auth.dto.MerchantOptionRspDTO;
+import com.chainstore.auth.dto.MerchantSessionRspDTO;
+import com.chainstore.auth.dto.SelectMerchantReqDTO;
+import com.chainstore.auth.dto.StaffLoginRspDTO;
+import com.chainstore.auth.dto.StaffPasswordLoginReqDTO;
+import com.chainstore.auth.dto.StaffSmsCodeReqDTO;
+import com.chainstore.auth.dto.StaffSmsCodeRspDTO;
+import com.chainstore.auth.dto.StaffSmsLoginReqDTO;
+import com.chainstore.auth.dto.SwitchMerchantReqDTO;
+import com.chainstore.auth.service.StaffAuthService;
 import com.chainstore.common.security.LoginUser;
 import com.chainstore.common.web.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -29,11 +30,11 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "商户后台登录", description = "手机号 + 密码 / 短信验证码登录 → 选择商户 → 商户 token。入驻时创建的老板账号没有密码，首次用验证码登录")
 @RestController
 @RequestMapping("/api/merchant/v1/auth")
-class StaffAuthController {
+public class MerchantAuthController {
 
     private final StaffAuthService service;
 
-    StaffAuthController(StaffAuthService service) {
+    public MerchantAuthController(StaffAuthService service) {
         this.service = service;
     }
 
@@ -42,56 +43,56 @@ class StaffAuthController {
                     + "账号不存在、未设置密码、密码错误统一返回 121002；同一手机号 15 分钟内输错 5 次锁定（121003）")
     @SecurityRequirements
     @PostMapping("/login")
-    ApiResponse<LoginResult> login(@Valid @RequestBody PasswordLoginRequest request) {
-        return ApiResponse.ok(service.loginByPassword(request.phone(), request.password()));
+    public ApiResponse<StaffLoginRspDTO> login(@Valid @RequestBody StaffPasswordLoginReqDTO request) {
+        return ApiResponse.ok(service.loginByPassword(request.getPhone(), request.getPassword()));
     }
 
     @Operation(summary = "获取登录验证码（免登录）",
             description = "6 位，5 分钟有效；频控同顾客验证码（122001–122003）。手机号不是员工时不发送，但返回同样的结果")
     @SecurityRequirements
     @PostMapping("/sms-code")
-    ApiResponse<SendCodeResponse> sendSmsCode(@Valid @RequestBody SendCodeRequest request, HttpServletRequest http) {
-        return ApiResponse.ok(new SendCodeResponse(service.sendLoginCode(request.phone(), http.getRemoteAddr())));
+    public ApiResponse<StaffSmsCodeRspDTO> sendSmsCode(@Valid @RequestBody StaffSmsCodeReqDTO request, HttpServletRequest http) {
+        return ApiResponse.ok(new StaffSmsCodeRspDTO(service.sendLoginCode(request.getPhone(), http.getRemoteAddr())));
     }
 
     @Operation(summary = "验证码登录（免登录）", description = "返回同密码登录。验证码错误或已过期 122004")
     @SecurityRequirements
     @PostMapping("/login-by-sms")
-    ApiResponse<LoginResult> loginBySms(@Valid @RequestBody SmsLoginRequest request) {
-        return ApiResponse.ok(service.loginBySms(request.phone(), request.code()));
+    public ApiResponse<StaffLoginRspDTO> loginBySms(@Valid @RequestBody StaffSmsLoginReqDTO request) {
+        return ApiResponse.ok(service.loginBySms(request.getPhone(), request.getCode()));
     }
 
     @Operation(summary = "选择商户（免登录，凭 ticket）",
             description = "ticket 过期 121005；不是该商户员工、员工已停用、商户已被平台停用 121006。套餐到期的商户可以进入")
     @SecurityRequirements
     @PostMapping("/select-merchant")
-    ApiResponse<MerchantSession> selectMerchant(@Valid @RequestBody SelectMerchantRequest request) {
-        return ApiResponse.ok(service.selectMerchant(request.ticket(), request.merchantId()));
+    public ApiResponse<MerchantSessionRspDTO> selectMerchant(@Valid @RequestBody SelectMerchantReqDTO request) {
+        return ApiResponse.ok(service.selectMerchant(request.getTicket(), request.getMerchantId()));
     }
 
     @Operation(summary = "我所属的商户", description = "顶部切换商户用")
     @GetMapping("/merchants")
-    ApiResponse<List<MerchantOption>> merchants() {
+    public ApiResponse<List<MerchantOptionRspDTO>> merchants() {
         return ApiResponse.ok(service.myMerchants());
     }
 
     @Operation(summary = "切换商户", description = "签发目标商户的 token，当前 token 作废")
     @PostMapping("/switch-merchant")
-    ApiResponse<MerchantSession> switchMerchant(@Valid @RequestBody SwitchMerchantRequest request,
+    public ApiResponse<MerchantSessionRspDTO> switchMerchant(@Valid @RequestBody SwitchMerchantReqDTO request,
             @CurrentSecurityContext(expression = "authentication.credentials") Jwt jwt) {
-        return ApiResponse.ok(service.switchMerchant(jwt, request.merchantId()));
+        return ApiResponse.ok(service.switchMerchant(jwt, request.getMerchantId()));
     }
 
     @Operation(summary = "刷新 token", description = "签发新 token（重新计算有效期），当前 token 作废")
     @PostMapping("/refresh")
-    ApiResponse<MerchantSession> refresh(@AuthenticationPrincipal LoginUser user,
+    public ApiResponse<MerchantSessionRspDTO> refresh(@AuthenticationPrincipal LoginUser user,
             @CurrentSecurityContext(expression = "authentication.credentials") Jwt jwt) {
         return ApiResponse.ok(service.refresh(user, jwt));
     }
 
     @Operation(summary = "退出登录", description = "当前 token 立即作废")
     @PostMapping("/logout")
-    ApiResponse<Void> logout(@CurrentSecurityContext(expression = "authentication.credentials") Jwt jwt) {
+    public ApiResponse<Void> logout(@CurrentSecurityContext(expression = "authentication.credentials") Jwt jwt) {
         service.logout(jwt);
         return ApiResponse.ok(null);
     }

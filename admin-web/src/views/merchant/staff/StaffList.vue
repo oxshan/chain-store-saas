@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { computed, onMounted, reactive, ref } from 'vue'
-import { ROLE_LABELS, staffApi, type EnableStatus, type StaffItem, type StaffQuery, type StaffRole } from '@/api/merchantAuth'
-import { useMerchantContext } from '@/stores/merchantContext'
+import { staffApi } from '@/api/merchantAuth'
+import type { EnableStatus, StaffItem, StaffQuery, StaffRole } from '@/types/merchantAuth'
+import { ROLE_LABELS } from '@/utils/staff'
+import { useMerchantContextStore } from '@/stores/useMerchantContextStore'
 import { formatDateTime } from '@/utils/format'
 import StaffDialog from './StaffDialog.vue'
 
-const store = useMerchantContext()
+const store = useMerchantContextStore()
 const canManage = computed(() => store.can('staff:manage'))
 const isManager = computed(() => store.context?.staff.role === 'STORE_MANAGER')
 
@@ -176,7 +178,7 @@ const roleFilterOptions = computed<StaffRole[]>(() => (isManager.value ? ['CLERK
   flex: 1;
 }
 .muted {
-  color: #969799;
+  color: var(--el-text-color-secondary);
   font-size: 12px;
 }
 .name {

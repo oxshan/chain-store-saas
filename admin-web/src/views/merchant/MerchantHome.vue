@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ROLE_LABELS } from '@/api/merchantAuth'
-import { useMerchantContext } from '@/stores/merchantContext'
+import { ROLE_LABELS } from '@/utils/staff'
+import { useMerchantContextStore } from '@/stores/useMerchantContextStore'
 
 // 经营概况随各功能分支加入；这里先展示当前身份、门店范围和各模块的权限（对应原型 15「店长视角」的权限说明）
-const store = useMerchantContext()
+const store = useMerchantContextStore()
 const context = computed(() => store.context)
 
 const MODULES: { label: string; view: string; edit: string }[] = [
@@ -106,7 +106,7 @@ const scopeText = computed(() => {
   gap: 4px;
 }
 .muted {
-  color: #969799;
+  color: var(--el-text-color-secondary);
   font-size: 12px;
 }
 .header {

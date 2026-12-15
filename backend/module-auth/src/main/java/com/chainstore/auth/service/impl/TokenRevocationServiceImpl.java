@@ -1,11 +1,12 @@
-package com.chainstore.auth.internal.staff;
+package com.chainstore.auth.service.impl;
 
+import com.chainstore.auth.service.TokenRevocationService;
 import com.chainstore.common.security.SecurityProperties;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 /**
  * 商户后台 token 的作废（Redis 黑名单）。三种粒度：
@@ -16,8 +17,8 @@ import org.springframework.stereotype.Component;
  * </ul>
  * token 的签发时间精确到秒，所以和作废同一秒内签发的也算作废（豁免的那个除外）。记录保留一个 token 有效期，过后旧 token 自己也过期了。
  */
-@Component
-class TokenRevocation {
+@Service
+public class TokenRevocationServiceImpl implements TokenRevocationService {
 
     private static final String TOKEN = "auth:revoked-token:";
     private static final String STAFF = "auth:staff-not-before:";
@@ -27,13 +28,14 @@ class TokenRevocation {
     private final Duration tokenTtl;
     private final Clock clock;
 
-    TokenRevocation(StringRedisTemplate redis, SecurityProperties security, Clock clock) {
+    public TokenRevocationServiceImpl(StringRedisTemplate redis, SecurityProperties security, Clock clock) {
         this.redis = redis;
         this.tokenTtl = security.jwt().merchant().ttl();
         this.clock = clock;
     }
 
-    void revokeToken(String jti, Instant expiresAt) {
+    @Override
+    public void revokeToken(String jti, Instant expiresAt) {
         if (jti == null) {
             return;
         }
@@ -43,16 +45,19 @@ class TokenRevocation {
         }
     }
 
-    void revokeStaff(long staffId) {
+    @Override
+    public void revokeStaff(long staffId) {
         redis.opsForValue().set(STAFF + staffId, notBefore(null), tokenTtl);
     }
 
     /** @param exemptJti 不作废的 token（改密码后签发给当前会话的新 token）；可为 null */
-    void revokeAccount(long accountId, String exemptJti) {
+    @Override
+    public void revokeAccount(long accountId, String exemptJti) {
         redis.opsForValue().set(ACCOUNT + accountId, notBefore(exemptJti), tokenTtl);
     }
 
-    boolean isRevoked(String jti, Instant issuedAt, long staffId, long accountId) {
+    @Override
+    public boolean isRevoked(String jti, Instant issuedAt, long staffId, long accountId) {
         if (jti != null && Boolean.TRUE.equals(redis.hasKey(TOKEN + jti))) {
             return true;
         }

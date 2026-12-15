@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { MERCHANT_NAV, permissionOfRoute, visibleNav } from './merchantNav'
-import { resolveStoreId } from '@/stores/storeScope'
-import type { MeContext } from '@/api/merchantAuth'
+import { resolveStoreId } from '@/utils/storeScope'
+import type { MeContext } from '@/types/merchantAuth'
 
 // 与后端 Permission 的角色映射一致（节选）
 const MANAGER = new Set(['dashboard:view', 'staff:view', 'staff:manage', 'member:view', 'marketing:view', 'shop-settings:view'])

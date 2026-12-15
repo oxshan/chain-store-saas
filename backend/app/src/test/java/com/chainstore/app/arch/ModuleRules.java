@@ -155,10 +155,13 @@ final class ModuleRules {
                 .because("表名前缀 = 模块归属，模块只能读写自己前缀的表（data-model 第 0 节）");
     }
 
-    /** Mapper 放在本模块的 internal 包里，注解里手写的 SQL 只能出现本模块前缀的表。 */
+    /**
+     * Mapper 放在本模块的 mapper 包里（CONVENTIONS 1.1；旧代码在 internal 包，由重构 issue #33 迁移），
+     * 注解里手写的 SQL 只能出现本模块前缀的表。
+     */
     ArchRule mappersOnlyTouchOwnTables() {
         return ArchRuleDefinition.classes().that().areAnnotatedWith(Mapper.class).or().areAssignableTo(BaseMapper.class)
-                .should(new ArchCondition<>("位于本模块 internal 包且只访问本模块前缀的表") {
+                .should(new ArchCondition<>("位于本模块 mapper（或旧的 internal）包且只访问本模块前缀的表") {
                     @Override
                     public void check(JavaClass item, ConditionEvents events) {
                         if (item.isEquivalentTo(BaseMapper.class)) {
@@ -169,8 +172,9 @@ final class ModuleRules {
                             events.add(SimpleConditionEvent.violated(item, item.getName() + " 不在任何模块的包里"));
                             return;
                         }
-                        if (isModule(unit) && !item.getPackageName().startsWith(root + "." + unit + ".internal")) {
-                            events.add(SimpleConditionEvent.violated(item, item.getName() + " 必须放在 " + unit + ".internal 包里"));
+                        String pkg = item.getPackageName();
+                        if (isModule(unit) && !pkg.startsWith(root + "." + unit + ".mapper") && !pkg.startsWith(root + "." + unit + ".internal")) {
+                            events.add(SimpleConditionEvent.violated(item, item.getName() + " 必须放在 " + unit + ".mapper 包里"));
                         }
                         for (JavaMethod method : item.getMethods()) {
                             for (JavaAnnotation<JavaMethod> annotation : method.getAnnotations()) {

@@ -1,5 +1,7 @@
-package com.chainstore.auth.internal.staff;
+package com.chainstore.auth.config;
 
+import com.chainstore.auth.service.StaffAccessService;
+import com.chainstore.auth.service.TokenRevocationService;
 import com.chainstore.common.error.BizException;
 import com.chainstore.common.error.CommonErrorCode;
 import com.chainstore.common.security.LoginUser;
@@ -30,16 +32,16 @@ import org.springframework.web.servlet.HandlerMapping;
  * 商户被平台停用由平台模块的拦截器先行处理（401）。
  */
 @Component
-class StaffAccessInterceptor implements HandlerInterceptor {
+public class StaffAccessInterceptor implements HandlerInterceptor {
 
     private static final String[] PATH_LOCATION_VARIABLES = {"storeId", "locationId"};
     private static final String QUERY_LOCATION_PARAM = "storeId";
 
-    private final StaffAccessLoader loader;
-    private final TokenRevocation revocation;
+    private final StaffAccessService accessService;
+    private final TokenRevocationService revocation;
 
-    StaffAccessInterceptor(StaffAccessLoader loader, TokenRevocation revocation) {
-        this.loader = loader;
+    public StaffAccessInterceptor(StaffAccessService accessService, TokenRevocationService revocation) {
+        this.accessService = accessService;
         this.revocation = revocation;
     }
 
@@ -54,7 +56,7 @@ class StaffAccessInterceptor implements HandlerInterceptor {
             return true;
         }
         Jwt jwt = currentJwt();
-        StaffAccess access = loader.load(user.userId());
+        StaffAccess access = accessService.load(user.userId());
         if (access == null || jwt == null
                 || revocation.isRevoked(jwt.getId(), jwt.getIssuedAt(), access.staffId(), access.accountId())) {
             throw new BizException(CommonErrorCode.UNAUTHORIZED);

@@ -1,22 +1,26 @@
-package com.chainstore.auth.internal.staff;
+package com.chainstore.auth.service.impl;
 
 import com.chainstore.auth.api.AuthErrorCode;
+import com.chainstore.auth.bo.MerchantMembershipBO;
 import com.chainstore.auth.api.StaffRole;
-import com.chainstore.auth.internal.MerchantStaff;
-import com.chainstore.auth.internal.MerchantStaffMapper;
-import com.chainstore.auth.internal.StaffAccount;
-import com.chainstore.auth.internal.StaffAccountMapper;
-import com.chainstore.auth.internal.StaffAccountService;
+import com.chainstore.auth.convert.StaffConvert;
+import com.chainstore.auth.dto.MeContextRspDTO;
+import com.chainstore.auth.dto.MerchantOptionRspDTO;
+import com.chainstore.auth.dto.MerchantSessionRspDTO;
+import com.chainstore.auth.dto.PasswordChangeReqDTO;
+import com.chainstore.auth.dto.StaffLoginRspDTO;
+import com.chainstore.auth.enums.StaffStatus;
 import com.chainstore.auth.internal.customer.SmsScene;
 import com.chainstore.auth.internal.customer.VerificationCodeService;
-import com.chainstore.auth.internal.staff.StaffDtos.ChangePasswordRequest;
-import com.chainstore.auth.internal.staff.StaffDtos.LoginResult;
-import com.chainstore.auth.internal.staff.StaffDtos.MeContext;
-import com.chainstore.auth.internal.staff.StaffDtos.MerchantOption;
-import com.chainstore.auth.internal.staff.StaffDtos.MerchantSession;
-import com.chainstore.auth.internal.staff.StaffDtos.MerchantView;
-import com.chainstore.auth.internal.staff.StaffDtos.StaffView;
-import com.chainstore.auth.internal.staff.StaffDtos.StoreView;
+import com.chainstore.auth.mapper.MerchantStaffMapper;
+import com.chainstore.auth.mapper.StaffAccountMapper;
+import com.chainstore.auth.model.MerchantStaff;
+import com.chainstore.auth.model.StaffAccount;
+import com.chainstore.auth.service.LoginFailureService;
+import com.chainstore.auth.service.LoginTicketService;
+import com.chainstore.auth.service.StaffAccountService;
+import com.chainstore.auth.service.StaffAuthService;
+import com.chainstore.auth.service.TokenRevocationService;
 import com.chainstore.common.error.BizException;
 import com.chainstore.common.error.CommonErrorCode;
 import com.chainstore.common.security.LoginUser;
@@ -40,20 +44,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 
-/**
- * 商户后台登录（F2）。两步：
- * <ol>
- *   <li>手机号 + 密码，或手机号 + 短信验证码 → 列出该账号所属的商户，并给一个 10 分钟有效的选择凭证；
- *       只属于一个可进入的商户时直接签发 token；</li>
- *   <li>用凭证选择商户 → 签发该商户的 token（含 merchantId、员工 ID、角色）。</li>
- * </ol>
- * 入驻审核通过时创建的老板账号没有密码，只能先用验证码登录，再设置密码。
- * 套餐到期的商户可以登录（提示续期）；被平台停用的商户不能进入。
- */
 @Service
-class StaffAuthService {
-
-    static final String ACTIVE = "ACTIVE";
+public class StaffAuthServiceImpl implements StaffAuthService {
 
     private final StaffAccountMapper accounts;
     private final MerchantStaffMapper staff;
@@ -61,9 +53,9 @@ class StaffAuthService {
     private final VerificationCodeService codes;
     private final PasswordEncoder encoder;
     private final TokenService tokens;
-    private final TokenRevocation revocation;
-    private final LoginTicketStore tickets;
-    private final LoginFailureCounter failures;
+    private final TokenRevocationService revocation;
+    private final LoginTicketService tickets;
+    private final LoginFailureService failures;
     private final MerchantApi merchants;
     private final LocationQueryApi locations;
     private final Duration tokenTtl;
@@ -71,9 +63,9 @@ class StaffAuthService {
     /** 账号不存在或没有密码时也做一次同样耗时的比对，避免通过响应时间探测账号 */
     private final String dummyHash;
 
-    StaffAuthService(StaffAccountMapper accounts, MerchantStaffMapper staff, StaffAccountService accountService,
-            VerificationCodeService codes, PasswordEncoder encoder, TokenService tokens, TokenRevocation revocation,
-            LoginTicketStore tickets, LoginFailureCounter failures, MerchantApi merchants, LocationQueryApi locations,
+    public StaffAuthServiceImpl(StaffAccountMapper accounts, MerchantStaffMapper staff, StaffAccountService accountService,
+            VerificationCodeService codes, PasswordEncoder encoder, TokenService tokens, TokenRevocationService revocation,
+            LoginTicketService tickets, LoginFailureService failures, MerchantApi merchants, LocationQueryApi locations,
             SecurityProperties security, Clock clock) {
         this.accounts = accounts;
         this.staff = staff;
@@ -93,11 +85,12 @@ class StaffAuthService {
 
     // ---------- 登录第一步 ----------
 
-    LoginResult loginByPassword(String phone, String password) {
+    @Override
+    public StaffLoginRspDTO loginByPassword(String phone, String password) {
         if (failures.isLocked(phone)) {
-            throw new BizException(AuthErrorCode.STAFF_LOGIN_LOCKED, LoginFailureCounter.WINDOW.toMinutes());
+            throw new BizException(AuthErrorCode.STAFF_LOGIN_LOCKED, LoginFailureService.WINDOW.toMinutes());
         }
-        StaffAccount account = accountService.findAccount(phone);
+        StaffAccount account = accountService.findByPhone(phone);
         String hash = account == null ? null : account.getPasswordHash();
         boolean ok = encoder.matches(password, hash == null ? dummyHash : hash) && hash != null;
         if (!ok) {
@@ -111,74 +104,81 @@ class StaffAuthService {
     /**
      * 发送登录验证码。手机号不是员工账号（或账号已停用）时不发送，但返回同样的结果，不暴露手机号是否注册。
      */
-    int sendLoginCode(String phone, String clientIp) {
-        StaffAccount account = accountService.findAccount(phone);
-        if (account == null || !ACTIVE.equals(account.getStatus())) {
+    @Override
+    public int sendLoginCode(String phone, String clientIp) {
+        StaffAccount account = accountService.findByPhone(phone);
+        if (account == null || account.getStatus() != StaffStatus.ACTIVE) {
             return 60;
         }
         return codes.send(SmsScene.STAFF_LOGIN, phone, clientIp);
     }
 
-    LoginResult loginBySms(String phone, String code) {
+    @Override
+    public StaffLoginRspDTO loginBySms(String phone, String code) {
         if (!codes.verify(SmsScene.STAFF_LOGIN, phone, code)) {
             throw new BizException(AuthErrorCode.SMS_CODE_INVALID);
         }
-        StaffAccount account = accountService.findAccount(phone);
+        StaffAccount account = accountService.findByPhone(phone);
         if (account == null) {
             throw new BizException(AuthErrorCode.SMS_CODE_INVALID);
         }
         return startLogin(account);
     }
 
-    private LoginResult startLogin(StaffAccount account) {
+    private StaffLoginRspDTO startLogin(StaffAccount account) {
         requireActive(account);
         boolean passwordSet = account.getPasswordHash() != null;
-        List<Membership> memberships = memberships(account.getId());
-        List<MerchantOption> options = memberships.stream().map(Membership::option).toList();
-        if (memberships.size() == 1 && memberships.getFirst().option().selectable()) {
-            return new LoginResult(null, passwordSet, options, issue(memberships.getFirst().staff(), passwordSet));
+        List<MerchantMembershipBO> memberships = memberships(account.getId());
+        List<MerchantOptionRspDTO> options = memberships.stream().map(MerchantMembershipBO::getOption).toList();
+        if (memberships.size() == 1 && memberships.getFirst().getOption().isSelectable()) {
+            return new StaffLoginRspDTO(null, passwordSet, options, issue(memberships.getFirst().getStaff(), passwordSet));
         }
-        return new LoginResult(tickets.create(account.getId()), passwordSet, options, null);
+        return new StaffLoginRspDTO(tickets.create(account.getId()), passwordSet, options, null);
     }
 
     // ---------- 登录第二步 / 切换商户 ----------
 
-    MerchantSession selectMerchant(String ticket, long merchantId) {
+    @Override
+    public MerchantSessionRspDTO selectMerchant(String ticket, long merchantId) {
         Long accountId = tickets.peek(ticket);
         if (accountId == null) {
             throw new BizException(AuthErrorCode.LOGIN_TICKET_INVALID);
         }
         StaffAccount account = accounts.selectById(accountId);
         requireActive(account);
-        Membership target = selectable(account.getId(), merchantId);
+        MerchantMembershipBO target = selectable(account.getId(), merchantId);
         tickets.consume(ticket);
-        return issue(target.staff(), account.getPasswordHash() != null);
+        return issue(target.getStaff(), account.getPasswordHash() != null);
     }
 
     /** 已登录时切换到同一账号的另一个商户：签发新商户的 token，当前 token 作废。 */
-    MerchantSession switchMerchant(Jwt current, long merchantId) {
+    @Override
+    public MerchantSessionRspDTO switchMerchant(Jwt current, long merchantId) {
         StaffAccess access = StaffContext.require();
         StaffAccount account = accounts.selectById(access.accountId());
         requireActive(account);
-        Membership target = selectable(account.getId(), merchantId);
+        MerchantMembershipBO target = selectable(account.getId(), merchantId);
         revocation.revokeToken(current.getId(), current.getExpiresAt());
-        return issue(target.staff(), account.getPasswordHash() != null);
+        return issue(target.getStaff(), account.getPasswordHash() != null);
     }
 
-    List<MerchantOption> myMerchants() {
-        return memberships(StaffContext.require().accountId()).stream().map(Membership::option).toList();
+    @Override
+    public List<MerchantOptionRspDTO> myMerchants() {
+        return memberships(StaffContext.require().accountId()).stream().map(MerchantMembershipBO::getOption).toList();
     }
 
     // ---------- 会话 ----------
 
-    MerchantSession refresh(LoginUser user, Jwt current) {
+    @Override
+    public MerchantSessionRspDTO refresh(LoginUser user, Jwt current) {
         StaffAccess access = StaffContext.require();
         StaffAccount account = accounts.selectById(access.accountId());
         revocation.revokeToken(current.getId(), current.getExpiresAt());
         return issue(user.userId(), user.merchantId(), StaffRole.valueOf(access.role()), account.getPasswordHash() != null);
     }
 
-    void logout(Jwt current) {
+    @Override
+    public void logout(Jwt current) {
         revocation.revokeToken(current.getId(), current.getExpiresAt());
     }
 
@@ -186,18 +186,19 @@ class StaffAuthService {
      * 修改密码；账号还没有密码时（老板首次登录）不需要原密码。成功后该账号在所有商户的其他 token 全部作废，
      * 返回给当前会话的新 token。
      */
-    MerchantSession changePassword(LoginUser user, ChangePasswordRequest request) {
+    @Override
+    public MerchantSessionRspDTO changePassword(LoginUser user, PasswordChangeReqDTO request) {
         StaffAccess access = StaffContext.require();
         StaffAccount account = accounts.selectById(access.accountId());
         requireActive(account);
         if (account.getPasswordHash() != null) {
-            if (request.oldPassword() == null || request.oldPassword().isEmpty()) {
+            if (request.getOldPassword() == null || request.getOldPassword().isEmpty()) {
                 throw new BizException(AuthErrorCode.OLD_PASSWORD_REQUIRED);
             }
             if (failures.isLocked(account.getPhone())) {
-                throw new BizException(AuthErrorCode.STAFF_LOGIN_LOCKED, LoginFailureCounter.WINDOW.toMinutes());
+                throw new BizException(AuthErrorCode.STAFF_LOGIN_LOCKED, LoginFailureService.WINDOW.toMinutes());
             }
-            if (!encoder.matches(request.oldPassword(), account.getPasswordHash())) {
+            if (!encoder.matches(request.getOldPassword(), account.getPasswordHash())) {
                 failures.recordFailure(account.getPhone());
                 throw new BizException(AuthErrorCode.OLD_PASSWORD_WRONG);
             }
@@ -205,39 +206,36 @@ class StaffAuthService {
         }
         StaffAccount update = new StaffAccount();
         update.setId(account.getId());
-        update.setPasswordHash(encoder.encode(request.newPassword()));
+        update.setPasswordHash(encoder.encode(request.getNewPassword()));
         accounts.updateById(update);
 
-        MerchantSession session = issue(user.userId(), user.merchantId(), StaffRole.valueOf(access.role()), true);
-        revocation.revokeAccount(account.getId(), tokens.decoder(Realm.MERCHANT).decode(session.token()).getId());
+        MerchantSessionRspDTO session = issue(user.userId(), user.merchantId(), StaffRole.valueOf(access.role()), true);
+        revocation.revokeAccount(account.getId(), tokens.decoder(Realm.MERCHANT).decode(session.getToken()).getId());
         return session;
     }
 
-    MeContext context(LoginUser user) {
+    @Override
+    public MeContextRspDTO context(LoginUser user) {
         StaffAccess access = StaffContext.require();
         StaffAccount account = accounts.selectById(access.accountId());
         MerchantInfo merchant = merchants.find(user.merchantId())
                 .orElseThrow(() -> new BizException(CommonErrorCode.UNAUTHORIZED));
         List<LocationSummary> stores = access.allLocations() ? locations.listAll() : locations.findByIds(access.locationIds());
         StaffRole role = StaffRole.valueOf(access.role());
-        return new MeContext(
-                new MerchantView(merchant.id(), merchant.shopCode(), merchant.name(), merchant.businessMode(),
-                        merchant.inventoryMode(), merchant.status(), merchant.planExpireAt(), planExpired(merchant)),
-                new StaffView(access.staffId(), account.getName(), maskPhone(account.getPhone()), role),
+        return new MeContextRspDTO(
+                StaffConvert.toMeMerchant(merchant),
+                StaffConvert.toMeStaff(access.staffId(), account, role),
                 account.getPasswordHash() != null,
                 access.allLocations(),
-                stores.stream().map(StaffAuthService::toStoreView).toList(),
+                stores.stream().map(StaffConvert::toStore).toList(),
                 access.permissions());
     }
 
     // ---------- 内部 ----------
 
-    private record Membership(MerchantStaff staff, MerchantOption option) {
-    }
-
     /** 账号所属的全部商户（含不可进入的，附原因），按加入时间排序。 */
-    private List<Membership> memberships(long accountId) {
-        List<Membership> result = new ArrayList<>();
+    private List<MerchantMembershipBO> memberships(long accountId) {
+        List<MerchantMembershipBO> result = new ArrayList<>();
         for (MerchantStaff member : staff.selectAllMerchantsOfAccount(accountId)) {
             Optional<MerchantInfo> found = merchants.find(member.getMerchantId());
             if (found.isEmpty()) {
@@ -247,53 +245,36 @@ class StaffAuthService {
             String reason = null;
             if (merchant.status() != MerchantStatus.ACTIVE) {
                 reason = "商户已被平台停用";
-            } else if (!ACTIVE.equals(member.getStatus())) {
+            } else if (member.getStatus() != StaffStatus.ACTIVE) {
                 reason = "你在该商户的账号已停用";
             }
-            result.add(new Membership(member, new MerchantOption(merchant.id(), merchant.shopCode(), merchant.name(),
-                    StaffRole.valueOf(member.getRole()), reason == null, reason, planExpired(merchant))));
+            result.add(new MerchantMembershipBO(member, StaffConvert.toOption(merchant, member.getRole(), reason)));
         }
         return result;
     }
 
-    private Membership selectable(long accountId, long merchantId) {
-        Membership target = memberships(accountId).stream()
-                .filter(m -> m.option().merchantId() == merchantId).findFirst()
+    private MerchantMembershipBO selectable(long accountId, long merchantId) {
+        MerchantMembershipBO target = memberships(accountId).stream()
+                .filter(m -> m.getOption().getMerchantId() == merchantId).findFirst()
                 .orElseThrow(() -> new BizException(AuthErrorCode.MERCHANT_NOT_SELECTABLE, "不是该商户的员工"));
-        if (!target.option().selectable()) {
-            throw new BizException(AuthErrorCode.MERCHANT_NOT_SELECTABLE, target.option().reason());
+        if (!target.getOption().isSelectable()) {
+            throw new BizException(AuthErrorCode.MERCHANT_NOT_SELECTABLE, target.getOption().getReason());
         }
         return target;
     }
 
-    private MerchantSession issue(MerchantStaff member, boolean passwordSet) {
-        return issue(member.getId(), member.getMerchantId(), StaffRole.valueOf(member.getRole()), passwordSet);
+    private MerchantSessionRspDTO issue(MerchantStaff member, boolean passwordSet) {
+        return issue(member.getId(), member.getMerchantId(), member.getRole(), passwordSet);
     }
 
-    private MerchantSession issue(long staffId, long merchantId, StaffRole role, boolean passwordSet) {
+    private MerchantSessionRspDTO issue(long staffId, long merchantId, StaffRole role, boolean passwordSet) {
         String token = tokens.issue(LoginUser.merchant(staffId, merchantId, role.name()));
-        return new MerchantSession(token, LocalDateTime.now(clock).plus(tokenTtl), merchantId, role, passwordSet);
+        return new MerchantSessionRspDTO(token, LocalDateTime.now(clock).plus(tokenTtl), merchantId, role, passwordSet);
     }
 
     private static void requireActive(StaffAccount account) {
-        if (account == null || !ACTIVE.equals(account.getStatus())) {
+        if (account == null || account.getStatus() != StaffStatus.ACTIVE) {
             throw new BizException(AuthErrorCode.STAFF_ACCOUNT_DISABLED);
         }
-    }
-
-    /** 套餐到期：状态正常但已不可用。 */
-    private static boolean planExpired(MerchantInfo merchant) {
-        return merchant.status() == MerchantStatus.ACTIVE && !merchant.available();
-    }
-
-    static StoreView toStoreView(LocationSummary location) {
-        return new StoreView(location.id(), location.name(), location.code(), location.type(), location.status());
-    }
-
-    static String maskPhone(String phone) {
-        if (phone == null || phone.length() < 7) {
-            return "****";
-        }
-        return phone.substring(0, 3) + "****" + phone.substring(phone.length() - 4);
     }
 }

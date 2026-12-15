@@ -3,12 +3,12 @@ import type { FormInstance, FormRules } from 'element-plus'
 import { reactive, ref } from 'vue'
 import { ApiError } from '@/api'
 import { merchantAuthApi } from '@/api/merchantAuth'
-import { useMerchantContext } from '@/stores/merchantContext'
+import { useMerchantContextStore } from '@/stores/useMerchantContextStore'
 
 // 设置 / 修改密码表单。needOld = false 用于首次设置（账号还没有密码）
 const props = defineProps<{ needOld: boolean; submitText: string }>()
 const emit = defineEmits<{ done: [] }>()
-const store = useMerchantContext()
+const store = useMerchantContextStore()
 
 export interface PasswordFields {
   oldPassword: string

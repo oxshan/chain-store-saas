@@ -21,15 +21,15 @@ defineProps<{ title: string; subtitle?: string }>()
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: linear-gradient(135deg, #0f1f45 0%, #13306d 55%, #155bd4 100%);
+  background: var(--cs-brand-gradient);
 }
 .card {
   width: 480px;
   max-width: 100%;
   padding: 32px;
   border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
+  background: var(--el-color-white);
+  box-shadow: var(--el-box-shadow-dark);
 }
 .badge {
   display: inline-block;
@@ -43,11 +43,11 @@ defineProps<{ title: string; subtitle?: string }>()
 h1 {
   margin: 14px 0 4px;
   font-size: 22px;
-  color: #323233;
+  color: var(--el-text-color-primary);
 }
 .sub {
   margin: 0 0 20px;
-  color: #646566;
+  color: var(--el-text-color-regular);
   font-size: 13px;
   line-height: 1.6;
 }

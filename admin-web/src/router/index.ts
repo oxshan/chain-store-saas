@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { getToken, type Portal } from '@/api/session'
 import { MERCHANT_NAV, permissionOfRoute } from '@/layouts/merchantNav'
-import { useMerchantContext } from '@/stores/merchantContext'
+import { useMerchantContextStore } from '@/stores/useMerchantContextStore'
 
 // 平台后台（F1）：登录 + 入驻审核、商户、套餐
 const platformRoutes: RouteRecordRaw[] = [
@@ -113,7 +113,7 @@ router.beforeEach(async (to) => {
     return true
   }
   // 商户后台：按 /me/context 决定能进哪些页面
-  const store = useMerchantContext()
+  const store = useMerchantContextStore()
   const context = store.context ?? (await store.load().catch(() => null))
   if (!context) {
     // 401 时请求层已经清掉 token 并跳登录页；其他错误也回登录页

@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { ElMessage } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
-import { safeMerchantRedirect } from '@/api/loginTicket'
-import { useMerchantContext } from '@/stores/merchantContext'
+import { safeMerchantRedirect } from '@/utils/loginTicket'
+import { useMerchantContextStore } from '@/stores/useMerchantContextStore'
 import AuthShell from './AuthShell.vue'
 import PasswordForm from './PasswordForm.vue'
 
 // 首次登录（账号还没有密码，例如入驻审核通过时创建的老板账号）：设置密码后才能进入后台
 const route = useRoute()
 const router = useRouter()
-const store = useMerchantContext()
+const store = useMerchantContextStore()
 
 async function done() {
   ElMessage.success('密码已设置，下次可以用手机号 + 密码登录')

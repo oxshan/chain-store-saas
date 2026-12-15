@@ -2,14 +2,16 @@
 import type { FormInstance, FormRules } from 'element-plus'
 import { computed, reactive, ref, watch } from 'vue'
 import { ApiError } from '@/api'
-import { ROLE_LABELS, staffApi, type StaffItem, type StaffRole } from '@/api/merchantAuth'
-import { useMerchantContext } from '@/stores/merchantContext'
+import { staffApi } from '@/api/merchantAuth'
+import type { StaffItem, StaffRole } from '@/types/merchantAuth'
+import { ROLE_LABELS } from '@/utils/staff'
+import { useMerchantContextStore } from '@/stores/useMerchantContextStore'
 
 // 添加员工 / 修改角色与门店。staff 为 null 时是添加
 const props = defineProps<{ staff: StaffItem | null }>()
 const visible = defineModel<boolean>({ required: true })
 const emit = defineEmits<{ saved: [] }>()
-const store = useMerchantContext()
+const store = useMerchantContextStore()
 
 const isManager = computed(() => store.context?.staff.role === 'STORE_MANAGER')
 /** 店长只能分配店员；老板、管理员可以分配管理员、店长、店员（老板账号只在入驻时创建） */
@@ -113,7 +115,7 @@ async function save() {
 
 <style scoped>
 .muted {
-  color: #969799;
+  color: var(--el-text-color-secondary);
   font-size: 13px;
 }
 .note {

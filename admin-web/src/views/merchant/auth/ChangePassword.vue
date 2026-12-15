@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { ElMessage } from 'element-plus'
-import { useMerchantContext } from '@/stores/merchantContext'
+import { useMerchantContextStore } from '@/stores/useMerchantContextStore'
 import PasswordForm from './PasswordForm.vue'
 
-const store = useMerchantContext()
+const store = useMerchantContextStore()
 
 function done() {
   ElMessage.success('密码已修改，其他设备上的登录已失效')
@@ -26,7 +26,7 @@ function done() {
 }
 .tip {
   margin: 0 0 16px;
-  color: #646566;
+  color: var(--el-text-color-regular);
   font-size: 13px;
 }
 .form {

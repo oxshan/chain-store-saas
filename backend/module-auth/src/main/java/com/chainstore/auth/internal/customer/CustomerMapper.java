@@ -23,9 +23,6 @@ public interface CustomerMapper extends BaseMapper<Customer> {
     /** 完整手机号对应的顾客 ID。 */
     List<Long> selectIdsByPhone(@Param("phone") String phone);
 
-    /** 手机号后四位匹配的顾客 ID，按 ID 升序，最多 limit 个。 */
-    List<Long> selectIdsByPhoneSuffix(@Param("last4") String last4, @Param("limit") int limit);
-
     /** 按 ID 批量查（只取 id、phone、nickname）。 */
     List<Customer> selectBriefsByIds(@Param("ids") Collection<Long> ids);
 }

@@ -29,14 +29,6 @@ public class CustomerApiImpl implements CustomerApi {
     }
 
     @Override
-    public List<Long> findIdsByPhoneSuffix(String last4) {
-        if (last4 == null || !last4.matches("\\d{4}")) {
-            return List.of();
-        }
-        return mapper.selectIdsByPhoneSuffix(last4, MAX_SUFFIX_MATCHES);
-    }
-
-    @Override
     public Map<Long, CustomerBriefDTO> findBriefs(Collection<Long> customerIds) {
         if (customerIds == null || customerIds.isEmpty()) {
             return Map.of();

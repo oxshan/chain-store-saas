@@ -52,11 +52,28 @@ class SchemaAndDocsTest extends IntegrationTest {
                 "V202612152210__fulfillment_create_freight_template.sql",
                 "V202612152211__fulfillment_create_logistics_company.sql",
                 "V202612152330__member_create_member_points_ledger.sql",
+                "V202612152340__member_add_phone_last4.sql",
                 "V202612152350__store_create_pickup_slot.sql",
                 "V202612152355__inventory_create_stock_and_ledger.sql",
                 "V202612160100__product_create_catalog.sql",
                 "V202612160101__product_create_sync.sql",
                 "V202612160210__common_create_notification_log.sql");
+    }
+
+    @Test
+    void memberTablesMatchTheDataModel() {
+        assertThat(columns("mbr_member"))
+                .containsEntry("merchant_id", "bigint")
+                .containsEntry("customer_id", "bigint")
+                .containsEntry("phone_last4", "char(4)")
+                .containsEntry("points_balance", "int")
+                .containsEntry("total_paid_amount", "bigint")
+                .containsEntry("order_count", "int");
+        List<String> phoneLast4Idx = jdbc.sql("SELECT column_name FROM information_schema.statistics "
+                        + "WHERE table_schema = DATABASE() AND table_name = 'mbr_member' "
+                        + "AND index_name = 'idx_merchant_phone_last4' ORDER BY seq_in_index")
+                .query(String.class).list();
+        assertThat(phoneLast4Idx).containsExactly("merchant_id", "phone_last4");
     }
 
     @Test

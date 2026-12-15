@@ -25,9 +25,11 @@ public interface MemberMapper extends BaseMapper<Member> {
      * 会员分页。排序由分页对象携带（白名单在 service 里转成列名）。
      *
      * @param customerIds  只查这些顾客；null 表示不限
+     * @param phoneLast4   手机号后四位精确匹配（走 idx_merchant_phone_last4）；null 表示不限
      * @param joinedFrom   入会时间起（含），可为 null
      * @param joinedBefore 入会时间止（不含），可为 null
      */
     IPage<Member> selectMemberPage(IPage<Member> page, @Param("customerIds") Collection<Long> customerIds,
-            @Param("joinedFrom") LocalDateTime joinedFrom, @Param("joinedBefore") LocalDateTime joinedBefore);
+            @Param("phoneLast4") String phoneLast4, @Param("joinedFrom") LocalDateTime joinedFrom,
+            @Param("joinedBefore") LocalDateTime joinedBefore);
 }

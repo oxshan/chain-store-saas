@@ -58,16 +58,24 @@ public class MemberServiceImpl implements MemberService {
     @Override
     public PageResult<MemberRspDTO> page(MemberPageReqDTO query) {
         List<Long> customerIds = null;
+        String phoneLast4 = null;
         if (query.getPhone() != null) {
-            customerIds = customerIdsByPhone(query.getPhone());
-            if (customerIds.isEmpty()) {
-                return PageResult.empty(query);
+            String phone = query.getPhone();
+            if (phone.matches("\\d{11}")) {
+                customerIds = customers.findIdsByPhone(phone);
+                if (customerIds.isEmpty()) {
+                    return PageResult.empty(query);
+                }
+            } else if (phone.matches("\\d{4}")) {
+                phoneLast4 = phone;
+            } else {
+                throw new BizException(MemberErrorCode.PHONE_FILTER_INVALID);
             }
         }
         LocalDateTime joinedFrom = query.getJoinedFrom() == null ? null : query.getJoinedFrom().atStartOfDay();
         LocalDateTime joinedBefore = query.getJoinedTo() == null ? null : query.getJoinedTo().plusDays(1).atStartOfDay();
         Page<Member> page = query.toPage(MEMBER_SORT, SortOrder.desc("joinedAt"), SortOrder.desc("id"));
-        members.selectMemberPage(page, customerIds, joinedFrom, joinedBefore);
+        members.selectMemberPage(page, customerIds, phoneLast4, joinedFrom, joinedBefore);
         Map<Long, CustomerBriefDTO> briefs = customers.findBriefs(page.getRecords().stream().map(Member::getCustomerId).toList());
         return PageResult.of(page, m -> MemberConvert.toRsp(m, briefs.get(m.getCustomerId())));
     }
@@ -114,16 +122,6 @@ public class MemberServiceImpl implements MemberService {
     }
 
     // ---------- 内部 ----------
-
-    private List<Long> customerIdsByPhone(String phone) {
-        if (phone.matches("\\d{11}")) {
-            return customers.findIdsByPhone(phone);
-        }
-        if (phone.matches("\\d{4}")) {
-            return customers.findIdsByPhoneSuffix(phone);
-        }
-        throw new BizException(MemberErrorCode.PHONE_FILTER_INVALID);
-    }
 
     private Member require(long memberId) {
         Member member = members.selectById(memberId);

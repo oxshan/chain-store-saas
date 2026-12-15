@@ -23,14 +23,6 @@
         SELECT id FROM auth_customer WHERE phone = #{phone} AND deleted = 0
     </select>
 
-    <!-- 后缀匹配走不了 uk_phone 索引；顾客量大时考虑冗余后四位（见 issue #8 的讨论） -->
-    <select id="selectIdsByPhoneSuffix" resultType="java.lang.Long">
-        SELECT id FROM auth_customer
-        WHERE phone LIKE CONCAT('%', #{last4}) AND deleted = 0
-        ORDER BY id
-        LIMIT #{limit}
-    </select>
-
     <select id="selectBriefsByIds" resultMap="BaseResultMap">
         SELECT <include refid="Base_Column_List"/> FROM auth_customer
         WHERE deleted = 0 AND id IN

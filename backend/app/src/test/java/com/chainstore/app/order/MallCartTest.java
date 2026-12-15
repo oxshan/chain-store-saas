@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.chainstore.app.customer.CustomerTestSupport;
+import com.chainstore.auth.api.CustomerLoggedInShop;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -19,6 +20,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -39,6 +41,12 @@ class MallCartTest extends CustomerTestSupport {
     private String shop;
     private String cart;
     private String token;
+
+    @AfterEach
+    void removeFixtureLoginEvents() {
+        jdbc.sql("DELETE FROM sys_mq_outbox WHERE merchant_id = ? AND topic = ?")
+                .params(merchant, CustomerLoggedInShop.TOPIC).update();
+    }
 
     @BeforeEach
     void setup() throws Exception {

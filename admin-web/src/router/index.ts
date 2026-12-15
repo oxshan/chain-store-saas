@@ -79,6 +79,18 @@ const merchantRoutes: RouteRecordRaw[] = [
     meta: { portal: 'merchant' },
     children: [
       { path: '', name: 'merchant-home', component: () => import('@/views/merchant/MerchantHome.vue') },
+      {
+        path: 'stores',
+        name: 'merchant-stores',
+        component: () => import('@/views/store/StoreList.vue'),
+        props: { mode: 'STORE' },
+      },
+      {
+        path: 'warehouses',
+        name: 'merchant-warehouses',
+        component: () => import('@/views/store/StoreList.vue'),
+        props: { mode: 'WAREHOUSE' },
+      },
       { path: 'staff', name: 'merchant-staff', component: () => import('@/views/merchant/staff/StaffList.vue') },
       {
         path: 'members',

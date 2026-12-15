@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 多租户插件给 store_pickup_slot_rule 自动加 merchant_id 条件 -->
+<mapper namespace="com.chainstore.store.mapper.PickupSlotRuleMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.store.model.PickupSlotRule">
+        <id column="id" property="id"/>
+        <result column="merchant_id" property="merchantId"/>
+        <result column="location_id" property="locationId"/>
+        <result column="weekdays" property="weekdays"/>
+        <result column="start_time" property="startTime"/>
+        <result column="end_time" property="endTime"/>
+        <result column="slot_minutes" property="slotMinutes"/>
+        <result column="capacity_per_slot" property="capacityPerSlot"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, merchant_id, location_id, weekdays, start_time, end_time, slot_minutes, capacity_per_slot,
+        created_at, updated_at, created_by, updated_by
+    </sql>
+
+    <select id="selectByLocationId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM store_pickup_slot_rule
+        WHERE location_id = #{locationId}
+        ORDER BY start_time, id
+    </select>
+
+    <delete id="deleteByLocationId">
+        DELETE FROM store_pickup_slot_rule
+        WHERE location_id = #{locationId}
+    </delete>
+</mapper>

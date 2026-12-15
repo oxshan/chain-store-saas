@@ -51,7 +51,8 @@ class SchemaAndDocsTest extends IntegrationTest {
                 "V202612152000__auth_create_staff_location_relation.sql",
                 "V202612152210__fulfillment_create_freight_template.sql",
                 "V202612152211__fulfillment_create_logistics_company.sql",
-                "V202612152330__member_create_member_points_ledger.sql");
+                "V202612152330__member_create_member_points_ledger.sql",
+                "V202612152350__store_create_pickup_slot.sql");
     }
 
     @Test
@@ -182,6 +183,47 @@ class SchemaAndDocsTest extends IntegrationTest {
         assertThat(indexColumns("auth_staff_location_relation")).startsWith("merchant_id");
     }
 
+    @Test
+    void pickupSlotTablesMatchTheDataModel() {
+        assertThat(columns("store_pickup_slot_rule"))
+                .containsEntry("merchant_id", "bigint")
+                .containsEntry("location_id", "bigint")
+                .containsEntry("weekdays", "varchar(16)")
+                .containsEntry("start_time", "time")
+                .containsEntry("end_time", "time")
+                .containsEntry("slot_minutes", "int")
+                .containsEntry("capacity_per_slot", "int");
+        assertThat(indexColumns("store_pickup_slot_rule")).startsWith("merchant_id");
+
+        assertThat(columns("store_pickup_blackout"))
+                .containsEntry("merchant_id", "bigint")
+                .containsEntry("location_id", "bigint")
+                .containsEntry("blackout_date", "date")
+                .containsEntry("reason", "varchar(128)");
+        assertThat(uniqueIndexColumns("store_pickup_blackout"))
+                .containsSubsequence("merchant_id", "location_id", "blackout_date");
+
+        assertThat(columns("store_pickup_slot_booking"))
+                .containsEntry("merchant_id", "bigint")
+                .containsEntry("location_id", "bigint")
+                .containsEntry("slot_date", "date")
+                .containsEntry("slot_start", "time")
+                .containsEntry("capacity", "int")
+                .containsEntry("booked", "int");
+        assertThat(uniqueIndexColumns("store_pickup_slot_booking"))
+                .containsSubsequence("merchant_id", "location_id", "slot_date", "slot_start");
+
+        assertThat(columns("store_pickup_slot_reservation"))
+                .containsEntry("merchant_id", "bigint")
+                .containsEntry("location_id", "bigint")
+                .containsEntry("slot_date", "date")
+                .containsEntry("slot_start", "time")
+                .containsEntry("biz_no", "varchar(64)")
+                .containsEntry("status", "varchar(16)");
+        assertThat(uniqueIndexColumns("store_pickup_slot_reservation"))
+                .containsSubsequence("merchant_id", "biz_no");
+    }
+
     private List<String> indexColumns(String table) {
         return jdbc.sql("SELECT column_name FROM information_schema.statistics WHERE table_schema = DATABASE() "
                 + "AND table_name = ? AND index_name <> 'PRIMARY' ORDER BY index_name, seq_in_index").param(table)
@@ -200,7 +242,7 @@ class SchemaAndDocsTest extends IntegrationTest {
                 + "FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name <> 'flyway_schema_history'")
                 .query().listOfRows();
 
-        assertThat(tables).hasSize(22).allSatisfy(row -> {
+        assertThat(tables).hasSize(26).allSatisfy(row -> {
             assertThat(row.get("e")).isEqualTo("InnoDB");
             assertThat(row.get("c")).isEqualTo("utf8mb4_0900_ai_ci");
         });

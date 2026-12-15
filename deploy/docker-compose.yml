@@ -179,6 +179,8 @@ services:
       - backend
     environment:
       BACKEND_URL: http://backend:8080
+      AMAP_JS_KEY: ${AMAP_JS_KEY:-}
+      AMAP_JS_SECURITY_CODE: ${AMAP_JS_SECURITY_CODE:-}
     ports:
       - "8081:80"
     restart: unless-stopped

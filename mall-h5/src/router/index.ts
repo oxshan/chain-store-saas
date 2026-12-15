@@ -28,6 +28,12 @@ const router = createRouter({
     { path: '/apply', name: 'apply', component: () => import('@/views/onboarding/Apply.vue') },
     { path: '/apply/progress', name: 'apply-progress', component: () => import('@/views/onboarding/ApplyProgress.vue') },
     { path: '/s/:shopCode', name: 'shop-home', component: () => import('@/views/ShopHomePlaceholder.vue'), props: true },
+    {
+      path: '/s/:shopCode/stores',
+      name: 'store-select',
+      component: () => import('@/views/store/StoreSelect.vue'),
+      props: true,
+    },
     { path: '/s/:shopCode/login', name: 'login', component: () => import('@/views/Login.vue'), props: true },
     { path: '/s/:shopCode/me', name: 'profile', component: () => import('@/views/Profile.vue'), props: true },
     {

@@ -25,6 +25,15 @@ export const MERCHANT_NAV: NavGroup[] = [
     items: [{ label: '经营概况', name: 'merchant-home', permission: 'dashboard:view' }],
   },
   {
+    key: 'store',
+    label: '门店',
+    icon: 'M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 22V12h6v10',
+    items: [
+      { label: '门店列表', name: 'merchant-stores', permission: 'store:view' },
+      { label: '仓库管理', name: 'merchant-warehouses', permission: 'store:view' },
+    ],
+  },
+  {
     key: 'staff',
     label: '员工',
     icon: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',

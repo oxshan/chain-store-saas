@@ -49,7 +49,8 @@ class SchemaAndDocsTest extends IntegrationTest {
                 "V202612151832__common_create_sms_log.sql",
                 "V202612151833__auth_create_customer.sql",
                 "V202612152210__fulfillment_create_freight_template.sql",
-                "V202612152211__fulfillment_create_logistics_company.sql");
+                "V202612152211__fulfillment_create_logistics_company.sql",
+                "V202612152330__member_create_member_points_ledger.sql");
     }
 
     @Test

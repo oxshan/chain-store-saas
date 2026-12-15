@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root {
+    --brand: #E8432E; --brand-soft: #FDEDEA; --gold: #F7B500;
+    --success: #00A870; --warning: #F59A00; --link: #1677FF;
+    --text: #1F2329; --text2: #4E5969; --sub: #86909C; --line: #E5E6EB; --bg: #F2F3F5;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 375px; background: var(--bg); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; color: var(--text); }
+  .status-bar { height: 44px; padding: 0 20px; display: flex; align-items: center; justify-content: space-between; background: #fff; font-size: 14px; font-weight: 600; }
+  .nav-bar { height: 44px; padding: 0 14px; background: #fff; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
+  .main { padding: 10px 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+  .card { background: #fff; border-radius: 12px; overflow: hidden; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; background: #F7F8FA; }
+  .tab { height: 40px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; color: var(--text2); }
+  .tab.on { background: #fff; color: var(--brand); border-radius: 12px 12px 0 0; }
+  .addr { padding: 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .stripe { height: 3px; background: repeating-linear-gradient(-45deg, #E8432E 0 12px, #fff 12px 20px, #1677FF 20px 32px, #fff 32px 40px); }
+  .preorder { margin: 0 14px 12px; padding: 6px 10px; border-radius: 6px; background: #FFF8E6; color: #D25F00; font-size: 11px; font-weight: 600; }
+
+  .pickup-box { background: #fff; border: 1px dashed #C9CDD4; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .dates { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .d-chip { background: #F7F8FA; border: 1px solid transparent; border-radius: 8px; padding: 6px 4px; text-align: center; font-size: 11px; }
+  .d-chip.on { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); font-weight: 700; }
+  .slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .slot { border: 1px solid var(--line); border-radius: 6px; padding: 6px 4px; text-align: center; font-size: 11px; }
+  .slot.on { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 700; }
+  .slot.full { background: #F2F3F5; border-color: transparent; color: var(--sub); }
+
+  .pad { padding: 12px 14px; }
+  .o-item { display: flex; gap: 10px; padding: 10px 0; border-bottom: 1px solid #F2F3F5; }
+  .o-item:last-of-type { border-bottom: none; }
+  .thumb { width: 54px; height: 54px; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .cell { display: flex; align-items: center; justify-content: space-between; padding: 9px 0; font-size: 13px; border-bottom: 1px solid #F2F3F5; }
+  .cell:last-child { border-bottom: none; padding-bottom: 2px; }
+  .step-i { width: 16px; height: 16px; border-radius: 8px; background: var(--brand-soft); color: var(--brand); font-size: 10px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; margin-right: 6px; }
+  .sw { width: 40px; height: 22px; border-radius: 11px; background: var(--brand); padding: 2px; display: flex; justify-content: flex-end; align-items: center; }
+  .knob { width: 18px; height: 18px; border-radius: 9px; background: #fff; }
+  .submit-bar { background: #fff; border-top: 1px solid var(--line); padding: 10px 14px 12px; display: flex; align-items: center; justify-content: space-between; }
+  .btn-pay { height: 40px; padding: 0 24px; border-radius: 20px; background: linear-gradient(90deg, #F4664A, #E8432E); color: #fff; font-size: 14px; font-weight: 700; display: flex; align-items: center; }
+  .flow-bar { background: #1D2129; color: #E5E6EB; padding: 10px 12px; font-size: 11px; line-height: 1.5; border-top: 2px solid var(--brand); }
+  .flow-title { font-weight: 700; color: #F7B500; margin-bottom: 2px; }
+</style>
+<style data-cape-tokens>
+:root {
+  --purple: #7A4BB0;
+  --danger: #E8432E;
+  --brand-primary: #E86318;
+  --brand-dark: #C2410C;
+  --brand-light: #FFF0E3;
+  --bg-page: #FDF8F3;
+  --text-primary: #2B1B12;
+  --text-secondary: #6E5648;
+  --text-muted: #9C8476;
+  --border-line: #F1E6DC;
+  --bg-card: #FFFFFF;
+  --price-red: #EE0A24;
+  --warn-orange: #FF8917;
+  --text-2: #646566;
+  --text-3: #969799;
+  --border: #EBEDF0;
+}
+</style>
+</head>
+<body>
+  <div class="status-bar"><div>9:41</div><div>5G</div></div>
+  <div class="nav-bar"><div>&lt;</div><div style="font-size:17px;font-weight:600;">确认订单</div><div style="width:16px;"></div></div>
+
+  <div class="main">
+    <div class="card">
+      <div class="tabs"><div class="tab on">快递配送</div><div class="tab">到店自提</div></div>
+      <div class="addr">
+        <div>
+          <div style="font-size:13px;margin-bottom:3px;"><strong>林知夏</strong> 138****8821 <span style="font-size:10px;color:var(--brand);border:1px solid var(--brand);padding:0 4px;border-radius:3px;margin-left:4px;">默认</span></div>
+          <div style="font-size:13px;color:var(--text2);line-height:1.4;">上海市静安区南京西路 1266 号恒隆广场 1 期 2805</div>
+        </div>
+        <div style="color:var(--sub);">&gt;</div>
+      </div>
+      <div class="preorder">含现裱预订商品，预计 1 日后（12月16日）发出</div>
+      <div class="stripe"></div>
+    </div>
+
+    <div class="pickup-box" data-name="Pickup Tab Preview">
+      <div style="display:flex;justify-content:space-between;font-size:12px;">
+        <strong style="color:var(--brand);">「到店自提」态 · 取货时间（必选）</strong>
+        <span style="color:var(--sub);">需提前 4 小时</span>
+      </div>
+      <div style="font-size:12px;color:var(--text2);display:flex;justify-content:space-between;"><span>自提门店</span><strong>静安寺烘焙坊 (680m) &gt;</strong></div>
+      <div class="dates">
+        <div class="d-chip">今天<div style="font-size:10px;color:var(--sub);">12/15</div></div>
+        <div class="d-chip on">明天<div style="font-size:10px;">12/16</div></div>
+        <div class="d-chip">后天<div style="font-size:10px;color:var(--sub);">12/17</div></div>
+        <div class="d-chip">周五<div style="font-size:10px;color:var(--sub);">12/18</div></div>
+      </div>
+      <div class="slots">
+        <div class="slot full">09:00-10:00<div style="font-size:10px;">已约满</div></div>
+        <div class="slot on">10:00-11:00<div style="font-size:10px;">已选</div></div>
+        <div class="slot">11:00-12:00<div style="font-size:10px;color:var(--sub);">可约</div></div>
+        <div class="slot full">12:00-13:00<div style="font-size:10px;">已约满</div></div>
+        <div class="slot">13:00-14:00<div style="font-size:10px;color:var(--sub);">可约</div></div>
+        <div class="slot">14:00-15:00<div style="font-size:10px;color:var(--sub);">可约</div></div>
+      </div>
+    </div>
+
+    <div class="card pad">
+      <div style="font-size:13px;font-weight:700;padding-bottom:8px;border-bottom:1px solid #F2F3F5;">橘子蛋糕 · 静安寺烘焙坊</div>
+      <div class="o-item">
+        <div class="thumb" style="background:#FAF2EE;"><svg width="36" height="36" viewBox="0 0 90 90" fill="none"><rect x="20" y="42" width="50" height="28" rx="6" fill="#fff"/><path d="M20 48C26 53 32 53 38 48C44 43 50 43 56 48C62 53 66 52 70 49V42C70 38.7 67.3 36 64 36H26C22.7 36 20 38.7 20 42V48Z" fill="#FFD18A"/><circle cx="45" cy="30" r="8" fill="#E8432E"/></svg></div>
+        <div style="flex:1;"><div style="font-size:13px;font-weight:600;">柑橘伯爵鲜奶生日蛋糕</div><div style="font-size:11px;color:var(--sub);margin-top:2px;">6寸 · 海盐橘子鲜奶 · 含蜡烛/生日牌</div></div>
+        <div style="text-align:right;"><strong style="color:var(--brand);font-size:14px;">¥198.00</strong><div style="font-size:11px;color:var(--sub);">×1</div></div>
+      </div>
+      <div class="o-item">
+        <div class="thumb" style="background:#FBF6E8;"><svg width="36" height="36" viewBox="0 0 90 90" fill="none"><rect x="20" y="34" width="50" height="36" rx="8" fill="#FDE4C8"/><path d="M26 58L60 40v18H26z" fill="#E8432E"/></svg></div>
+        <div style="flex:1;"><div style="font-size:13px;font-weight:600;">香橙芝士慕斯切块礼盒（4枚）</div><div style="font-size:11px;color:var(--sub);margin-top:2px;">4枚冷链礼盒</div></div>
+        <div style="text-align:right;"><strong style="color:var(--brand);font-size:14px;">¥78.00</strong><div style="font-size:11px;color:var(--sub);">×1</div></div>
+      </div>
+    </div>
+
+    <div class="card pad">
+      <div style="font-size:10px;color:var(--sub);padding-bottom:6px;border-bottom:1px dashed var(--line);">计价顺序：商品总价 → 满减 → 优惠券 → 积分抵扣 → 加运费</div>
+      <div class="cell"><div><span class="step-i">1</span>商品总价</div><strong>¥276.00</strong></div>
+      <div class="cell"><div><span class="step-i">2</span>满减活动（满200减20）</div><strong style="color:var(--brand);">-¥20.00</strong></div>
+      <div class="cell"><div><span class="step-i">3</span>优惠券（满200减30 烘焙券）</div><strong style="color:var(--brand);">-¥30.00 &gt;</strong></div>
+      <div class="cell"><div><span class="step-i">4</span>积分抵扣（600积分抵¥6）</div><div style="display:flex;align-items:center;gap:6px;"><strong style="color:var(--brand);">-¥6.00</strong><div class="sw"><div class="knob"></div></div></div></div>
+      <div class="cell"><div><span class="step-i">5</span>运费（冷链快递）</div><strong>+¥12.00</strong></div>
+    </div>
+  </div>
+
+  <div class="submit-bar">
+    <div>
+      <div style="font-size:12px;color:var(--text2);">实付：<strong style="font-size:20px;color:var(--brand);">¥232.00</strong></div>
+      <div style="font-size:11px;color:var(--brand);">共优惠 ¥56.00 · 含运费 ¥12</div>
+    </div>
+    <div class="btn-pay">提交订单</div>
+  </div>
+  <div class="flow-bar" data-name="Flow Spec">
+    <div class="flow-title">跳转关系 · 05 确认订单</div>
+    <div>来源：03 商品详情 / 04 购物车 / 04b 分组结算 ｜ 支付完成 → 06 订单详情（快递）或 07 订单详情（自提）</div>
+  </div>
+</body>
+</html>

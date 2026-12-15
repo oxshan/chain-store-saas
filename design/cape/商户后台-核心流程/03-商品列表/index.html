@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root { --brand: #155BD4; --brand-light: #EDF4FF; --bg: #F7F8FA; --text: #323233; --text-2: #646566; --text-3: #969799; --border: #EBEDF0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 1440px; background: var(--bg); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; color: var(--text); }
+  .layout { display: flex; min-height: 920px; }
+  .nav-l1 { width: 84px; background: #222429; color: #A6ACB8; padding: 14px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; flex-shrink: 0; }
+  .l1-logo { width: 38px; height: 38px; border-radius: 10px; background: #fff; display: flex; align-items: center; justify-content: center; margin-bottom: 14px; }
+  .l1-item { width: 68px; height: 46px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+  .l1-item.active { background: var(--brand); color: #fff; font-weight: 700; }
+  .nav-l2 { width: 136px; background: #fff; border-right: 1px solid var(--border); padding: 18px 10px; flex-shrink: 0; }
+  .l2-title { font-size: 14px; font-weight: 800; padding: 0 10px 14px; }
+  .l2-item { height: 36px; padding: 0 12px; border-radius: 6px; font-size: 13px; color: var(--text-2); display: flex; align-items: center; margin-bottom: 4px; }
+  .l2-item.active { background: var(--brand-light); color: var(--brand); font-weight: 700; }
+  .main-wrap { flex: 1; display: flex; flex-direction: column; }
+  .topbar { height: 56px; background: #fff; border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; align-items: center; justify-content: space-between; }
+  .view-switch { display: inline-flex; background: #F2F3F5; padding: 3px; border-radius: 6px; }
+  .vs-btn { padding: 5px 14px; border-radius: 4px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+  .vs-btn.active { background: #fff; color: var(--brand); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+  .content { padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; }
+  .card { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 18px 20px; }
+  .tabs-bar { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); margin-bottom: 14px; }
+  .tabs { display: flex; gap: 26px; }
+  .tab { padding-bottom: 10px; font-size: 14px; color: var(--text-2); font-weight: 600; position: relative; }
+  .tab.active { color: var(--brand); }
+  .tab.active::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--brand); }
+  .toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .btn-pri { height: 34px; padding: 0 16px; border-radius: 5px; background: var(--brand); color: #fff; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; }
+  .btn-outline { height: 34px; padding: 0 14px; border-radius: 5px; border: 1px solid var(--brand); background: var(--brand-light); color: var(--brand); font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; }
+  .btn-def { height: 34px; padding: 0 14px; border-radius: 5px; border: 1px solid #DCDFE6; background: #fff; font-size: 13px; display: inline-flex; align-items: center; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { background: #F7F8FA; color: var(--text-2); font-weight: 600; text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+  td { padding: 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .cb { width: 15px; height: 15px; border: 1.5px solid #C8C9CC; border-radius: 3px; }
+  .cb.on { background: var(--brand); border-color: var(--brand); }
+  .el-tag { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: 600; background: var(--brand-light); color: var(--brand); }
+  .tag-ok { background: #EDF9F0; color: #07A050; }
+  .tag-warn { background: #FFF7E6; color: #D46B08; }
+  .tag-red { background: #FFF1F0; color: #EE0A24; }
+  .tag-mod { background: #FFF7E6; color: #C2410C; border: 1px solid #FFD591; padding: 1px 5px; border-radius: 3px; font-size: 10px; font-weight: 700; margin-left: 5px; }
+  .store-preview { background: #FAFCFF; border: 1px dashed #8EB6F8; border-radius: 8px; padding: 14px 16px; }
+  .flow-bar { background: #222429; color: #E5E7EB; padding: 10px 24px; font-size: 12px; display: flex; justify-content: space-between; border-top: 2px solid var(--brand); }
+  .flow-title { font-weight: 700; color: #93C5FD; }
+</style>
+<style data-cape-tokens>
+:root {
+  --brand-primary: #E86318;
+  --brand-dark: #C2410C;
+  --bg-page: #FDF8F3;
+  --bg-card: #FFFFFF;
+  --text-primary: #2B1B12;
+  --text-secondary: #6E5648;
+  --text-muted: #9C8476;
+  --border-line: #F1E6DC;
+  --price-red: #EE0A24;
+  --warn-orange: #FF8917;
+}
+</style>
+</head>
+<body>
+  <div class="layout" data-name="Product List Copy Mode Layout">
+    <div class="nav-l1" data-name="Primary Sidebar">
+      <div class="l1-logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="13" r="7.5" fill="#E86318"/><ellipse cx="14.6" cy="5.2" rx="2.8" ry="1.4" transform="rotate(-25 14.6 5.2)" fill="#FBBF24"/></svg></div>
+      <div class="l1-item">概况</div><div class="l1-item active">商品</div><div class="l1-item">门店</div><div class="l1-item">库存</div><div class="l1-item">订单</div><div class="l1-item">核销</div><div class="l1-item">售后</div><div class="l1-item">会员</div><div class="l1-item">营销</div><div class="l1-item">设置</div>
+    </div>
+    <div class="nav-l2" data-name="Secondary Sidebar">
+      <div class="l2-title">商品管理</div>
+      <div class="l2-item active">商品列表</div><div class="l2-item">商品下发</div><div class="l2-item">同步任务</div><div class="l2-item">商品分类</div>
+    </div>
+    <div class="main-wrap">
+      <div class="topbar" data-name="Top Bar">
+        <div style="display:flex;align-items:center;gap:16px;">
+          <div style="font-size:15px;font-weight:700;">商品列表（复制模式）</div>
+          <div class="view-switch" data-name="HQ / Store Switch">
+            <div class="vs-btn active">总部商品库</div>
+            <div class="vs-btn">门店商品（静安寺烘焙坊）</div>
+          </div>
+        </div>
+        <div style="font-size:13px;color:var(--text-2);">陈晓橙（总部管理员）· 总部商品下发到门店生成独立副本</div>
+      </div>
+
+      <div class="content">
+        <div class="card" data-name="HQ Product Library Table">
+          <div class="tabs-bar">
+            <div class="tabs"><div class="tab active">出售中 (18)</div><div class="tab">已下架 (4)</div></div>
+            <div style="display:flex;gap:10px;"><div class="btn-outline">下发到门店</div><div class="btn-pri">+ 新建总部商品</div></div>
+          </div>
+          <div class="toolbar">
+            <div style="display:flex;gap:8px;">
+              <div class="btn-outline">批量下发到门店</div>
+              <div class="btn-def">批量上架</div>
+              <div class="btn-def">批量下架</div>
+            </div>
+            <div style="font-size:12px;color:var(--text-3);">已选 2 项 · 点击同步状态可直达「05b 同步任务」查看各店结果</div>
+          </div>
+          <table>
+            <thead>
+              <tr><th style="width:36px;"><div class="cb on"></div></th><th>商品信息</th><th>分类</th><th>总部售价</th><th>履约方式</th><th>已下发门店 / 同步状态</th><th>操作</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><div class="cb on"></div></td>
+                <td><strong>柑橘伯爵鲜奶生日蛋糕</strong><div style="font-size:11px;color:#969799;">6/8/10寸 × 3口味 · 提前4小时</div></td>
+                <td>生日蛋糕</td><td><strong>¥198 - ¥368</strong></td><td><span class="el-tag">快递/自提</span></td>
+                <td>3/3 店 · <span class="el-tag tag-ok">全部同步</span></td>
+                <td style="color:#155BD4;font-weight:600;">编辑 · 下发 · 下架</td>
+              </tr>
+              <tr>
+                <td><div class="cb on"></div></td>
+                <td><strong>法式焦糖海盐千层蛋糕</strong><div style="font-size:11px;color:#969799;">6寸 / 8寸 · 提前2小时</div></td>
+                <td>手工千层</td><td><strong>¥158 - ¥228</strong></td><td><span class="el-tag">仅自提</span></td>
+                <td>3/3 店 · <span class="el-tag tag-warn">2 家待同步</span></td>
+                <td style="color:#155BD4;font-weight:600;">编辑 · 下发 · 下架</td>
+              </tr>
+              <tr>
+                <td><div class="cb"></div></td>
+                <td><strong>香橙芝士慕斯切块礼盒（4枚）</strong><div style="font-size:11px;color:#969799;">冷链礼盒</div></td>
+                <td>法式慕斯</td><td><strong>¥78.00</strong></td><td><span class="el-tag">仅快递</span></td>
+                <td>2/3 店 · <span class="el-tag tag-red">1 家失败</span></td>
+                <td style="color:#155BD4;font-weight:600;">查看失败 · 重试</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="store-preview" data-name="Store View Product Copy Preview">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <div style="font-size:13px;font-weight:700;color:#155BD4;">切换至「门店商品（店长视角）」时，仅展示本店副本并标注「已改」字段：</div>
+            <div style="font-size:12px;color:var(--text-2);">门店：静安寺烘焙坊</div>
+          </div>
+          <table>
+            <thead><tr><th>本店副本商品</th><th>总部基准价</th><th>门店价</th><th>门店上下架</th><th>操作</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><strong>柑橘伯爵鲜奶生日蛋糕（6寸）</strong></td>
+                <td>¥198.00</td>
+                <td><strong>¥208.00</strong><span class="tag-mod">已改</span></td>
+                <td><span class="el-tag tag-ok">本店出售中</span></td>
+                <td style="color:#155BD4;font-weight:600;">编辑门店商品 → 05c</td>
+              </tr>
+              <tr>
+                <td><strong>法式焦糖海盐千层蛋糕（6寸）</strong></td>
+                <td>¥158.00</td>
+                <td>¥158.00 <span style="font-size:11px;color:#969799;">(跟随总部)</span></td>
+                <td><span class="el-tag tag-warn">本店已下架</span><span class="tag-mod">已改</span></td>
+                <td style="color:#155BD4;font-weight:600;">编辑门店商品 → 05c</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="flow-bar" data-name="Flow Spec">
+    <div class="flow-title">跳转关系 · 03 商品列表（复制模式）</div>
+    <div>总部编辑 → 04 商品编辑 ｜ 批量下发 → 05 商品下发 ｜ 同步状态 → 05b 同步任务 ｜ 门店视角编辑 → 05c 门店商品编辑</div>
+  </div>
+</body>
+</html>

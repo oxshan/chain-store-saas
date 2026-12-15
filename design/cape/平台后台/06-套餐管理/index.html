@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root { --brand: #155BD4; --brand-light: #EDF4FF; --bg: #F7F8FA; --text: #323233; --text-2: #646566; --text-3: #969799; --border: #EBEDF0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 1440px; background: var(--bg); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; color: var(--text); }
+  .layout { display: flex; min-height: 820px; }
+  .nav-l1 { width: 84px; background: #1B2438; color: #9FB0CE; padding: 14px 0; display: flex; flex-direction: column; align-items: center; gap: 6px; flex-shrink: 0; }
+  .l1-logo { width: 38px; height: 38px; border-radius: 10px; background: #155BD4; color: #fff; font-weight: 800; font-size: 13px; display: flex; align-items: center; justify-content: center; margin-bottom: 14px; }
+  .l1-item { width: 68px; height: 46px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+  .l1-item.active { background: var(--brand); color: #fff; font-weight: 700; }
+  .nav-l2 { width: 140px; background: #fff; border-right: 1px solid var(--border); padding: 18px 10px; flex-shrink: 0; }
+  .l2-title { font-size: 14px; font-weight: 800; padding: 0 10px 14px; }
+  .l2-item { height: 36px; padding: 0 12px; border-radius: 6px; font-size: 13px; color: var(--text-2); display: flex; align-items: center; margin-bottom: 4px; }
+  .l2-item.active { background: var(--brand-light); color: var(--brand); font-weight: 700; }
+  .main-wrap { flex: 1; display: flex; flex-direction: column; }
+  .topbar { height: 56px; background: #fff; border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; align-items: center; justify-content: space-between; }
+  .plat-tag { padding: 3px 10px; border-radius: 4px; background: #1B2438; color: #fff; font-size: 12px; font-weight: 700; }
+  .content { padding: 20px 24px; display: grid; grid-template-columns: 1fr 440px; gap: 18px; align-items: start; }
+  .card { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 18px 20px; }
+  .dialog { background: #fff; border: 1.5px solid var(--brand); border-radius: 10px; padding: 18px 20px; box-shadow: 0 10px 28px rgba(21,91,212,0.12); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { background: #F7F8FA; color: var(--text-2); font-weight: 600; text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+  td { padding: 13px 12px; border-bottom: 1px solid var(--border); }
+  .el-tag { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: 600; background: var(--brand-light); color: var(--brand); }
+  .tag-gray { background: #F2F3F5; color: var(--text-2); }
+  .f-item { margin-bottom: 14px; }
+  .f-label { font-size: 12px; font-weight: 600; color: var(--text-2); margin-bottom: 5px; }
+  .f-in { height: 34px; border: 1px solid #DCDFE6; border-radius: 5px; padding: 0 10px; display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
+  .btn-pri { height: 34px; padding: 0 16px; border-radius: 5px; background: var(--brand); color: #fff; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; }
+  .btn-def { height: 34px; padding: 0 14px; border-radius: 5px; border: 1px solid #DCDFE6; background: #fff; font-size: 13px; display: inline-flex; align-items: center; }
+  .flow-bar { background: #222429; color: #E5E7EB; padding: 10px 24px; font-size: 12px; display: flex; justify-content: space-between; border-top: 2px solid var(--brand); }
+  .flow-title { font-weight: 700; color: #93C5FD; }
+</style>
+<style data-cape-tokens>
+:root {
+  --brand-primary: #E86318;
+  --brand-dark: #C2410C;
+  --bg-page: #FDF8F3;
+  --bg-card: #FFFFFF;
+  --text-primary: #2B1B12;
+  --text-secondary: #6E5648;
+  --text-muted: #9C8476;
+  --border-line: #F1E6DC;
+  --price-red: #EE0A24;
+  --warn-orange: #FF8917;
+}
+</style>
+</head>
+<body>
+  <div class="layout" data-name="Plan Management Layout">
+    <div class="nav-l1" data-name="Platform Sidebar">
+      <div class="l1-logo">平台</div>
+      <div class="l1-item">入驻</div><div class="l1-item">商户</div><div class="l1-item active">套餐</div><div class="l1-item">审计</div>
+    </div>
+    <div class="nav-l2" data-name="Secondary Sidebar">
+      <div class="l2-title">套餐配置</div>
+      <div class="l2-item active">套餐列表</div>
+    </div>
+    <div class="main-wrap">
+      <div class="topbar" data-name="Platform Top Bar">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div class="plat-tag">平台运营后台</div>
+          <div style="font-size:15px;font-weight:700;">套餐管理（plat_plan）</div>
+        </div>
+        <div style="font-size:13px;color:var(--text-2);">第一期通过门店+仓库数上限与商品数上限区分套餐档位</div>
+      </div>
+
+      <div class="content">
+        <div class="card" data-name="Plans Table">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+            <div style="font-size:15px;font-weight:700;">全部套餐 (4)</div>
+            <div class="btn-pri">+ 新建套餐</div>
+          </div>
+          <table>
+            <thead><tr><th>套餐名称</th><th>门店 + 仓库上限</th><th>商品数上限</th><th>在用商户</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><strong>单店基础版</strong></td><td>1 家</td><td>100 个</td><td>11 家</td><td><span class="el-tag">启用</span></td><td style="color:#155BD4;font-weight:600;">编辑 · 停用</td>
+              </tr>
+              <tr style="background:#FAFCFF;">
+                <td><strong>连锁标准版</strong></td><td>10 家</td><td>500 个</td><td>14 家</td><td><span class="el-tag">启用</span></td><td style="color:#155BD4;font-weight:600;">编辑中</td>
+              </tr>
+              <tr>
+                <td><strong>连锁旗舰版</strong></td><td>50 家</td><td>3,000 个</td><td>3 家</td><td><span class="el-tag">启用</span></td><td style="color:#155BD4;font-weight:600;">编辑 · 停用</td>
+              </tr>
+              <tr>
+                <td><strong>内测体验版</strong></td><td>3 家</td><td>50 个</td><td>0 家</td><td><span class="el-tag tag-gray">已停用</span></td><td style="color:#155BD4;font-weight:600;">编辑 · 启用</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="dialog" data-name="Create/Edit Plan Dialog">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;border-bottom:1px solid var(--border);margin-bottom:14px;">
+            <div style="font-size:15px;font-weight:700;">新建 / 编辑套餐（el-dialog）</div>
+            <div style="color:#969799;">×</div>
+          </div>
+          <div class="f-item"><div class="f-label">* 套餐名称</div><div class="f-in">连锁标准版</div></div>
+          <div class="f-item"><div class="f-label">* 门店 + 仓库总数上限（max_stores）</div><div class="f-in"><span>10</span><span style="color:#969799;">家</span></div></div>
+          <div class="f-item"><div class="f-label">* 商品数上限（max_products）</div><div class="f-in"><span>500</span><span style="color:#969799;">个</span></div></div>
+          <div class="f-item">
+            <div class="f-label">* 套餐状态</div>
+            <div style="display:flex;gap:18px;font-size:13px;"><div style="color:#155BD4;font-weight:700;">● 启用（ACTIVE）</div><div>○ 停用（DISABLED）</div></div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:10px;padding-top:10px;border-top:1px solid var(--border);">
+            <div class="btn-def">取消</div><div class="btn-pri">保存套餐</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="flow-bar" data-name="Flow Spec">
+    <div class="flow-title">跳转关系 · 06 套餐管理</div>
+    <div>启用状态的套餐供「03 入驻申请详情（审核通过）」与「04 商户列表（改套餐）」选择分配</div>
+  </div>
+</body>
+</html>

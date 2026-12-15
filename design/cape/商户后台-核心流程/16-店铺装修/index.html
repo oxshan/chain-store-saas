@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root { --brand: #155BD4; --brand-light: #EDF4FF; --bg: #F7F8FA; --text: #323233; --text-2: #646566; --text-3: #969799; --border: #EBEDF0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 1440px; background: var(--bg); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; color: var(--text); }
+  .layout { display: flex; min-height: 920px; }
+  .nav-l1 { width: 84px; background: #222429; color: #A6ACB8; padding: 14px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; flex-shrink: 0; }
+  .l1-logo { width: 38px; height: 38px; border-radius: 10px; background: #fff; display: flex; align-items: center; justify-content: center; margin-bottom: 14px; }
+  .l1-item { width: 68px; height: 46px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+  .l1-item.active { background: var(--brand); color: #fff; font-weight: 700; }
+  .nav-l2 { width: 136px; background: #fff; border-right: 1px solid var(--border); padding: 18px 10px; flex-shrink: 0; }
+  .l2-title { font-size: 14px; font-weight: 800; padding: 0 10px 14px; }
+  .l2-item { height: 36px; padding: 0 12px; border-radius: 6px; font-size: 13px; color: var(--text-2); display: flex; align-items: center; margin-bottom: 4px; }
+  .l2-item.active { background: var(--brand-light); color: var(--brand); font-weight: 700; }
+  .main-wrap { flex: 1; display: flex; flex-direction: column; }
+  .topbar { height: 56px; background: #fff; border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; align-items: center; justify-content: space-between; }
+  .scope-bar { background: #EDF4FF; border-bottom: 1px solid #C6DCFF; color: #155BD4; padding: 8px 24px; font-size: 12px; font-weight: 600; }
+  .content { padding: 18px 24px; display: grid; grid-template-columns: 1fr 415px; gap: 22px; align-items: start; }
+  .card { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 16px 18px; margin-bottom: 14px; }
+  .sec-t { font-size: 14px; font-weight: 700; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+  .banner-row { display: flex; align-items: center; gap: 12px; padding: 10px; border: 1px solid var(--border); border-radius: 6px; background: #FAFBFD; margin-bottom: 8px; font-size: 12px; }
+  .b-thumb { width: 84px; height: 46px; border-radius: 5px; background: linear-gradient(135deg, #4B2C82 0%, #7A4BB0 100%); display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700; font-size: 11px; flex-shrink: 0; }
+  .el-in { height: 32px; border: 1px solid #DCDFE6; border-radius: 5px; padding: 0 10px; display: flex; align-items: center; justify-content: space-between; font-size: 12px; background: #fff; }
+  .cat-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .cat-c { padding: 5px 10px; border-radius: 6px; border: 1px solid #DCDFE6; background: #F7F8FA; font-size: 12px; font-weight: 600; }
+  .group-row { display: flex; align-items: center; justify-content: space-between; padding: 9px 12px; border: 1px solid var(--border); border-radius: 6px; margin-bottom: 8px; font-size: 13px; }
+  .btn-pri { height: 34px; padding: 0 18px; border-radius: 5px; background: var(--brand); color: #fff; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; }
+  .btn-def { height: 34px; padding: 0 14px; border-radius: 5px; border: 1px solid #DCDFE6; background: #fff; font-size: 13px; display: inline-flex; align-items: center; }
+
+  /* Right Phone Preview synced to wxshop style */
+  .phone-shell { width: 395px; background: #1D2129; border-radius: 34px; padding: 10px; box-shadow: 0 16px 40px rgba(0,0,0,0.18); }
+  .phone-screen { width: 375px; background: #F2F3F5; border-radius: 26px; overflow: hidden; color: #1F2329; }
+  .p-header { background: linear-gradient(180deg, #E8432E 0%, #F4664A 100%); padding: 14px 12px 12px; color: #fff; }
+  .p-notice { background: #FFF8E6; color: #D25F00; font-size: 11px; padding: 6px 12px; font-weight: 600; }
+  .p-body { padding: 10px 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+  .p-banner { height: 112px; border-radius: 12px; background: linear-gradient(135deg, #4B2C82 0%, #7A4BB0 58%, #B25D96 100%); padding: 14px; display: flex; justify-content: space-between; align-items: center; color: #fff; }
+  .p-cats { background: #fff; border-radius: 12px; padding: 10px 6px; display: grid; grid-template-columns: repeat(5, 1fr); text-align: center; font-size: 10px; }
+  .p-cat-dot { width: 30px; height: 30px; border-radius: 10px; margin: 0 auto 4px; display: flex; align-items: center; justify-content: center; font-weight: 800; }
+  .p-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .p-card { background: #fff; border-radius: 12px; overflow: hidden; }
+  .p-img { height: 88px; display: flex; align-items: center; justify-content: center; }
+
+  .flow-bar { background: #222429; color: #E5E7EB; padding: 10px 24px; font-size: 12px; display: flex; justify-content: space-between; border-top: 2px solid var(--brand); }
+  .flow-title { font-weight: 700; color: #93C5FD; }
+</style>
+<style data-cape-tokens>
+:root {
+  --brand-soft: #FDEDEA;
+  --gold: #F7B500;
+  --purple: #7A4BB0;
+  --success: #00A870;
+  --warning: #F59A00;
+  --danger: #E8432E;
+  --link: #1677FF;
+  --text2: #4E5969;
+  --sub: #86909C;
+  --line: #E5E6EB;
+  --brand-primary: #E86318;
+  --brand-dark: #C2410C;
+  --bg-page: #FDF8F3;
+  --text-primary: #2B1B12;
+  --text-secondary: #6E5648;
+  --text-muted: #9C8476;
+  --border-line: #F1E6DC;
+  --bg-card: #FFFFFF;
+  --price-red: #EE0A24;
+  --warn-orange: #FF8917;
+}
+</style>
+</head>
+<body>
+  <div class="layout" data-name="Shop Decoration Layout">
+    <div class="nav-l1" data-name="Primary Sidebar">
+      <div class="l1-logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="13" r="7.5" fill="#E8432E"/><ellipse cx="14.6" cy="5.2" rx="2.8" ry="1.4" transform="rotate(-25 14.6 5.2)" fill="#F7B500"/></svg></div>
+      <div class="l1-item">概况</div><div class="l1-item">商品</div><div class="l1-item">门店</div><div class="l1-item">库存</div><div class="l1-item">订单</div><div class="l1-item">核销</div><div class="l1-item">售后</div><div class="l1-item">会员</div><div class="l1-item">营销</div><div class="l1-item active">设置</div>
+    </div>
+    <div class="nav-l2" data-name="Secondary Sidebar">
+      <div class="l2-title">店铺设置</div>
+      <div class="l2-item">经营与同步</div><div class="l2-item active">店铺装修</div><div class="l2-item">运费模板</div><div class="l2-item">审计日志</div>
+    </div>
+    <div class="main-wrap">
+      <div class="topbar" data-name="Top Bar">
+        <div style="font-size:15px;font-weight:700;">店铺装修 · C 端首页配置（M10）</div>
+        <div style="display:flex;gap:10px;"><div class="btn-def">保存草稿</div><div class="btn-pri">发布到 C 端商城</div></div>
+      </div>
+      <div class="scope-bar">说明：所有门店共用一套首页装修，商品价格和库存随顾客所选门店变化。</div>
+
+      <div class="content">
+        <div>
+          <div class="card">
+            <div class="sec-t"><span>1. 首页轮播图（最多 5 张）</span><span style="font-size:12px;color:#155BD4;">+ 添加轮播图</span></div>
+            <div class="banner-row">
+              <div class="b-thumb">冬日烘焙季</div>
+              <div style="flex:1;display:grid;grid-template-columns:120px 1fr;gap:8px;">
+                <div class="el-in"><span>跳转商品</span><span>▾</span></div>
+                <div class="el-in">柑橘伯爵鲜奶生日蛋糕</div>
+              </div>
+              <div style="color:#969799;">排序 · 删除</div>
+            </div>
+            <div class="banner-row" style="margin-bottom:0;">
+              <div class="b-thumb" style="background:linear-gradient(135deg,#E8432E,#F4664A);">千层专场</div>
+              <div style="flex:1;display:grid;grid-template-columns:120px 1fr;gap:8px;">
+                <div class="el-in"><span>跳转分类</span><span>▾</span></div>
+                <div class="el-in">手工千层</div>
+              </div>
+              <div style="color:#969799;">排序 · 删除</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="sec-t"><span>2. 店铺公告栏</span><span style="font-size:12px;color:#155BD4;">已开启</span></div>
+            <div class="el-in" style="width:100%;">现裱生日蛋糕需提前 4 小时预订 · 全店满 200 减 20，冷链直达</div>
+          </div>
+
+          <div class="card">
+            <div class="sec-t"><span>3. 首页分类入口（支持拖拽排序）</span><span style="font-size:12px;color:#155BD4;">+ 添加入口</span></div>
+            <div class="cat-chips">
+              <div class="cat-c">1. 生日蛋糕</div><div class="cat-c">2. 法式慕斯</div><div class="cat-c">3. 手工千层</div><div class="cat-c">4. 切块蛋糕</div><div class="cat-c">5. 面包甜点</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="sec-t"><span>4. 首页商品分组</span><span style="font-size:12px;color:#155BD4;">+ 新建分组</span></div>
+            <div class="group-row"><div><strong>本店热卖</strong> <span style="font-size:12px;color:#969799;">已选 6 件商品（双列卡片）</span></div><div style="color:#155BD4;font-size:12px;font-weight:600;">管理商品 · 排序</div></div>
+            <div class="group-row" style="margin-bottom:0;"><div><strong>自提现裱专区</strong> <span style="font-size:12px;color:#969799;">已选 4 件商品</span></div><div style="color:#155BD4;font-size:12px;font-weight:600;">管理商品 · 排序</div></div>
+          </div>
+        </div>
+
+        <div class="phone-shell" data-name="Live C-End wxshop Preview">
+          <div class="phone-screen">
+            <div class="p-header">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                <div><strong style="font-size:15px;">橘子蛋糕</strong> <span style="font-size:10px;background:#F7B500;color:#1F2329;font-weight:700;padding:1px 5px;border-radius:3px;">手工烘焙</span></div>
+                <div style="font-size:11px;opacity:0.95;">静安寺烘焙坊 ▾</div>
+              </div>
+              <div style="height:30px;background:#fff;border-radius:15px;padding:0 10px;display:flex;align-items:center;font-size:11px;color:#86909C;">搜索生日蛋糕、千层、慕斯</div>
+            </div>
+            <div class="p-notice">公告：现裱生日蛋糕需提前 4 小时预订 · 满 200 减 20</div>
+            <div class="p-body">
+              <div class="p-banner">
+                <div>
+                  <div style="font-size:9px;opacity:0.85;letter-spacing:0.8px;">WINTER BAKERY</div>
+                  <div style="font-size:16px;font-weight:800;margin-top:2px;">柑橘伯爵鲜奶蛋糕</div>
+                  <div style="margin-top:6px;display:inline-block;background:#F7B500;color:#1F2329;font-size:10px;font-weight:700;padding:2px 8px;border-radius:10px;">立即选购 ¥198 起</div>
+                </div>
+                <svg width="62" height="62" viewBox="0 0 90 90" fill="none"><rect x="20" y="42" width="50" height="28" rx="6" fill="#fff"/><path d="M20 48C26 53 32 53 38 48C44 43 50 43 56 48C62 53 66 52 70 49V42C70 38.7 67.3 36 64 36H26C22.7 36 20 38.7 20 42V48Z" fill="#FFD18A"/><circle cx="45" cy="30" r="8" fill="#E8432E"/></svg>
+              </div>
+              <div class="p-cats">
+                <div><div class="p-cat-dot" style="background:#FDEDEA;color:#E8432E;">蛋</div>生日蛋糕</div>
+                <div><div class="p-cat-dot" style="background:#FFF8E6;color:#F59A00;">慕</div>法式慕斯</div>
+                <div><div class="p-cat-dot" style="background:#F3ECFA;color:#7A4BB0;">千</div>手工千层</div>
+                <div><div class="p-cat-dot" style="background:#E8F3FF;color:#1677FF;">切</div>切块蛋糕</div>
+                <div><div class="p-cat-dot" style="background:#E8FFF3;color:#00A870;">面</div>面包甜点</div>
+              </div>
+              <div style="font-size:13px;font-weight:700;text-align:center;">— 本店热卖 —</div>
+              <div class="p-grid">
+                <div class="p-card">
+                  <div class="p-img" style="background:#FAF2EE;"><svg width="48" height="48" viewBox="0 0 90 90" fill="none"><rect x="20" y="42" width="50" height="28" rx="6" fill="#fff"/><path d="M20 48C26 53 32 53 38 48C44 43 50 43 56 48C62 53 66 52 70 49V42C70 38.7 67.3 36 64 36H26C22.7 36 20 38.7 20 42V48Z" fill="#FFD18A"/><circle cx="45" cy="30" r="8" fill="#E8432E"/></svg></div>
+                  <div style="padding:8px;"><div style="font-size:11px;font-weight:600;">柑橘伯爵鲜奶蛋糕</div><div style="font-size:14px;font-weight:800;color:#E8432E;margin-top:4px;">¥198</div></div>
+                </div>
+                <div class="p-card">
+                  <div class="p-img" style="background:#EEF4FA;"><svg width="48" height="48" viewBox="0 0 90 90" fill="none"><rect x="22" y="54" width="46" height="14" rx="4" fill="#fff"/><rect x="22" y="45" width="46" height="9" rx="3" fill="#F7C98B"/><rect x="22" y="36" width="46" height="9" rx="3" fill="#E89A48"/></svg></div>
+                  <div style="padding:8px;"><div style="font-size:11px;font-weight:600;">法式焦糖海盐千层</div><div style="font-size:14px;font-weight:800;color:#E8432E;margin-top:4px;">¥158</div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="flow-bar" data-name="Flow Spec">
+    <div class="flow-title">跳转关系 · 16 店铺装修</div>
+    <div>所有门店共用一套首页装修，右侧手机预览同步采用 wxshop 规范色调；发布后即时生效于 C 端「01 店铺首页」</div>
+  </div>
+</body>
+</html>

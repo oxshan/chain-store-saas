@@ -1,0 +1,477 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<style>
+  :root {
+    --h5-brand: #E8432E;
+    --h5-brand-start: #F4664A;
+    --h5-brand-soft: #FDEDEA;
+    --h5-brand-border: #F7C6BE;
+    --h5-gold: #F7B500;
+    --h5-text: #1F2329;
+    --h5-text2: #4E5969;
+    --h5-sub: #86909C;
+    --h5-line: #E5E6EB;
+    --h5-bg: #F2F3F5;
+    --h5-surface: #F7F8FA;
+    --h5-card: #FFFFFF;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 375px;
+    background: var(--h5-bg);
+    color: var(--h5-text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .status-bar {
+    height: 44px;
+    padding: 0 20px;
+    background: var(--h5-card);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--h5-text);
+  }
+  .nav-bar {
+    height: 44px;
+    padding: 0 14px;
+    background: var(--h5-card);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--h5-line);
+  }
+  .nav-back {
+    width: 60px;
+    display: flex;
+    align-items: center;
+    color: var(--h5-text);
+  }
+  .nav-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--h5-text);
+  }
+  .nav-action {
+    width: 60px;
+    text-align: right;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--h5-brand);
+  }
+  .seg-wrap {
+    padding: 12px 12px 0;
+  }
+  .seg {
+    display: flex;
+    background: #E8EAEE;
+    border-radius: 10px;
+    padding: 3px;
+  }
+  .seg-item {
+    flex: 1;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--h5-text2);
+  }
+  .seg-item.active {
+    background: var(--h5-card);
+    color: var(--h5-brand);
+    font-weight: 600;
+    box-shadow: 0 1px 4px rgba(31, 35, 41, 0.08);
+  }
+  .content {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .reject-alert {
+    background: var(--h5-brand-soft);
+    border-radius: 12px;
+    padding: 12px;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .reject-icon {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+  .reject-body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .reject-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--h5-brand);
+    line-height: 18px;
+  }
+  .reject-desc {
+    font-size: 12px;
+    color: #9E2A1C;
+    line-height: 18px;
+  }
+  .card {
+    background: var(--h5-card);
+    border-radius: 12px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .card-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--h5-text);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .card-title-bar {
+    width: 3px;
+    height: 14px;
+    border-radius: 2px;
+    background: var(--h5-brand);
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .field-label {
+    font-size: 12px;
+    color: var(--h5-text2);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .req {
+    color: var(--h5-brand);
+    margin-right: 2px;
+  }
+  .field-hint {
+    font-size: 11px;
+    color: var(--h5-sub);
+  }
+  .input-box {
+    height: 38px;
+    background: var(--h5-surface);
+    border: 1px solid var(--h5-line);
+    border-radius: 8px;
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    font-size: 13px;
+    color: var(--h5-text);
+  }
+  .radio-row {
+    display: flex;
+    gap: 10px;
+  }
+  .radio-pill {
+    flex: 1;
+    height: 38px;
+    border-radius: 8px;
+    border: 1px solid var(--h5-line);
+    background: var(--h5-surface);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--h5-text2);
+  }
+  .radio-pill.active {
+    background: var(--h5-brand-soft);
+    border-color: var(--h5-brand);
+    color: var(--h5-brand);
+    font-weight: 600;
+  }
+  .radio-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 1.5px solid #C9CDD4;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .radio-pill.active .radio-dot {
+    border-color: var(--h5-brand);
+  }
+  .radio-pill.active .radio-dot-inner {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--h5-brand);
+  }
+  .license-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--h5-surface);
+    border: 1px dashed var(--h5-brand-border);
+    border-radius: 10px;
+    padding: 10px;
+  }
+  .license-thumb {
+    width: 74px;
+    height: 54px;
+    border-radius: 6px;
+    background: #FFF6F4;
+    border: 1px solid var(--h5-brand-border);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    position: relative;
+    flex-shrink: 0;
+  }
+  .license-tag {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    background: var(--h5-brand);
+    color: #FFFFFF;
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 5px;
+    border-radius: 8px;
+  }
+  .license-info {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .license-name {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--h5-text);
+  }
+  .license-sub {
+    font-size: 11px;
+    color: var(--h5-sub);
+    line-height: 15px;
+  }
+  .reupload-btn {
+    padding: 5px 10px;
+    border-radius: 14px;
+    border: 1px solid var(--h5-brand);
+    background: var(--h5-card);
+    color: var(--h5-brand);
+    font-size: 11px;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+  .agree-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 4px;
+    font-size: 12px;
+    color: var(--h5-text2);
+  }
+  .checkbox {
+    width: 16px;
+    height: 16px;
+    border-radius: 4px;
+    background: var(--h5-brand);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .agree-link {
+    color: var(--h5-brand);
+    font-weight: 500;
+  }
+  .submit-bar {
+    background: var(--h5-card);
+    padding: 10px 14px 16px;
+    border-top: 1px solid var(--h5-line);
+  }
+  .btn-primary {
+    height: 44px;
+    border-radius: 22px;
+    background: linear-gradient(90deg, var(--h5-brand-start), var(--h5-brand));
+    color: #FFFFFF;
+    font-size: 15px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 12px rgba(232, 67, 46, 0.25);
+  }
+  .anno-footer {
+    background: #1D2129;
+    border-top: 2px solid var(--h5-brand);
+    padding: 10px 14px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .anno-title {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--h5-gold);
+  }
+  .anno-text {
+    font-size: 11px;
+    color: #E5E6EB;
+    line-height: 16px;
+  }
+</style>
+<style data-cape-tokens>
+:root {
+  --brand: #E8432E;
+  --brand-soft: #FDEDEA;
+  --gold: #F7B500;
+  --purple: #7A4BB0;
+  --success: #00A870;
+  --warning: #F59A00;
+  --danger: #E8432E;
+  --link: #1677FF;
+  --text: #1F2329;
+  --text2: #4E5969;
+  --sub: #86909C;
+  --line: #E5E6EB;
+  --bg: #F2F3F5;
+  --brand-primary: #E86318;
+  --brand-dark: #C2410C;
+  --brand-light: #FFF0E3;
+  --bg-page: #FDF8F3;
+  --text-primary: #2B1B12;
+  --text-secondary: #6E5648;
+  --text-muted: #9C8476;
+  --border-line: #F1E6DC;
+  --bg-card: #FFFFFF;
+  --price-red: #EE0A24;
+  --warn-orange: #FF8917;
+  --text-2: #646566;
+  --text-3: #969799;
+  --border: #EBEDF0;
+  --h5-success: #00A870;
+  --h5-success-soft: #E8FFF3;
+  --h5-warn: #D25F00;
+  --h5-warn-soft: #FFF8E6;
+}
+</style>
+</head>
+<body>
+  <div class="status-bar" data-name="Status Bar">
+    <span>9:41</span>
+    <span>5G</span>
+  </div>
+  <div class="nav-bar" data-name="Nav Bar">
+    <div class="nav-back">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+    </div>
+    <div class="nav-title">商户入驻申请</div>
+    <div class="nav-action">查进度</div>
+  </div>
+
+  <div class="seg-wrap" data-name="Mode Switcher">
+    <div class="seg">
+      <div class="seg-item active">入驻申请</div>
+      <div class="seg-item">进度查询</div>
+    </div>
+  </div>
+
+  <div class="content">
+    <div class="reject-alert" data-name="Rejection Banner">
+      <svg class="reject-icon" viewBox="0 0 24 24" fill="none">
+        <circle cx="12" cy="12" r="10" fill="#E8432E"/>
+        <path d="M12 7v6" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/>
+        <circle cx="12" cy="16.5" r="1.2" fill="#FFFFFF"/>
+      </svg>
+      <div class="reject-body">
+        <div class="reject-title">上次申请已驳回（已自动带出原表单信息）</div>
+        <div class="reject-desc">驳回原因：营业执照扫描件边缘模糊、公章不清晰，请重新上传清晰原件照片后再次提交。</div>
+      </div>
+    </div>
+
+    <div class="card" data-name="Merchant Info Card">
+      <div class="card-title"><span class="card-title-bar"></span>主体与经营模式</div>
+      <div class="field">
+        <div class="field-label"><span><span class="req">*</span>品牌 / 店铺名称</span></div>
+        <div class="input-box">橘子蛋糕</div>
+      </div>
+      <div class="field">
+        <div class="field-label"><span><span class="req">*</span>企业主体全称</span></div>
+        <div class="input-box">上海橘子烘焙食品有限公司</div>
+      </div>
+      <div class="field">
+        <div class="field-label"><span><span class="req">*</span>统一社会信用代码</span></div>
+        <div class="input-box">91310106MA1FY8829X</div>
+      </div>
+      <div class="field">
+        <div class="field-label"><span><span class="req">*</span>经营模式</span></div>
+        <div class="radio-row">
+          <div class="radio-pill"><span class="radio-dot"></span>单店经营</div>
+          <div class="radio-pill active"><span class="radio-dot"><span class="radio-dot-inner"></span></span>连锁多门店</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" data-name="License And Contact Card">
+      <div class="card-title"><span class="card-title-bar"></span>资质与联系人</div>
+      <div class="field">
+        <div class="field-label"><span><span class="req">*</span>营业执照照片</span><span class="field-hint">JPG / PNG，≤ 5MB</span></div>
+        <div class="license-row">
+          <div class="license-thumb">
+            <span class="license-tag">需重传</span>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E8432E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h6"/></svg>
+            <span style="font-size:10px;color:#86909C;">营业执照.jpg</span>
+          </div>
+          <div class="license-info">
+            <div class="license-name">原上传件（清晰度不达标）</div>
+            <div class="license-sub">请确保四角完整、公章及字迹清晰可辨</div>
+          </div>
+          <div class="reupload-btn">重新上传</div>
+        </div>
+      </div>
+      <div class="field">
+        <div class="field-label"><span><span class="req">*</span>联系人姓名</span></div>
+        <div class="input-box">陈思远</div>
+      </div>
+      <div class="field">
+        <div class="field-label"><span><span class="req">*</span>联系手机号</span><span class="field-hint">用于接收审核短信及查进度</span></div>
+        <div class="input-box">138 0013 8000</div>
+      </div>
+    </div>
+
+    <div class="agree-row" data-name="Agreement Row">
+      <div class="checkbox">
+        <svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M2.2 6.2L4.8 8.8L9.8 3.4" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <span>我已阅读并同意 <span class="agree-link">《平台商户入驻服务协议》</span></span>
+    </div>
+  </div>
+
+  <div class="submit-bar" data-name="Submit Bar">
+    <div class="btn-primary">修改并重新提交申请</div>
+  </div>
+
+  <div class="anno-footer" data-name="Flow Annotation">
+    <div class="anno-title">跳转关系 · 07a 入驻申请表单</div>
+    <div class="anno-text">入口：新商户扫码或 07b 已驳回态「修改并重新提交」进入（自动回填）｜入驻仅选经营模式，库存模式开店后在店铺设置初始化｜提交 → 07b 入驻进度查询（审核中）</div>
+  </div>
+</body>
+</html>

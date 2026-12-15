@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root {
+    --brand: #E8432E; --brand-soft: #FDEDEA; --gold: #F7B500;
+    --success: #00A870; --warning: #F59A00; --link: #1677FF;
+    --text: #1F2329; --text2: #4E5969; --sub: #86909C; --line: #E5E6EB; --bg: #F2F3F5;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 375px; background: var(--bg); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; color: var(--text); }
+  .status-bar { height: 44px; padding: 0 20px; display: flex; align-items: center; justify-content: space-between; background: var(--brand); color: #fff; font-size: 14px; font-weight: 600; }
+  .nav-bar { height: 44px; padding: 0 14px; background: var(--brand); color: #fff; display: flex; align-items: center; justify-content: space-between; }
+  .banner { background: linear-gradient(180deg, #E8432E 0%, #F4664A 100%); color: #fff; padding: 10px 16px 30px; display: flex; align-items: center; justify-content: space-between; }
+  .main { margin-top: -18px; padding: 0 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+  .card { background: #fff; border-radius: 12px; padding: 14px; }
+  .pkg { background: #F7F8FA; border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; margin-bottom: 10px; }
+  .pkg:last-of-type { margin-bottom: 0; }
+  .pkg-tag { font-size: 10px; font-weight: 700; background: var(--brand); color: #fff; padding: 1px 6px; border-radius: 3px; }
+  .st-g { font-size: 10px; font-weight: 600; background: #E8FFF3; color: var(--success); padding: 2px 7px; border-radius: 10px; }
+  .st-b { font-size: 10px; font-weight: 600; background: #E8F3FF; color: var(--link); padding: 2px 7px; border-radius: 10px; }
+  .wb { display: flex; justify-content: space-between; align-items: center; background: #fff; border-radius: 6px; padding: 5px 8px; margin: 6px 0; font-size: 12px; }
+  .copy { font-size: 10px; color: var(--text2); border: 1px solid var(--line); padding: 1px 7px; border-radius: 8px; }
+  .signed-tip { background: #E8FFF3; color: var(--success); font-size: 11px; font-weight: 600; padding: 5px 8px; border-radius: 6px; margin-bottom: 8px; }
+  .tl { border-top: 1px dashed var(--line); padding-top: 8px; display: flex; flex-direction: column; gap: 8px; }
+  .tl-row { display: flex; gap: 8px; font-size: 11px; line-height: 1.45; }
+  .dot { width: 8px; height: 8px; border-radius: 4px; background: #C9CDD4; margin-top: 4px; flex-shrink: 0; }
+  .dot.on { width: 10px; height: 10px; border-radius: 5px; background: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+  .expand { text-align: center; font-size: 11px; color: var(--link); font-weight: 600; padding-top: 2px; }
+  .foot { background: #fff; border-top: 1px solid var(--line); padding: 10px 14px 12px; display: flex; justify-content: flex-end; gap: 10px; }
+  .btn-s { height: 34px; padding: 0 14px; border-radius: 17px; border: 1px solid #C9CDD4; font-size: 13px; display: flex; align-items: center; }
+  .btn-p { height: 34px; padding: 0 18px; border-radius: 17px; background: linear-gradient(90deg, #F4664A, #E8432E); color: #fff; font-size: 13px; font-weight: 700; display: flex; align-items: center; }
+  .flow-bar { background: #1D2129; color: #E5E6EB; padding: 10px 12px; font-size: 11px; line-height: 1.5; border-top: 2px solid var(--brand); }
+  .flow-title { font-weight: 700; color: #F7B500; margin-bottom: 2px; }
+</style>
+<style data-cape-tokens>
+:root {
+  --purple: #7A4BB0;
+  --danger: #E8432E;
+  --brand-primary: #E86318;
+  --brand-dark: #C2410C;
+  --brand-light: #FFF0E3;
+  --bg-page: #FDF8F3;
+  --text-primary: #2B1B12;
+  --text-secondary: #6E5648;
+  --text-muted: #9C8476;
+  --border-line: #F1E6DC;
+  --bg-card: #FFFFFF;
+  --price-red: #EE0A24;
+  --warn-orange: #FF8917;
+  --text-2: #646566;
+  --text-3: #969799;
+  --border: #EBEDF0;
+}
+</style>
+</head>
+<body>
+  <div class="status-bar"><div>9:41</div><div>5G</div></div>
+  <div class="nav-bar"><div>&lt;</div><div style="font-size:17px;font-weight:600;">订单详情</div><div style="width:16px;"></div></div>
+  <div class="banner">
+    <div><div style="font-size:18px;font-weight:800;margin-bottom:3px;">已发货 · 物流轨迹实时更新</div><div style="font-size:12px;opacity:0.92;">包裹 1 已签收，3 天后自动确认收货</div></div>
+    <svg width="34" height="34" viewBox="0 0 24 24" fill="none"><path d="M3 7h11v9H3V7zm11 3h4l3 3v3h-7v-6z" stroke="#fff" stroke-width="1.7"/><circle cx="7" cy="17.5" r="1.8" fill="#fff"/><circle cx="17.5" cy="17.5" r="1.8" fill="#fff"/></svg>
+  </div>
+
+  <div class="main">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;border-bottom:1px solid var(--line);margin-bottom:10px;">
+        <strong style="font-size:14px;">物流轨迹（分包发货）</strong>
+        <span style="font-size:11px;color:var(--sub);">共 2 个包裹</span>
+      </div>
+
+      <div class="pkg">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div style="display:flex;align-items:center;gap:6px;"><span class="pkg-tag">包裹 1</span><strong style="font-size:13px;">顺丰冷链</strong></div>
+          <span class="st-g">已签收</span>
+        </div>
+        <div class="wb"><code>SF1682930485120</code><span class="copy">复制</span></div>
+        <div style="font-size:11px;color:var(--text2);margin-bottom:6px;">商品：柑橘伯爵鲜奶生日蛋糕（6寸）×1</div>
+        <div class="signed-tip">已签收，3 天后自动确认收货</div>
+        <div class="tl">
+          <div class="tl-row"><div class="dot on"></div><div><strong>【已签收】上海市静安区恒隆广场已签收（前台代收）</strong><div style="font-size:10px;color:var(--sub);">2026-12-16 11:20</div></div></div>
+          <div class="tl-row" style="color:var(--sub);"><div class="dot"></div><div>【派件中】静安冷链网点陈师傅正在派送<div style="font-size:10px;">2026-12-16 09:45</div></div></div>
+          <div class="expand">展开全部轨迹（含在途 / 揽收 · 共 4 条）▾</div>
+        </div>
+      </div>
+
+      <div class="pkg">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div style="display:flex;align-items:center;gap:6px;"><span class="pkg-tag">包裹 2</span><strong style="font-size:13px;">京东快递</strong></div>
+          <span class="st-b">派件中</span>
+        </div>
+        <div class="wb"><code>JD0094827165320</code><span class="copy">复制</span></div>
+        <div style="font-size:11px;color:var(--text2);margin-bottom:6px;">商品：香橙芝士慕斯切块礼盒（4枚装）×1</div>
+        <div class="tl">
+          <div class="tl-row"><div class="dot on"></div><div><strong>【派件中】上海静安营业部派件员正在派送中</strong><div style="font-size:10px;color:var(--sub);">2026-12-16 10:12</div></div></div>
+          <div class="tl-row" style="color:var(--sub);"><div class="dot"></div><div>【在途】快件已到达上海静安分拣中心<div style="font-size:10px;">2026-12-16 04:30</div></div></div>
+          <div class="expand">展开全部轨迹（含揽收 · 共 3 条）▾</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="font-size:12px;">
+      <div style="padding-bottom:10px;border-bottom:1px solid var(--line);margin-bottom:8px;">
+        <strong>林知夏 138****8821</strong><div style="color:var(--text2);margin-top:2px;">上海市静安区南京西路 1266 号恒隆广场 1 期 2805</div>
+      </div>
+      <div style="display:flex;justify-content:space-between;color:var(--text2);margin-bottom:6px;"><span>商品 ¥276 - 优惠 ¥56 + 运费 ¥12</span><span>模拟支付</span></div>
+      <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:700;"><span>实付款</span><span style="color:var(--brand);">¥232.00</span></div>
+    </div>
+  </div>
+
+  <div class="foot"><div class="btn-s">申请退货退款</div><div class="btn-p">确认收货</div></div>
+  <div class="flow-bar" data-name="Flow Spec">
+    <div class="flow-title">跳转关系 · 06 订单详情（快递 · 含物流轨迹）</div>
+    <div>每包裹展示最新 2 条轨迹并支持展开全部；签收后提示「已签收，3 天后自动确认收货」</div>
+  </div>
+</body>
+</html>

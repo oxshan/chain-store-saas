@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<style>
+  :root {
+    --h5-brand: #E8432E;
+    --h5-brand-start: #F4664A;
+    --h5-brand-soft: #FDEDEA;
+    --h5-brand-border: #F7C6BE;
+    --h5-success: #00A870;
+    --h5-success-soft: #E8FFF3;
+    --h5-warn: #D25F00;
+    --h5-warn-soft: #FFF8E6;
+    --h5-gold: #F7B500;
+    --h5-text: #1F2329;
+    --h5-text2: #4E5969;
+    --h5-sub: #86909C;
+    --h5-line: #E5E6EB;
+    --h5-bg: #F2F3F5;
+    --h5-surface: #F7F8FA;
+    --h5-card: #FFFFFF;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    width: 375px;
+    background: var(--h5-bg);
+    color: var(--h5-text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .status-bar {
+    height: 44px;
+    padding: 0 20px;
+    background: var(--h5-card);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--h5-text);
+  }
+  .nav-bar {
+    height: 44px;
+    padding: 0 14px;
+    background: var(--h5-card);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--h5-line);
+  }
+  .nav-back {
+    width: 60px;
+    display: flex;
+    align-items: center;
+    color: var(--h5-text);
+  }
+  .nav-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--h5-text);
+  }
+  .nav-action {
+    width: 60px;
+    text-align: right;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--h5-brand);
+  }
+  .seg-wrap {
+    padding: 12px 12px 0;
+  }
+  .seg {
+    display: flex;
+    background: #E8EAEE;
+    border-radius: 10px;
+    padding: 3px;
+  }
+  .seg-item {
+    flex: 1;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--h5-text2);
+  }
+  .seg-item.active {
+    background: var(--h5-card);
+    color: var(--h5-brand);
+    font-weight: 600;
+    box-shadow: 0 1px 4px rgba(31, 35, 41, 0.08);
+  }
+  .content {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .card {
+    background: var(--h5-card);
+    border-radius: 12px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .card-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--h5-text);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .card-title-bar {
+    width: 3px;
+    height: 14px;
+    border-radius: 2px;
+    background: var(--h5-brand);
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .field-label {
+    font-size: 12px;
+    color: var(--h5-text2);
+  }
+  .input-box {
+    height: 40px;
+    background: var(--h5-surface);
+    border: 1px solid var(--h5-line);
+    border-radius: 8px;
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 14px;
+    color: var(--h5-text);
+  }
+  .sms-btn {
+    padding: 5px 10px;
+    border-radius: 14px;
+    background: var(--h5-brand-soft);
+    color: var(--h5-brand);
+    font-size: 12px;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+  .btn-primary {
+    height: 42px;
+    border-radius: 21px;
+    background: linear-gradient(90deg, var(--h5-brand-start), var(--h5-brand));
+    color: #FFFFFF;
+    font-size: 14px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 12px rgba(232, 67, 46, 0.22);
+  }
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px 2px 0;
+  }
+  .section-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--h5-text2);
+  }
+  .section-sub {
+    font-size: 11px;
+    color: var(--h5-sub);
+  }
+  .status-card {
+    background: var(--h5-card);
+    border-radius: 12px;
+    padding: 13px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .status-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .status-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .badge-pending {
+    background: var(--h5-warn-soft);
+    color: var(--h5-warn);
+  }
+  .badge-pass {
+    background: var(--h5-success-soft);
+    color: var(--h5-success);
+  }
+  .badge-reject {
+    background: var(--h5-brand-soft);
+    color: var(--h5-brand);
+  }
+  .status-time {
+    font-size: 11px;
+    color: var(--h5-sub);
+  }
+  .merchant-meta {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--h5-text);
+  }
+  .merchant-sub {
+    font-size: 12px;
+    color: var(--h5-text2);
+    line-height: 18px;
+  }
+  .info-strip {
+    border-radius: 8px;
+    padding: 9px 10px;
+    font-size: 12px;
+    line-height: 17px;
+  }
+  .strip-warn {
+    background: var(--h5-warn-soft);
+    color: var(--h5-warn);
+  }
+  .strip-success {
+    background: var(--h5-success-soft);
+    color: #007A51;
+  }
+  .strip-reject {
+    background: var(--h5-brand-soft);
+    color: #9E2A1C;
+  }
+  .pass-kv {
+    display: flex;
+    gap: 12px;
+    font-size: 12px;
+    color: var(--h5-text2);
+  }
+  .pass-kv strong {
+    color: var(--h5-text);
+    font-weight: 600;
+  }
+  .reject-actions {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 2px;
+  }
+  .btn-resubmit {
+    height: 32px;
+    padding: 0 16px;
+    border-radius: 16px;
+    background: linear-gradient(90deg, var(--h5-brand-start), var(--h5-brand));
+    color: #FFFFFF;
+    font-size: 12px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .anno-footer {
+    margin-top: 4px;
+    background: #1D2129;
+    border-top: 2px solid var(--h5-brand);
+    padding: 10px 14px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .anno-title {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--h5-gold);
+  }
+  .anno-text {
+    font-size: 11px;
+    color: #E5E6EB;
+    line-height: 16px;
+  }
+</style>
+<style data-cape-tokens>
+:root {
+  --brand: #E8432E;
+  --brand-soft: #FDEDEA;
+  --gold: #F7B500;
+  --purple: #7A4BB0;
+  --success: #00A870;
+  --warning: #F59A00;
+  --danger: #E8432E;
+  --link: #1677FF;
+  --text: #1F2329;
+  --text2: #4E5969;
+  --sub: #86909C;
+  --line: #E5E6EB;
+  --bg: #F2F3F5;
+  --brand-primary: #E86318;
+  --brand-dark: #C2410C;
+  --brand-light: #FFF0E3;
+  --bg-page: #FDF8F3;
+  --text-primary: #2B1B12;
+  --text-secondary: #6E5648;
+  --text-muted: #9C8476;
+  --border-line: #F1E6DC;
+  --bg-card: #FFFFFF;
+  --price-red: #EE0A24;
+  --warn-orange: #FF8917;
+  --text-2: #646566;
+  --text-3: #969799;
+  --border: #EBEDF0;
+}
+</style>
+</head>
+<body>
+  <div class="status-bar" data-name="Status Bar">
+    <span>9:41</span>
+    <span>5G</span>
+  </div>
+  <div class="nav-bar" data-name="Nav Bar">
+    <div class="nav-back">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+    </div>
+    <div class="nav-title">入驻进度查询</div>
+    <div class="nav-action">去申请</div>
+  </div>
+
+  <div class="seg-wrap" data-name="Mode Switcher">
+    <div class="seg">
+      <div class="seg-item">入驻申请</div>
+      <div class="seg-item active">进度查询</div>
+    </div>
+  </div>
+
+  <div class="content">
+    <div class="card" data-name="SMS Query Card">
+      <div class="card-title"><span class="card-title-bar"></span>短信验证查询</div>
+      <div class="field">
+        <div class="field-label">申请手机号</div>
+        <div class="input-box"><span>138 0013 8000</span></div>
+      </div>
+      <div class="field">
+        <div class="field-label">短信验证码</div>
+        <div class="input-box">
+          <span>648291</span>
+          <span class="sms-btn">获取验证码</span>
+        </div>
+      </div>
+      <div class="btn-primary">验证并查询进度</div>
+    </div>
+
+    <div class="section-head" data-name="Result States Header">
+      <span class="section-label">查询结果（3 种状态展示）</span>
+      <span class="section-sub">验证通过后按实际状态展示其一</span>
+    </div>
+
+    <div class="status-card" data-name="State Pending">
+      <div class="status-top">
+        <div class="status-left">
+          <span class="status-badge badge-pending">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            审核中
+          </span>
+        </div>
+        <span class="status-time">提交于 12-15 16:20</span>
+      </div>
+      <div class="merchant-meta">橘子蛋糕 · 连锁多门店（独立库存）</div>
+      <div class="info-strip strip-warn">平台预计 1 个工作日内完成资质审核，审核结果将通过短信通知联系人 138****8000。</div>
+    </div>
+
+    <div class="status-card" data-name="State Approved">
+      <div class="status-top">
+        <div class="status-left">
+          <span class="status-badge badge-pass">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.3 2.3 4.7-5.1"/></svg>
+            已通过
+          </span>
+        </div>
+        <span class="status-time">通过于 12-15 17:40</span>
+      </div>
+      <div class="merchant-meta">橘子蛋糕 · 连锁多门店（独立库存）</div>
+      <div class="pass-kv">
+        <span>编码 <strong>JZDG01</strong></span>
+        <span>套餐 <strong>连锁专业版</strong>（至 2027-12-15）</span>
+      </div>
+      <div class="info-strip strip-success">商家后台初始账号已短信发送至 138****8000，请前往 PC 端商户后台登录并配置门店。</div>
+    </div>
+
+    <div class="status-card" data-name="State Rejected">
+      <div class="status-top">
+        <div class="status-left">
+          <span class="status-badge badge-reject">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><circle cx="12" cy="16" r="0.8" fill="currentColor"/></svg>
+            已驳回
+          </span>
+        </div>
+        <span class="status-time">驳回于 12-15 17:05</span>
+      </div>
+      <div class="merchant-meta">橘子蛋糕 · 连锁多门店（独立库存）</div>
+      <div class="info-strip strip-reject">驳回原因：营业执照扫描件边缘模糊、公章不清晰，请重新拍摄清晰原件后提交。</div>
+      <div class="reject-actions">
+        <div class="btn-resubmit">修改并重新提交</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="anno-footer" data-name="Flow Annotation">
+    <div class="anno-title">跳转关系 · 07b 入驻进度查询</div>
+    <div class="anno-text">入口：07a 提交后跳转或顶部切「进度查询」｜须通过短信验证码查询｜已驳回态点击「修改并重新提交」→ 07a 入驻申请表单（带出原表单与驳回原因）</div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root {
+    --brand: #E8432E; --brand-soft: #FDEDEA; --gold: #F7B500;
+    --success: #00A870; --warning: #F59A00; --link: #1677FF;
+    --text: #1F2329; --text2: #4E5969; --sub: #86909C; --line: #E5E6EB; --bg: #F2F3F5;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 375px; background: var(--bg); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; color: var(--text); }
+  .status-bar { height: 44px; padding: 0 20px; display: flex; align-items: center; justify-content: space-between; background: #fff; font-size: 14px; font-weight: 600; }
+  .nav-bar { height: 44px; padding: 0 14px; background: #fff; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
+  .nav-t { font-size: 17px; font-weight: 600; }
+  .search-wrap { background: #fff; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 10px; }
+  .search-in { height: 36px; background: #F7F8FA; border-radius: 18px; padding: 0 12px; display: flex; align-items: center; gap: 6px; color: var(--sub); font-size: 13px; }
+  .loc-row { display: flex; align-items: center; justify-content: space-between; font-size: 12px; }
+  .notice { background: #FFF8E6; color: #D25F00; padding: 8px 12px; font-size: 11px; line-height: 1.45; }
+  .list { padding: 10px 12px 20px; display: flex; flex-direction: column; gap: 10px; }
+  .s-card { background: #fff; border-radius: 12px; padding: 14px; border: 1.5px solid transparent; display: flex; flex-direction: column; gap: 8px; }
+  .s-card.on { border-color: var(--brand); }
+  .s-card.off { opacity: 0.55; }
+  .s-top { display: flex; justify-content: space-between; align-items: center; }
+  .s-name { font-size: 15px; font-weight: 700; }
+  .pill-on { font-size: 10px; font-weight: 600; background: var(--brand); color: #fff; padding: 1px 6px; border-radius: 3px; margin-left: 6px; }
+  .dist { font-size: 12px; font-weight: 700; color: var(--brand); }
+  .tags { display: flex; gap: 6px; }
+  .tag-g { font-size: 10px; padding: 2px 6px; border-radius: 3px; background: #E8FFF3; color: var(--success); font-weight: 500; }
+  .tag-b { font-size: 10px; padding: 2px 6px; border-radius: 3px; background: #E8F3FF; color: var(--link); font-weight: 500; }
+  .meta { font-size: 12px; color: var(--text2); line-height: 1.45; }
+  .foot { padding-top: 8px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; }
+  .btn-p { height: 30px; padding: 0 14px; border-radius: 15px; background: linear-gradient(90deg, #F4664A, #E8432E); color: #fff; font-size: 12px; font-weight: 600; display: flex; align-items: center; }
+  .btn-s { height: 30px; padding: 0 14px; border-radius: 15px; border: 1px solid var(--brand); color: var(--brand); background: #fff; font-size: 12px; font-weight: 600; display: flex; align-items: center; }
+  .btn-d { height: 30px; padding: 0 14px; border-radius: 15px; background: #F2F3F5; color: var(--sub); font-size: 12px; display: flex; align-items: center; }
+  .flow-bar { background: #1D2129; color: #E5E6EB; padding: 10px 12px; font-size: 11px; line-height: 1.5; border-top: 2px solid var(--brand); }
+  .flow-title { font-weight: 700; color: #F7B500; margin-bottom: 2px; }
+</style>
+<style data-cape-tokens>
+:root {
+  --purple: #7A4BB0;
+  --danger: #E8432E;
+  --brand-primary: #E86318;
+  --brand-dark: #C2410C;
+  --brand-light: #FFF0E3;
+  --bg-page: #FDF8F3;
+  --text-primary: #2B1B12;
+  --text-secondary: #6E5648;
+  --text-muted: #9C8476;
+  --border-line: #F1E6DC;
+  --bg-card: #FFFFFF;
+  --price-red: #EE0A24;
+  --warn-orange: #FF8917;
+  --text-2: #646566;
+  --text-3: #969799;
+  --border: #EBEDF0;
+}
+</style>
+</head>
+<body>
+  <div class="status-bar" data-name="Status Bar"><div>9:41</div><div>5G</div></div>
+  <div class="nav-bar" data-name="Nav Bar"><div>&lt;</div><div class="nav-t">选择门店</div><div style="width:16px;"></div></div>
+  <div class="search-wrap" data-name="Search & Location">
+    <div class="search-in">搜索烘焙坊名称或商圈地址</div>
+    <div class="loc-row">
+      <div>当前定位：上海市静安区南京西路 1266 号</div>
+      <div style="color:var(--link);font-weight:600;">重新定位</div>
+    </div>
+  </div>
+  <div class="notice">独立库存模式：切换门店后，蛋糕售价、库存及可用优惠券将按所选门店刷新。</div>
+
+  <div class="list" data-name="Store List">
+    <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--sub);padding:0 2px;"><div>附近门店（共 4 家）</div><div>按距离由近到远排序</div></div>
+
+    <div class="s-card on">
+      <div class="s-top"><div><span class="s-name">橘子蛋糕 · 静安寺烘焙坊</span><span class="pill-on">当前门店</span></div><div class="dist">680m</div></div>
+      <div class="tags"><div class="tag-g">支持到店自提</div><div class="tag-b">支持门店快递</div></div>
+      <div class="meta">上海市静安区愚园路 188 号底层商铺<br/>营业时间：09:00 - 21:30</div>
+      <div class="foot"><div style="font-size:12px;color:var(--sub);">电话联系 ｜ 查看导航</div><div class="btn-p">去逛本店</div></div>
+    </div>
+
+    <div class="s-card">
+      <div class="s-top"><div class="s-name">橘子蛋糕 · 新天地手作店</div><div class="dist">1.6km</div></div>
+      <div class="tags"><div class="tag-g">支持到店自提</div><div class="tag-b">支持门店快递</div></div>
+      <div class="meta">上海市黄浦区马当路 245 号 B1-12<br/>营业时间：09:30 - 21:30</div>
+      <div class="foot"><div style="font-size:12px;color:var(--sub);">电话联系 ｜ 查看导航</div><div class="btn-s">切换此店</div></div>
+    </div>
+
+    <div class="s-card">
+      <div class="s-top"><div class="s-name">橘子蛋糕 · 徐家汇港汇店</div><div class="dist">3.2km</div></div>
+      <div class="tags"><div class="tag-g">仅支持到店自提</div></div>
+      <div class="meta">上海市徐汇区虹桥路 1 号北座 B1<br/>营业时间：10:00 - 22:00</div>
+      <div class="foot"><div style="font-size:12px;color:var(--sub);">电话联系 ｜ 查看导航</div><div class="btn-s">切换此店</div></div>
+    </div>
+
+    <div class="s-card off">
+      <div class="s-top"><div class="s-name">橘子蛋糕 · 中山公园龙之梦店</div><div style="font-size:12px;color:var(--sub);">4.1km</div></div>
+      <div class="meta">上海市长宁区长宁路 1018 号 · 明日 09:00 营业</div>
+      <div class="foot"><div style="font-size:12px;color:var(--sub);">休息中</div><div class="btn-d">已打烊</div></div>
+    </div>
+  </div>
+  <div class="flow-bar" data-name="Flow Spec">
+    <div class="flow-title">跳转关系 · 02 选择门店</div>
+    <div>来源：01 店铺首页 / 05 确认订单 / 08 个人中心 ｜ 选中门店 → 返回原页并刷新价格、库存与可用券</div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root {
+    --brand: #E8432E; --brand-soft: #FDEDEA; --gold: #F7B500; --success: #00A870;
+    --text: #1F2329; --text2: #4E5969; --sub: #86909C; --line: #E5E6EB; --bg: #F2F3F5;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 375px; background: var(--bg); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; color: var(--text); }
+  .status-bar { height: 44px; padding: 0 20px; display: flex; align-items: center; justify-content: space-between; background: var(--brand); color: #fff; font-size: 14px; font-weight: 600; }
+  .hero { background: linear-gradient(180deg, #E8432E 0%, #F4664A 100%); padding: 24px 20px 46px; color: #fff; }
+  .logo-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .logo { width: 42px; height: 42px; border-radius: 12px; background: #fff; display: flex; align-items: center; justify-content: center; }
+  .main { margin-top: -28px; padding: 0 14px 24px; display: flex; flex-direction: column; gap: 12px; }
+  .card { background: #fff; border-radius: 14px; padding: 22px 18px; box-shadow: 0 4px 16px rgba(0,0,0,0.05); }
+  .f-item { margin-bottom: 16px; }
+  .f-label { font-size: 13px; font-weight: 600; color: var(--text2); margin-bottom: 6px; }
+  .f-in { height: 42px; border: 1px solid var(--line); border-radius: 8px; padding: 0 12px; display: flex; align-items: center; justify-content: space-between; font-size: 14px; background: #F7F8FA; }
+  .f-in.on { border-color: var(--brand); background: #fff; }
+  .btn-p { height: 44px; border-radius: 22px; background: linear-gradient(90deg, #F4664A, #E8432E); color: #fff; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; margin-top: 8px; }
+  .store-bind { background: #fff; border-radius: 12px; padding: 14px; border: 1px dashed #C9CDD4; font-size: 12px; color: var(--text2); line-height: 1.6; }
+  .pill { display: inline-block; background: #E8FFF3; color: var(--success); font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; margin-bottom: 6px; }
+  .flow-bar { background: #1D2129; color: #E5E6EB; padding: 10px 12px; font-size: 11px; line-height: 1.5; border-top: 2px solid var(--brand); }
+  .flow-title { font-weight: 700; color: #F7B500; margin-bottom: 2px; }
+</style>
+<style data-cape-tokens>
+:root {
+  --purple: #7A4BB0;
+  --warning: #F59A00;
+  --danger: #E8432E;
+  --link: #1677FF;
+  --brand-primary: #E86318;
+  --brand-dark: #C2410C;
+  --brand-light: #FFF0E3;
+  --bg-page: #FDF8F3;
+  --text-primary: #2B1B12;
+  --text-secondary: #6E5648;
+  --text-muted: #9C8476;
+  --border-line: #F1E6DC;
+  --bg-card: #FFFFFF;
+  --price-red: #EE0A24;
+  --warn-orange: #FF8917;
+  --text-2: #646566;
+  --text-3: #969799;
+  --border: #EBEDF0;
+}
+</style>
+</head>
+<body>
+  <div class="status-bar"><div>9:41</div><div>5G</div></div>
+  <div class="hero">
+    <div class="logo-row">
+      <div class="logo"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="13" r="7.5" fill="#E8432E"/><ellipse cx="14.6" cy="5.2" rx="2.8" ry="1.4" transform="rotate(-25 14.6 5.2)" fill="#F7B500"/></svg></div>
+      <div><div style="font-size:19px;font-weight:800;">橘子蛋糕 · 移动核销</div><div style="font-size:12px;opacity:0.9;">店员 / 店长快捷自提核销端</div></div>
+    </div>
+  </div>
+  <div class="main">
+    <div class="card">
+      <div style="font-size:17px;font-weight:700;margin-bottom:18px;">店员账号登录</div>
+      <div class="f-item"><div class="f-label">手机号</div><div class="f-in on"><span>136 2210 9988</span><span style="font-size:11px;color:var(--sub);">店员-小周</span></div></div>
+      <div class="f-item"><div class="f-label">登录密码</div><div class="f-in"><span>••••••••••</span><span style="font-size:12px;color:var(--brand);">显示</span></div></div>
+      <div class="btn-p">登录核销工作台</div>
+    </div>
+
+    <div class="store-bind" data-name="Bound Store Preview">
+      <div class="pill">登录后自动显示所属门店</div>
+      <div>当前账号归属：<strong>橘子蛋糕 · 静安寺烘焙坊</strong></div>
+      <div style="color:var(--sub);margin-top:2px;">仅可核销本店「待自提」订单，非本店核销码将自动拦截提示。</div>
+    </div>
+  </div>
+  <div class="flow-bar" data-name="Flow Spec">
+    <div class="flow-title">跳转关系 · 01 店员登录</div>
+    <div>手机号 + 密码登录成功 → 展示所属门店名并进入 02 核销首页</div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root { --brand: #155BD4; --brand-light: #EDF4FF; --bg: #F7F8FA; --text: #323233; --text-2: #646566; --text-3: #969799; --border: #EBEDF0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 1440px; background: var(--bg); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; color: var(--text); }
+  .layout { display: flex; min-height: 840px; }
+  .nav-l1 { width: 84px; background: #222429; color: #A6ACB8; padding: 14px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; flex-shrink: 0; }
+  .l1-logo { width: 38px; height: 38px; border-radius: 10px; background: #fff; display: flex; align-items: center; justify-content: center; margin-bottom: 14px; }
+  .l1-item { width: 68px; height: 46px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+  .l1-item.active { background: var(--brand); color: #fff; font-weight: 700; }
+  .nav-l2 { width: 136px; background: #fff; border-right: 1px solid var(--border); padding: 18px 10px; flex-shrink: 0; }
+  .l2-title { font-size: 14px; font-weight: 800; padding: 0 10px 14px; }
+  .l2-item { height: 36px; padding: 0 12px; border-radius: 6px; font-size: 13px; color: var(--text-2); display: flex; align-items: center; margin-bottom: 4px; }
+  .l2-item.active { background: var(--brand-light); color: var(--brand); font-weight: 700; }
+  .main-wrap { flex: 1; display: flex; flex-direction: column; }
+  .topbar { height: 56px; background: #fff; border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; align-items: center; justify-content: space-between; }
+  .store-select { height: 34px; padding: 0 12px; border: 1px solid #DCDFE6; border-radius: 6px; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .content { padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; }
+  .card { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 18px 20px; }
+  .tabs { display: flex; gap: 26px; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+  .tab { padding-bottom: 12px; font-size: 14px; color: var(--text-2); font-weight: 600; position: relative; }
+  .tab.active { color: var(--brand); }
+  .tab.active::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--brand); }
+  .filter-grid { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+  .el-in { height: 34px; border: 1px solid #DCDFE6; border-radius: 5px; padding: 0 10px; display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: var(--text-3); background: #fff; }
+  .btn-pri { height: 34px; padding: 0 16px; border-radius: 5px; background: var(--brand); color: #fff; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; }
+  .btn-def { height: 34px; padding: 0 14px; border-radius: 5px; border: 1px solid #DCDFE6; background: #fff; font-size: 13px; display: inline-flex; align-items: center; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { background: #F7F8FA; color: var(--text-2); font-weight: 600; text-align: left; padding: 11px 12px; border-bottom: 1px solid var(--border); }
+  td { padding: 13px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .el-tag { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: 600; background: var(--brand-light); color: var(--brand); }
+  .el-tag.orange { background: #FFF7E6; color: #D46B08; }
+  .el-tag.red { background: #FFF1F0; color: #EE0A24; }
+  .el-tag.gray { background: #F2F3F5; color: var(--text-2); }
+  .flow-bar { background: #222429; color: #E5E7EB; padding: 10px 24px; font-size: 12px; display: flex; justify-content: space-between; border-top: 2px solid var(--brand); }
+  .flow-title { font-weight: 700; color: #93C5FD; }
+</style>
+<style data-cape-tokens>
+:root {
+  --brand-primary: #E86318;
+  --brand-dark: #C2410C;
+  --bg-page: #FDF8F3;
+  --bg-card: #FFFFFF;
+  --text-primary: #2B1B12;
+  --text-secondary: #6E5648;
+  --text-muted: #9C8476;
+  --border-line: #F1E6DC;
+  --price-red: #EE0A24;
+  --warn-orange: #FF8917;
+}
+</style>
+</head>
+<body>
+  <div class="layout" data-name="Order List Layout">
+    <div class="nav-l1" data-name="Primary Sidebar">
+      <div class="l1-logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="13" r="7.5" fill="#E86318"/><ellipse cx="14.6" cy="5.2" rx="2.8" ry="1.4" transform="rotate(-25 14.6 5.2)" fill="#FBBF24"/></svg></div>
+      <div class="l1-item">概况</div><div class="l1-item">商品</div><div class="l1-item">门店</div><div class="l1-item">库存</div><div class="l1-item active">订单</div><div class="l1-item">核销</div><div class="l1-item">售后</div><div class="l1-item">会员</div><div class="l1-item">营销</div><div class="l1-item">设置</div>
+    </div>
+    <div class="nav-l2" data-name="Secondary Sidebar">
+      <div class="l2-title">订单管理</div>
+      <div class="l2-item active">全部订单</div><div class="l2-item">自提核销</div><div class="l2-item">售后维权</div>
+    </div>
+    <div class="main-wrap">
+      <div class="topbar" data-name="Top Bar">
+        <div style="display:flex;align-items:center;gap:14px;">
+          <div style="font-size:15px;font-weight:700;">订单列表</div>
+          <div class="store-select"><div>总部（全部门店 · 3家）</div><div style="color:#969799;">▾</div></div>
+        </div>
+        <div style="font-size:13px;color:var(--text-2);">不新增「部分发货」状态；待发货内以标签区分，超期未取不自动退款</div>
+      </div>
+
+      <div class="content">
+        <div class="card" data-name="Orders Filter & Table">
+          <div class="tabs">
+            <div class="tab active">全部 (86)</div>
+            <div class="tab">待付款 (4)</div>
+            <div class="tab">待发货 (14)</div>
+            <div class="tab">已发货 (19)</div>
+            <div class="tab">待自提 (23)</div>
+            <div class="tab">已完成 (21)</div>
+            <div class="tab">已关闭 (5)</div>
+          </div>
+
+          <div class="filter-grid">
+            <div class="el-in" style="width:190px;">订单号 / 收货人 / 手机</div>
+            <div class="el-in" style="width:136px;"><span>履约方式：全部</span><span>▾</span></div>
+            <div class="el-in" style="width:150px;"><span>门店：全部门店</span><span>▾</span></div>
+            <div class="el-in" style="width:195px;"><span>下单时间：近 7 天</span><span>▾</span></div>
+            <div class="el-in" style="width:195px;"><span>预约取货时间：不限</span><span>▾</span></div>
+            <div class="btn-pri">筛选</div>
+            <div class="btn-def">重置</div>
+          </div>
+
+          <table>
+            <thead>
+              <tr><th>订单编号 / 商品摘要</th><th>履约方式</th><th>履约门店</th><th>买家与时间</th><th>实付金额</th><th>状态与标签</th><th>操作</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>JZ2026121516180042</strong><div style="font-size:12px;color:#646566;margin-top:2px;">柑橘伯爵鲜奶生日蛋糕(6寸) ×1 + 香橙慕斯礼盒 ×1</div></td>
+                <td><span class="el-tag">快递配送</span></td>
+                <td>静安寺烘焙坊</td>
+                <td>林知夏 138****8821<div style="font-size:11px;color:#969799;">已发 1/2 件 · 剩余 1 件待发</div></td>
+                <td><strong>¥232.00</strong></td>
+                <td><span class="el-tag orange">待发货</span> <span class="el-tag">部分发货</span></td>
+                <td style="color:#155BD4;font-weight:600;">继续发货 · 详情</td>
+              </tr>
+              <tr>
+                <td><strong>JZ2026121411000012</strong><div style="font-size:12px;color:#646566;margin-top:2px;">法式焦糖海盐千层蛋糕(6寸) ×1</div></td>
+                <td><span class="el-tag orange">到店自提</span></td>
+                <td>静安寺烘焙坊</td>
+                <td>陈思远 137****5512<div style="font-size:11px;color:#EE0A24;font-weight:600;">预约：昨日 15:00-16:00</div></td>
+                <td><strong>¥158.00</strong></td>
+                <td><span class="el-tag">待自提</span> <span class="el-tag red">超期未取</span></td>
+                <td style="color:#155BD4;font-weight:600;">去核销 · 详情</td>
+              </tr>
+              <tr>
+                <td><strong>JZ2026121516200089</strong><div style="font-size:12px;color:#646566;margin-top:2px;">法式焦糖海盐千层蛋糕(6寸) ×1 + 黄油可颂 ×1</div></td>
+                <td><span class="el-tag orange">到店自提</span></td>
+                <td>静安寺烘焙坊</td>
+                <td>林知夏 138****8821<div style="font-size:11px;color:#155BD4;font-weight:600;">预约：明日 10:00-11:00</div></td>
+                <td><strong>¥181.00</strong></td>
+                <td><span class="el-tag">待自提</span></td>
+                <td style="color:#155BD4;font-weight:600;">去核销 · 详情</td>
+              </tr>
+              <tr>
+                <td><strong>JZ2026121512100018</strong><div style="font-size:12px;color:#646566;margin-top:2px;">手工发酵黄油可颂礼盒 ×2</div></td>
+                <td><span class="el-tag orange">到店自提</span></td>
+                <td>徐家汇港汇店</td>
+                <td>苏婉 136****9021<div style="font-size:11px;color:#969799;">已核销 14:15</div></td>
+                <td><strong>¥116.00</strong></td>
+                <td><span class="el-tag gray">已完成</span></td>
+                <td style="color:#155BD4;font-weight:600;">查看详情</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="flow-bar" data-name="Flow Spec">
+    <div class="flow-title">跳转关系 · 08 订单列表</div>
+    <div>待发货未发完标「部分发货」→ 09 订单详情继续发货 ｜ 超期未取保持「待自提」并标「超期未取」→ 10 自提核销</div>
+  </div>
+</body>
+</html>

@@ -1,4 +1,4 @@
-import type { MyLedgerEntry, PointsBizType } from '@/api/member'
+import type { MallPointsLedgerRsp, PointsBizType } from '@/types/member'
 
 const TITLE: Record<PointsBizType, string> = {
   EARN: '下单获得',
@@ -9,7 +9,7 @@ const TITLE: Record<PointsBizType, string> = {
 }
 
 /** 明细标题；商家调整带上原因。 */
-export function ledgerTitle(entry: Pick<MyLedgerEntry, 'bizType' | 'remark'>): string {
+export function ledgerTitle(entry: Pick<MallPointsLedgerRsp, 'bizType' | 'remark'>): string {
   const title = TITLE[entry.bizType] ?? entry.bizType
   return entry.bizType === 'ADJUST' && entry.remark ? `${title}：${entry.remark}` : title
 }

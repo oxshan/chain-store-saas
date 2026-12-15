@@ -2,7 +2,8 @@
 import { ElMessage } from 'element-plus'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ApiError, type ValidationErrors } from '@/api'
-import { memberApi, type LedgerView, type MemberView } from '@/api/member'
+import { memberApi } from '@/api/member'
+import type { MemberRsp, PointsLedgerRsp } from '@/types/member'
 import { getToken } from '@/api/session'
 import { formatDate, formatDateTime } from '@/utils/format'
 import {
@@ -23,7 +24,7 @@ const canAdjust = computed(() => canAdjustPoints(rolesFromToken(getToken('mercha
 const filters = reactive({ phone: '', joined: null as [string, string] | null })
 const phoneError = ref('')
 const page = reactive({ pageNo: 1, pageSize: 20 })
-const members = ref<MemberView[]>([])
+const members = ref<MemberRsp[]>([])
 const total = ref(0)
 const listLoading = ref(false)
 
@@ -59,14 +60,14 @@ function changePage(pageNo: number) {
 }
 
 // ---------- 详情与流水 ----------
-const current = ref<MemberView | null>(null)
-const ledger = ref<LedgerView[]>([])
+const current = ref<MemberRsp | null>(null)
+const ledger = ref<PointsLedgerRsp[]>([])
 const ledgerTotal = ref(0)
 const ledgerPage = ref(1)
 const ledgerLoading = ref(false)
 const LEDGER_PAGE_SIZE = 10
 
-async function select(member: MemberView, openAdjust = false) {
+async function select(member: MemberRsp, openAdjust = false) {
   current.value = member
   ledgerPage.value = 1
   await Promise.all([refreshCurrent(), loadLedger()])
@@ -184,7 +185,7 @@ onMounted(loadList)
           </el-form-item>
         </el-form>
 
-        <el-table v-loading="listLoading" :data="members" row-key="id" highlight-current-row empty-text="暂无会员" @row-click="(row: MemberView) => select(row)">
+        <el-table v-loading="listLoading" :data="members" row-key="id" highlight-current-row empty-text="暂无会员" @row-click="(row: MemberRsp) => select(row)">
           <el-table-column label="会员信息" min-width="150">
             <template #default="{ row }">
               <div class="name">{{ row.nickname || '未设置昵称' }}</div>
@@ -264,7 +265,7 @@ onMounted(loadList)
           </el-table-column>
           <el-table-column label="说明" min-width="160">
             <template #default="{ row }">
-              <div>{{ BIZ_TYPE_LABEL[row.bizType as LedgerView['bizType']] }}</div>
+              <div>{{ BIZ_TYPE_LABEL[row.bizType as PointsLedgerRsp['bizType']] }}</div>
               <div class="sub wrap">{{ row.remark || row.bizNo }}</div>
             </template>
           </el-table-column>

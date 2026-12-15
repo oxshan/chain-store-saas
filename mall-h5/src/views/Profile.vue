@@ -3,7 +3,8 @@ import { showConfirmDialog, showSuccessToast, showToast } from 'vant'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { customerApi, type Customer } from '@/api/customer'
-import { memberApi, type MyMember } from '@/api/member'
+import { memberApi } from '@/api/member'
+import type { MallMemberRsp } from '@/types/member'
 import { clearToken, isLoggedIn } from '@/api/session'
 import ShopTabbar from '@/components/ShopTabbar.vue'
 import { formatPoints } from '@/utils/points'
@@ -16,7 +17,7 @@ const api = computed(() => customerApi(props.shopCode))
 const customer = ref<Customer | null>(null)
 const addressCount = ref<number | null>(null)
 /** 本店会员信息；undefined = 未加载，null = 还不是本店会员 */
-const member = ref<MyMember | null | undefined>(undefined)
+const member = ref<MallMemberRsp | null | undefined>(undefined)
 const loggedIn = computed(() => isLoggedIn())
 
 const editing = ref(false)

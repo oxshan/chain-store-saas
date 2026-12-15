@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { memberApi, type MyLedgerEntry, type MyMember } from '@/api/member'
+import { memberApi } from '@/api/member'
+import type { MallMemberRsp, MallPointsLedgerRsp } from '@/types/member'
 import { formatChange, formatPoints, formatTime, ledgerTitle } from '@/utils/points'
 
 // 积分明细（原型 08 个人中心的积分入口）：余额卡 + 按时间倒序的无限滚动明细。积分只在本店铺（商户）通用。
@@ -9,9 +10,9 @@ const props = defineProps<{ shopCode: string }>()
 const router = useRouter()
 const api = computed(() => memberApi(props.shopCode))
 
-const member = ref<MyMember | null>(null)
+const member = ref<MallMemberRsp | null>(null)
 const memberLoaded = ref(false)
-const entries = ref<MyLedgerEntry[]>([])
+const entries = ref<MallPointsLedgerRsp[]>([])
 const cursor = ref<string | null>(null)
 const loading = ref(false)
 const finished = ref(false)

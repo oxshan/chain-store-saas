@@ -1,4 +1,4 @@
-import type { PointsBizType } from '@/api/member'
+import type { PointsBizType } from '@/types/member'
 
 // 会员页面用到的纯函数（便于单测）。
 

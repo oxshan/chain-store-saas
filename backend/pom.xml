@@ -42,10 +42,17 @@
         <rocketmq-spring.version>2.3.6</rocketmq-spring.version>
         <rocketmq-client-java.version>5.2.2</rocketmq-client-java.version>
         <awssdk.version>2.61.0</awssdk.version>
+        <jsoup.version>1.21.1</jsoup.version>
     </properties>
 
     <dependencyManagement>
         <dependencies>
+            <!-- 富文本白名单清洗（商品详情 detail_html，防 XSS） -->
+            <dependency>
+                <groupId>org.jsoup</groupId>
+                <artifactId>jsoup</artifactId>
+                <version>${jsoup.version}</version>
+            </dependency>
             <dependency>
                 <groupId>com.baomidou</groupId>
                 <artifactId>mybatis-plus-bom</artifactId>

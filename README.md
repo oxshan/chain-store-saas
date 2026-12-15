@@ -14,7 +14,7 @@
 | `backend/` | 后端，Java 25 + Spring Boot 4.2，Maven 多模块：`common`、各业务模块 `module-*`、启动模块 `app` |
 | `admin-web/` | 平台后台 + 商户后台，Vue 3 + Vite + Element Plus |
 | `mall-h5/` | C 端 H5，Vue 3 + Vite + Vant |
-| `mock-services/` | 第三方模拟服务：`sms`（短信）、`wechatpay`（微信支付 APIv3 服务商模式 + 模拟收银台）、`logistics`（物流，仿快递 100），均已实现 |
+| `mock-services/` | 第三方模拟服务：`sms`（短信）、`wechatpay`（微信支付 APIv3 服务商模式 + 模拟收银台）、`logistics`（物流，仿快递 100）、`map`（地图，仿高德 Web 服务 API），均已实现 |
 | `deploy/` | `docker-compose.yml`：MySQL、Redis、RocketMQ、后端、前端、模拟服务 |
 | `docs/` | 需求、架构、计划 |
 
@@ -48,7 +48,7 @@ cd backend && ./mvnw -v              # 确认输出里的 Java version 是 25
 
 ```bash
 cd deploy
-cp .env.example .env      # 填上各个密码、三个 JWT 密钥、短信模拟服务的签名密钥和物流（快递 100）的三项凭证（都没有默认值；密钥可用 openssl rand -base64 48 生成）
+cp .env.example .env      # 填上各个密码、三个 JWT 密钥、短信模拟服务的签名密钥、物流（快递 100）的三项凭证和地图的 AMAP_KEY（都没有默认值；密钥可用 openssl rand -base64 48 生成）
 ../scripts/gen-wechatpay-mock-keys.sh >> .env   # 生成微信支付模拟服务的测试密钥（APIv3 密钥、商户密钥对、平台密钥对），追加 WECHATPAY_* 那 5 项（同名变量以后面的为准）
 docker compose up -d --build
 docker compose ps         # 等 backend 变成 healthy
@@ -62,6 +62,7 @@ docker compose ps         # 等 backend 变成 healthy
 | 微信支付模拟 | http://localhost:8091 （订单、退款、回调记录，可重发回调；收银台也在这里） |
 | 短信模拟 | http://localhost:8092 （打开就是收到的短信列表，在这里看验证码） |
 | 物流模拟 | http://localhost:8093 （运单列表与轨迹，可手动推进状态、重发推送） |
+| 地图模拟 | http://localhost:8094 （调用记录，增删改测试 POI） |
 | MySQL / Redis | 只绑定本机 `127.0.0.1:3306` / `127.0.0.1:6379` |
 
 停止：`docker compose down`；连数据一起清掉：`docker compose down -v`。
@@ -80,6 +81,7 @@ export JWT_PLATFORM_SECRET=... JWT_MERCHANT_SECRET=... JWT_CUSTOMER_SECRET=...
 export SMS_MOCK_APP_SECRET=...       # 与短信模拟服务一致；后端默认调 http://localhost:8092（SMS_MOCK_URL 可改）
 export WECHATPAY_API_V3_KEY=... WECHATPAY_MCH_PRIVATE_KEY=... WECHATPAY_MCH_CERT=... WECHATPAY_PLATFORM_CERT=...   # 与 deploy/.env 一致；后端默认调 http://localhost:8091（WECHATPAY_BASE_URL 可改）
 export KUAIDI100_CUSTOMER=... KUAIDI100_KEY=... LOGISTICS_CALLBACK_SALT=...   # 物流轨迹；后端默认调 http://localhost:8093（KUAIDI100_URL 可改）
+export AMAP_KEY=...                  # 地图（可不设：不设时地图服务未启用）；后端默认调 http://localhost:8094（AMAP_URL 可改）
 export SPRING_PROFILES_ACTIVE=dev
 ./mvnw -q install -DskipTests
 ./mvnw -pl app spring-boot:run
@@ -92,6 +94,7 @@ cd mall-h5   && pnpm install && pnpm dev     # http://localhost:5174
 (cd mock-services && MYSQL_PASSWORD=... SMS_MOCK_APP_SECRET=... ./mvnw -pl sms spring-boot:run)   # http://localhost:8092
 (cd mock-services && MYSQL_PASSWORD=... WECHATPAY_API_V3_KEY=... WECHATPAY_PLATFORM_PRIVATE_KEY=... WECHATPAY_PLATFORM_CERT=... WECHATPAY_MCH_CERT=... ./mvnw -pl wechatpay spring-boot:run)   # http://localhost:8091
 (cd mock-services && MYSQL_PASSWORD=... KUAIDI100_CUSTOMER=... KUAIDI100_KEY=... ./mvnw -pl logistics spring-boot:run)   # http://localhost:8093
+(cd mock-services && MYSQL_PASSWORD=... AMAP_KEY=... ./mvnw -pl map spring-boot:run)   # http://localhost:8094
 ```
 
 说明：

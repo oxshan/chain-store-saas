@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>地图模拟服务（仿高德 Web 服务 API）</title>
+<style>
+  :root { --border: #e5e7eb; --muted: #6b7280; --primary: #155bd4; --danger: #dc2626; --ok: #16a34a; --bg: #f7f8fa; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; color: #111827; background: var(--bg); }
+  header { background: #fff; border-bottom: 1px solid var(--border); padding: 12px 24px; display: flex; align-items: baseline; gap: 16px; }
+  header h1 { font-size: 18px; margin: 0; }
+  header span { color: var(--muted); font-size: 13px; }
+  nav { display: flex; gap: 4px; padding: 0 24px; background: #fff; border-bottom: 1px solid var(--border); }
+  nav button { border: none; background: none; padding: 10px 14px; cursor: pointer; font-size: 14px; color: var(--muted); border-bottom: 2px solid transparent; }
+  nav button.active { color: var(--primary); border-bottom-color: var(--primary); }
+  main { padding: 16px 24px; }
+  .card { background: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 16px; margin-bottom: 16px; }
+  .toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; background: #fafafa; }
+  td.mono, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; word-break: break-all; }
+  .badge { display: inline-block; padding: 0 6px; border-radius: 4px; font-size: 12px; }
+  .badge.ok { background: #dcfce7; color: var(--ok); }
+  .badge.fail { background: #fee2e2; color: var(--danger); }
+  button.btn { border: 1px solid var(--border); background: #fff; border-radius: 4px; padding: 4px 12px; cursor: pointer; }
+  button.btn.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+  button.btn.danger { color: var(--danger); }
+  button.link { border: none; background: none; color: var(--primary); cursor: pointer; padding: 0 4px; }
+  input, select { border: 1px solid var(--border); border-radius: 4px; padding: 4px 8px; font-size: 14px; }
+  pre { margin: 6px 0 0; padding: 8px; background: #f3f4f6; border-radius: 4px; max-height: 320px; overflow: auto; white-space: pre-wrap; }
+  .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 12px; }
+  .grid label { display: flex; flex-direction: column; gap: 2px; color: var(--muted); font-size: 12px; }
+  .grid input { color: #111827; }
+  .error { color: var(--danger); margin-left: 8px; }
+  .hidden { display: none; }
+  .empty { color: var(--muted); text-align: center; padding: 24px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>地图模拟服务</h1>
+  <span>仿高德 Web 服务 API v3：/v3/geocode/geo、/v3/geocode/regeo、/v3/ip、/v3/assistant/inputtips</span>
+</header>
+<nav>
+  <button id="tab-calls" class="active" type="button">调用记录</button>
+  <button id="tab-pois" type="button">测试 POI</button>
+</nav>
+<main>
+  <section id="panel-calls">
+    <div class="card">
+      <div class="toolbar">
+        <label>接口
+          <select id="call-api">
+            <option value="">全部</option>
+            <option value="geo">地理编码 geo</option>
+            <option value="regeo">逆地理编码 regeo</option>
+            <option value="ip">IP 定位 ip</option>
+            <option value="inputtips">输入提示 inputtips</option>
+          </select>
+        </label>
+        <button class="btn" id="call-refresh" type="button">刷新</button>
+        <span class="mono" style="color: var(--muted)">每 5 秒自动刷新，显示最近 50 条；key、sig 已打码</span>
+      </div>
+      <table>
+        <thead><tr><th style="width: 160px">时间</th><th style="width: 90px">接口</th><th>参数</th><th style="width: 140px">结果</th><th style="width: 70px">耗时</th><th style="width: 60px"></th></tr></thead>
+        <tbody id="call-rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="panel-pois" class="hidden">
+    <div class="card">
+      <h3 id="poi-form-title" style="margin: 0 0 12px; font-size: 15px">新增测试 POI</h3>
+      <form id="poi-form">
+        <div class="grid">
+          <label>名称<input name="name" required maxlength="64"></label>
+          <label>类型（高德分类名称）<input name="type" required maxlength="128" placeholder="购物服务;商场;购物中心"></label>
+          <label>分类码<input name="typecode" required pattern="\d{6}" placeholder="060101"></label>
+          <label>区县编码 adcode<input name="adcode" required pattern="\d{6}" placeholder="310106"></label>
+          <label>地址（不含省市区）<input name="address" required maxlength="255" placeholder="南京西路1618号"></label>
+          <label>经度（GCJ-02）<input name="lng" required type="number" step="0.000001" min="-180" max="180"></label>
+          <label>纬度（GCJ-02）<input name="lat" required type="number" step="0.000001" min="-90" max="90"></label>
+          <label>电话<input name="tel" maxlength="32"></label>
+        </div>
+        <div class="toolbar" style="margin: 12px 0 0">
+          <button class="btn primary" type="submit" id="poi-submit">保存</button>
+          <button class="btn hidden" type="button" id="poi-cancel">取消编辑</button>
+          <span class="error" id="poi-error"></span>
+        </div>
+      </form>
+    </div>
+    <div class="card">
+      <table>
+        <thead><tr><th style="width: 60px">ID</th><th>名称</th><th>类型</th><th>所在区县</th><th>地址</th><th style="width: 190px">坐标</th><th style="width: 110px"></th></tr></thead>
+        <tbody id="poi-rows"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const time = (iso) => (iso || '').replace('T', ' ').slice(0, 19);
+  let pois = [];
+  let editingId = null;
+
+  async function request(url, options = {}) {
+    const res = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...options });
+    if (res.status === 204) return null;
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.message || ('HTTP ' + res.status));
+    return body;
+  }
+
+  // ---- 标签
+  function show(tab) {
+    $('tab-calls').classList.toggle('active', tab === 'calls');
+    $('tab-pois').classList.toggle('active', tab === 'pois');
+    $('panel-calls').classList.toggle('hidden', tab !== 'calls');
+    $('panel-pois').classList.toggle('hidden', tab !== 'pois');
+    if (tab === 'pois') loadPois();
+  }
+  $('tab-calls').onclick = () => show('calls');
+  $('tab-pois').onclick = () => show('pois');
+
+  // ---- 调用记录
+  const expanded = new Set();
+  async function loadCalls() {
+    const api = $('call-api').value;
+    const rows = await request('/api/calls?limit=50' + (api ? '&api=' + encodeURIComponent(api) : ''));
+    $('call-rows').innerHTML = rows.length === 0 ? '<tr><td colspan="6" class="empty">还没有调用</td></tr>' : rows.map((r) => {
+      const ok = r.status === '1';
+      const result = '<span class="badge ' + (ok ? 'ok' : 'fail') + '">' + (ok ? '成功' : '失败') + '</span> <span class="mono">' + esc(r.infocode) + '</span>';
+      const detail = expanded.has(r.id) ? '<tr><td colspan="6"><pre class="mono">' + esc(pretty(r.responseBody)) + '</pre></td></tr>' : '';
+      return '<tr><td>' + esc(time(r.createdAt)) + '</td><td>' + esc(r.api) + '</td><td class="mono">' + esc(r.requestQuery)
+        + '<div style="color: var(--muted)">来源 ' + esc(r.clientIp) + '</div></td><td>' + result + '</td><td>' + esc(r.durationMs) + ' ms</td>'
+        + '<td><button class="link" type="button" data-toggle="' + esc(r.id) + '">' + (expanded.has(r.id) ? '收起' : '响应') + '</button></td></tr>' + detail;
+    }).join('');
+  }
+  function pretty(text) {
+    try { return JSON.stringify(JSON.parse(text), null, 2); } catch (e) { return text; }
+  }
+  $('call-rows').onclick = (e) => {
+    const id = e.target.dataset.toggle;
+    if (!id) return;
+    const key = Number(id);
+    expanded.has(key) ? expanded.delete(key) : expanded.add(key);
+    loadCalls();
+  };
+  $('call-api').onchange = loadCalls;
+  $('call-refresh').onclick = loadCalls;
+
+  // ---- 测试 POI
+  async function loadPois() {
+    pois = await request('/api/pois');
+    $('poi-rows').innerHTML = pois.length === 0 ? '<tr><td colspan="7" class="empty">没有测试 POI</td></tr>' : pois.map((p) =>
+      '<tr><td>' + esc(p.id) + '</td><td>' + esc(p.name) + (p.tel ? '<div style="color: var(--muted)">' + esc(p.tel) + '</div>' : '') + '</td>'
+      + '<td>' + esc(p.type) + '<div class="mono" style="color: var(--muted)">' + esc(p.typecode) + '</div></td>'
+      + '<td>' + esc(p.district) + '<div class="mono" style="color: var(--muted)">' + esc(p.adcode) + '</div></td>'
+      + '<td>' + esc(p.address) + '</td><td class="mono">' + esc(p.lng) + ',' + esc(p.lat) + '</td>'
+      + '<td><button class="link" type="button" data-edit="' + esc(p.id) + '">编辑</button>'
+      + '<button class="link" type="button" style="color: var(--danger)" data-delete="' + esc(p.id) + '">删除</button></td></tr>').join('');
+  }
+  function resetForm() {
+    editingId = null;
+    $('poi-form').reset();
+    $('poi-form-title').textContent = '新增测试 POI';
+    $('poi-cancel').classList.add('hidden');
+    $('poi-error').textContent = '';
+  }
+  $('poi-rows').onclick = async (e) => {
+    const editId = e.target.dataset.edit;
+    const deleteId = e.target.dataset.delete;
+    if (editId) {
+      const p = pois.find((x) => String(x.id) === editId);
+      editingId = p.id;
+      const form = $('poi-form');
+      for (const name of ['name', 'type', 'typecode', 'adcode', 'address', 'lng', 'lat', 'tel']) form.elements[name].value = p[name] ?? '';
+      $('poi-form-title').textContent = '编辑测试 POI #' + p.id;
+      $('poi-cancel').classList.remove('hidden');
+      form.scrollIntoView({ behavior: 'smooth' });
+    } else if (deleteId && confirm('删除测试 POI #' + deleteId + '？')) {
+      await request('/api/pois/' + encodeURIComponent(deleteId), { method: 'DELETE' });
+      if (String(editingId) === deleteId) resetForm();
+      loadPois();
+    }
+  };
+  $('poi-cancel').onclick = resetForm;
+  $('poi-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(e.target).entries());
+    try {
+      await request(editingId == null ? '/api/pois' : '/api/pois/' + editingId, {
+        method: editingId == null ? 'POST' : 'PUT', body: JSON.stringify(data)
+      });
+      resetForm();
+      loadPois();
+    } catch (err) {
+      $('poi-error').textContent = err.message;
+    }
+  };
+
+  loadCalls();
+  setInterval(() => { if (!$('panel-calls').classList.contains('hidden')) loadCalls(); }, 5000);
+})();
+</script>
+</body>
+</html>

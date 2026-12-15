@@ -23,7 +23,26 @@ const router = createRouter({
   routes: [
     { path: '/', redirect: '/merchant' },
     ...portalRoutes('platform', '平台后台'),
-    ...portalRoutes('merchant', '商户后台'),
+    {
+      path: '/merchant/login',
+      name: 'merchant-login',
+      component: () => import('@/views/LoginPlaceholder.vue'),
+      props: { portal: 'merchant', title: '商户后台' },
+      meta: { public: true },
+    },
+    {
+      path: '/merchant',
+      component: () => import('@/layouts/MerchantLayout.vue'),
+      meta: { portal: 'merchant' },
+      children: [
+        { path: '', name: 'merchant-home', component: () => import('@/views/merchant/MerchantHome.vue') },
+        {
+          path: 'freight-templates',
+          name: 'merchant-freight-templates',
+          component: () => import('@/views/freight/FreightTemplates.vue'),
+        },
+      ],
+    },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })

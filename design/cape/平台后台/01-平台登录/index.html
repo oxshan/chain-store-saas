@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root { --brand: #155BD4; --brand-light: #EDF4FF; --bg: #F7F8FA; --text: #323233; --text-2: #646566; --text-3: #969799; --border: #EBEDF0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 1440px; background: var(--bg); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; color: var(--text); }
+  .page { height: 820px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #101A2F 0%, #162B52 55%, #155BD4 100%); }
+  .card {
+    width: 440px; background: #fff; border-radius: 12px; padding: 38px 36px;
+    box-shadow: 0 18px 48px rgba(0,0,0,0.28);
+  }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 4px;
+    background: var(--brand-light); color: var(--brand); font-size: 12px; font-weight: 700; margin-bottom: 14px;
+  }
+  .title { font-size: 24px; font-weight: 800; margin-bottom: 6px; }
+  .sub { font-size: 13px; color: var(--text-2); margin-bottom: 26px; }
+  .f-item { margin-bottom: 18px; }
+  .f-label { font-size: 13px; font-weight: 600; margin-bottom: 7px; }
+  .el-in {
+    height: 42px; border: 1px solid #DCDFE6; border-radius: 6px; padding: 0 12px;
+    display: flex; align-items: center; justify-content: space-between; font-size: 14px;
+  }
+  .el-in.focus { border-color: var(--brand); box-shadow: 0 0 0 2px rgba(21,91,212,0.12); }
+  .btn-pri {
+    height: 44px; border-radius: 6px; background: var(--brand); color: #fff;
+    font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; margin: 22px 0 14px;
+  }
+  .tip { background: #F7F8FA; border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; font-size: 12px; color: var(--text-2); line-height: 1.5; }
+  .flow-bar { background: #222429; color: #E5E7EB; padding: 10px 24px; font-size: 12px; display: flex; justify-content: space-between; border-top: 2px solid var(--brand); }
+  .flow-title { font-weight: 700; color: #93C5FD; }
+</style>
+<style data-cape-tokens>
+:root {
+  --brand-primary: #E86318;
+  --brand-dark: #C2410C;
+  --bg-page: #FDF8F3;
+  --bg-card: #FFFFFF;
+  --text-primary: #2B1B12;
+  --text-secondary: #6E5648;
+  --text-muted: #9C8476;
+  --border-line: #F1E6DC;
+  --price-red: #EE0A24;
+  --warn-orange: #FF8917;
+}
+</style>
+</head>
+<body>
+  <div class="page" data-name="Platform Login Page">
+    <div class="card" data-name="Platform Login Card">
+      <div class="badge">平台运营后台 · 独立入口</div>
+      <div class="title">平台管理员登录</div>
+      <div class="sub">仅限平台运营与审核人员使用（plat_admin 账号体系）</div>
+      <div class="f-item">
+        <div class="f-label">管理员账号</div>
+        <div class="el-in focus"><div>ops_admin</div><div style="font-size:12px;color:#969799;">超级管理员</div></div>
+      </div>
+      <div class="f-item">
+        <div class="f-label">登录密码</div>
+        <div class="el-in"><div>••••••••••••</div><div style="font-size:12px;color:#155BD4;">显示</div></div>
+      </div>
+      <div class="btn-pri">登录平台运营后台</div>
+      <div class="tip">
+        <strong>安全隔离（M1）：</strong>平台后台与商户后台使用两套独立 Token 与登录入口，所有审核、停用、改套餐操作均强制记入平台审计日志。
+      </div>
+    </div>
+  </div>
+  <div class="flow-bar" data-name="Flow Spec">
+    <div class="flow-title">跳转关系 · 01 平台登录</div>
+    <div>登录成功 → 02 入驻审核列表（平台运营默认首页）</div>
+  </div>
+</body>
+</html>

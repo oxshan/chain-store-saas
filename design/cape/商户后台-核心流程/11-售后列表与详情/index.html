@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root { --brand: #155BD4; --brand-light: #EDF4FF; --bg: #F7F8FA; --text: #323233; --text-2: #646566; --text-3: #969799; --border: #EBEDF0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 1440px; background: var(--bg); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; color: var(--text); }
+  .layout { display: flex; min-height: 900px; }
+  .nav-l1 { width: 84px; background: #222429; color: #A6ACB8; padding: 14px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; flex-shrink: 0; }
+  .l1-logo { width: 38px; height: 38px; border-radius: 10px; background: #fff; display: flex; align-items: center; justify-content: center; margin-bottom: 14px; }
+  .l1-item { width: 68px; height: 46px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+  .l1-item.active { background: var(--brand); color: #fff; font-weight: 700; }
+  .nav-l2 { width: 136px; background: #fff; border-right: 1px solid var(--border); padding: 18px 10px; flex-shrink: 0; }
+  .l2-title { font-size: 14px; font-weight: 800; padding: 0 10px 14px; }
+  .l2-item { height: 36px; padding: 0 12px; border-radius: 6px; font-size: 13px; color: var(--text-2); display: flex; align-items: center; margin-bottom: 4px; }
+  .l2-item.active { background: var(--brand-light); color: var(--brand); font-weight: 700; }
+  .main-wrap { flex: 1; display: flex; flex-direction: column; }
+  .topbar { height: 56px; background: #fff; border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; align-items: center; justify-content: space-between; }
+  .content { padding: 20px 24px; display: grid; grid-template-columns: 1fr 520px; gap: 18px; align-items: start; }
+  .card { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 18px 20px; }
+  .drawer { background: #fff; border: 1.5px solid #C6DCFF; border-radius: 8px; padding: 18px 20px; box-shadow: 0 8px 24px rgba(21,91,212,0.08); }
+  .tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--border); margin-bottom: 14px; }
+  .tab { padding-bottom: 10px; font-size: 13px; font-weight: 600; color: var(--text-2); position: relative; }
+  .tab.active { color: var(--brand); }
+  .tab.active::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--brand); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { background: #F7F8FA; color: var(--text-2); font-weight: 600; text-align: left; padding: 10px; border-bottom: 1px solid var(--border); }
+  td { padding: 12px 10px; border-bottom: 1px solid var(--border); }
+  .el-tag { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: 600; background: var(--brand-light); color: var(--brand); }
+  .tag-warn { background: #FFF7E6; color: #D46B08; }
+  .tag-gray { background: #F2F3F5; color: var(--text-2); }
+  .kv { display: flex; justify-content: space-between; font-size: 13px; padding: 6px 0; border-bottom: 1px solid #F2F3F5; }
+  .kv-k { color: var(--text-2); }
+  .calc-box { background: #FAFCFF; border: 1px solid #C6DCFF; border-radius: 8px; padding: 10px 12px; margin: 10px 0; font-size: 12px; line-height: 1.65; }
+  .ret-box { background: #F7F8FA; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin: 10px 0; font-size: 12px; }
+  .tl-row { display: flex; gap: 8px; margin-top: 6px; color: var(--text-3); }
+  .tl-row.now { color: var(--text); font-weight: 600; }
+  .dot { width: 7px; height: 7px; border-radius: 4px; background: #C8C9CC; margin-top: 5px; flex-shrink: 0; }
+  .dot.blue { background: var(--brand); }
+  .btn-pri { height: 34px; padding: 0 16px; border-radius: 5px; background: var(--brand); color: #fff; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; }
+  .btn-danger { height: 34px; padding: 0 16px; border-radius: 5px; border: 1px solid #EE0A24; background: #FFF1F0; color: #EE0A24; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; }
+  .flow-bar { background: #222429; color: #E5E7EB; padding: 10px 24px; font-size: 12px; display: flex; justify-content: space-between; border-top: 2px solid var(--brand); }
+  .flow-title { font-weight: 700; color: #93C5FD; }
+</style>
+<style data-cape-tokens>
+:root {
+  --brand-primary: #E86318;
+  --brand-dark: #C2410C;
+  --bg-page: #FDF8F3;
+  --bg-card: #FFFFFF;
+  --text-primary: #2B1B12;
+  --text-secondary: #6E5648;
+  --text-muted: #9C8476;
+  --border-line: #F1E6DC;
+  --price-red: #EE0A24;
+  --warn-orange: #FF8917;
+}
+</style>
+</head>
+<body>
+  <div class="layout" data-name="After-Sales Tracking Layout">
+    <div class="nav-l1" data-name="Primary Sidebar">
+      <div class="l1-logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="13" r="7.5" fill="#E86318"/><ellipse cx="14.6" cy="5.2" rx="2.8" ry="1.4" transform="rotate(-25 14.6 5.2)" fill="#FBBF24"/></svg></div>
+      <div class="l1-item">概况</div><div class="l1-item">商品</div><div class="l1-item">门店</div><div class="l1-item">库存</div><div class="l1-item">订单</div><div class="l1-item">核销</div><div class="l1-item active">售后</div><div class="l1-item">会员</div><div class="l1-item">营销</div><div class="l1-item">设置</div>
+    </div>
+    <div class="nav-l2" data-name="Secondary Sidebar">
+      <div class="l2-title">售后维权</div>
+      <div class="l2-item active">售后列表</div><div class="l2-item">退货地址</div>
+    </div>
+    <div class="main-wrap">
+      <div class="topbar" data-name="Top Bar">
+        <div style="font-size:15px;font-weight:700;">售后列表 + 退货寄回物流轨迹与退款分摊</div>
+        <div style="font-size:13px;color:var(--text-2);">支持实时查看顾客退货寄回包裹轨迹，确认收货后按分摊上限原路退款</div>
+      </div>
+
+      <div class="content">
+        <div class="card" data-name="After-Sales Table">
+          <div class="tabs">
+            <div class="tab">待商户审核 (2)</div>
+            <div class="tab active">待确认收货 (1)</div>
+            <div class="tab">已完成 (12)</div>
+            <div class="tab">已拒绝 (1)</div>
+          </div>
+          <table>
+            <thead><tr><th>售后单号 / 原订单</th><th>售后类型</th><th>门店</th><th>可退上限</th><th>状态</th><th>操作</th></tr></thead>
+            <tbody>
+              <tr style="background:#FAFCFF;">
+                <td><strong>RF202612150021</strong><div style="font-size:11px;color:#969799;">原单 JZ2026121516180042</div></td>
+                <td><span class="el-tag tag-warn">部分退货退款</span></td>
+                <td>静安寺烘焙坊</td>
+                <td style="color:#155BD4;font-weight:700;">¥62.17</td>
+                <td><span class="el-tag">待确认收货</span></td>
+                <td style="color:#155BD4;font-weight:600;">查看轨迹</td>
+              </tr>
+              <tr>
+                <td><strong>RF202612150015</strong><div style="font-size:11px;color:#969799;">原单 JZ2026121510100004</div></td>
+                <td><span class="el-tag tag-gray">未核销直接退</span></td>
+                <td>静安寺烘焙坊</td>
+                <td><strong>¥158.00</strong></td>
+                <td><span class="el-tag tag-gray">已自动退款</span></td>
+                <td style="color:#646566;">查看记录</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="drawer" data-name="After-Sales Detail & Return Tracking">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:10px;border-bottom:1px solid var(--border);margin-bottom:8px;">
+            <div style="font-size:15px;font-weight:700;">售后详情 · RF202612150021</div>
+            <span class="el-tag">待门店确认收货</span>
+          </div>
+
+          <div class="kv"><div class="kv-k">售后商品</div><div>香橙芝士慕斯切块礼盒（4枚装）×1</div></div>
+          <div class="kv"><div class="kv-k">退款原因</div><div>冷链外盒运输中轻微挤压，申请部分退货退款</div></div>
+
+          <div class="calc-box" data-name="Pro-Rata Refund Calculation">
+            <div><strong>部分退款分摊：</strong>原价 ¥78.00 - 分摊满减 ¥5.65 - 分摊券 ¥8.48 - 分摊积分 ¥1.70</div>
+            <div style="color:#155BD4;font-weight:700;margin-top:3px;">该商品实付 ¥62.17 → 本次可退上限 ¥62.17、扣回积分 62</div>
+          </div>
+
+          <div class="ret-box" data-name="Return Parcel Tracking">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <div><strong>退货寄回运单：顺丰速运</strong> <code>SF1682939901122</code></div>
+              <span class="el-tag">派件中</span>
+            </div>
+            <div class="tl-row now"><div class="dot blue"></div><div>12-17 10:15 【派件中】快递员正在派送至「静安寺烘焙坊（愚园路188号）」</div></div>
+            <div class="tl-row"><div class="dot"></div><div>12-17 05:20 【在途】已到达上海静安集散中心</div></div>
+            <div class="tl-row"><div class="dot"></div><div>12-16 18:10 【已揽收】顾客林知夏已寄出退货包裹</div></div>
+          </div>
+
+          <div style="display:flex;justify-content:flex-end;gap:10px;padding-top:10px;border-top:1px solid var(--border);">
+            <div class="btn-danger">拒收退货</div>
+            <div class="btn-pri">确认收到退货并退款 ¥62.17</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="flow-bar" data-name="Flow Spec">
+    <div class="flow-title">跳转关系 · 11 售后列表与详情（含退货物流轨迹）</div>
+    <div>退货寄回运单实时展示轨迹；门店验货无误点击「确认收到退货并退款」按分摊金额原路退回并扣回积分</div>
+  </div>
+</body>
+</html>

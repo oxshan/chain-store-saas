@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root { --brand: #155BD4; --brand-light: #EDF4FF; --bg: #F7F8FA; --text: #323233; --text-2: #646566; --text-3: #969799; --border: #EBEDF0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 1440px; background: var(--bg); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; color: var(--text); }
+  .layout { display: flex; min-height: 900px; }
+  .nav-l1 { width: 84px; background: #222429; color: #A6ACB8; padding: 14px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; flex-shrink: 0; }
+  .l1-logo { width: 38px; height: 38px; border-radius: 10px; background: #fff; display: flex; align-items: center; justify-content: center; margin-bottom: 14px; }
+  .l1-item { width: 68px; height: 46px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+  .l1-item.active { background: var(--brand); color: #fff; font-weight: 700; }
+  .nav-l2 { width: 136px; background: #fff; border-right: 1px solid var(--border); padding: 18px 10px; flex-shrink: 0; }
+  .l2-title { font-size: 14px; font-weight: 800; padding: 0 10px 14px; }
+  .l2-item { height: 36px; padding: 0 12px; border-radius: 6px; font-size: 13px; color: var(--text-2); display: flex; align-items: center; margin-bottom: 4px; }
+  .l2-item.active { background: var(--brand-light); color: var(--brand); font-weight: 700; }
+  .main-wrap { flex: 1; display: flex; flex-direction: column; }
+  .topbar { height: 56px; background: #fff; border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; align-items: center; justify-content: space-between; }
+  .store-select { height: 34px; padding: 0 12px; border: 1px solid #DCDFE6; border-radius: 6px; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .content { padding: 20px 24px; display: flex; flex-direction: column; gap: 16px; }
+  .card { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 18px 20px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 480px; gap: 16px; align-items: start; }
+  .filter-row { display: flex; gap: 10px; margin-bottom: 14px; align-items: center; justify-content: space-between; }
+  .el-in { height: 34px; width: 185px; border: 1px solid #DCDFE6; border-radius: 5px; padding: 0 10px; display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: var(--text-3); }
+  .btn-pri { height: 34px; padding: 0 15px; border-radius: 5px; background: var(--brand); color: #fff; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; }
+  .btn-outline { height: 34px; padding: 0 14px; border-radius: 5px; border: 1px solid var(--brand); background: var(--brand-light); color: var(--brand); font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; }
+  .btn-def { height: 34px; padding: 0 14px; border-radius: 5px; border: 1px solid #DCDFE6; background: #fff; font-size: 13px; display: inline-flex; align-items: center; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { background: #F7F8FA; color: var(--text-2); font-weight: 600; text-align: left; padding: 10px; border-bottom: 1px solid var(--border); }
+  td { padding: 11px 10px; border-bottom: 1px solid var(--border); }
+  .alert-row { background: #FFF5F5; }
+  .alert-val { color: #EE0A24; font-weight: 800; }
+  .el-tag { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+  .tag-red { background: #FFF1F0; color: #EE0A24; }
+  .tag-blue { background: var(--brand-light); color: var(--brand); }
+  .tag-gray { background: #F2F3F5; color: var(--text-2); }
+  .modal-card { background: #fff; border: 1.5px solid var(--brand); border-radius: 10px; padding: 16px 18px; box-shadow: 0 8px 24px rgba(21,91,212,0.12); }
+  .mini-in { height: 28px; width: 64px; border: 1px solid #DCDFE6; border-radius: 4px; padding: 0 6px; display: inline-flex; align-items: center; font-size: 12px; background: #fff; }
+  .flow-bar { background: #222429; color: #E5E7EB; padding: 10px 24px; font-size: 12px; display: flex; justify-content: space-between; border-top: 2px solid var(--brand); }
+  .flow-title { font-weight: 700; color: #93C5FD; }
+</style>
+<style data-cape-tokens>
+:root {
+  --brand-primary: #E86318;
+  --brand-dark: #C2410C;
+  --bg-page: #FDF8F3;
+  --bg-card: #FFFFFF;
+  --text-primary: #2B1B12;
+  --text-secondary: #6E5648;
+  --text-muted: #9C8476;
+  --border-line: #F1E6DC;
+  --price-red: #EE0A24;
+  --warn-orange: #FF8917;
+}
+</style>
+</head>
+<body>
+  <div class="layout" data-name="Inventory Management Layout">
+    <div class="nav-l1" data-name="Primary Sidebar">
+      <div class="l1-logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="13" r="7.5" fill="#E86318"/><ellipse cx="14.6" cy="5.2" rx="2.8" ry="1.4" transform="rotate(-25 14.6 5.2)" fill="#FBBF24"/></svg></div>
+      <div class="l1-item">概况</div><div class="l1-item">商品</div><div class="l1-item">门店</div><div class="l1-item active">库存</div><div class="l1-item">订单</div><div class="l1-item">核销</div><div class="l1-item">售后</div><div class="l1-item">会员</div><div class="l1-item">营销</div><div class="l1-item">设置</div>
+    </div>
+    <div class="nav-l2" data-name="Secondary Sidebar">
+      <div class="l2-title">库存管理</div>
+      <div class="l2-item active">门店库存表</div><div class="l2-item">批量录入初始库存</div><div class="l2-item">库存流水</div>
+    </div>
+    <div class="main-wrap">
+      <div class="topbar" data-name="Top Bar">
+        <div style="display:flex;align-items:center;gap:14px;">
+          <div style="font-size:15px;font-weight:700;">库存管理（门店 × SKU）</div>
+          <div class="store-select"><div>总部（全部门店 · 3家）</div><div style="color:#969799;">▾</div></div>
+        </div>
+        <div class="btn-outline" data-name="Batch Init Stock CTA">+ 批量录入初始库存</div>
+      </div>
+
+      <div class="content">
+        <div class="grid-2">
+          <div class="card" data-name="SKU Stock Table">
+            <div class="filter-row">
+              <div style="display:flex;gap:8px;">
+                <div class="el-in">搜索商品 / SKU</div>
+                <div class="el-in" style="width:130px;"><span>仅看预警</span><span>▾</span></div>
+                <div class="btn-pri">查询</div>
+              </div>
+              <div style="font-size:12px;color:var(--text-3);">支持单行入库/出库弹窗</div>
+            </div>
+            <table>
+              <thead><tr><th>门店</th><th>商品 / SKU</th><th>可用</th><th>预警</th><th>状态</th><th>操作</th></tr></thead>
+              <tbody>
+                <tr class="alert-row">
+                  <td>静安寺烘焙坊</td>
+                  <td><strong>柑橘伯爵鲜奶生日蛋糕</strong><div style="font-size:11px;color:#969799;">6寸 · 海盐橘子鲜奶</div></td>
+                  <td class="alert-val">3</td><td>5</td>
+                  <td><span class="el-tag tag-red">低库存预警</span></td>
+                  <td style="color:#155BD4;font-weight:600;">入库 · 出库</td>
+                </tr>
+                <tr class="alert-row">
+                  <td>静安寺烘焙坊</td>
+                  <td><strong>法式焦糖海盐千层</strong><div style="font-size:11px;color:#969799;">6寸整模</div></td>
+                  <td class="alert-val">2</td><td>5</td>
+                  <td><span class="el-tag tag-red">低库存预警</span></td>
+                  <td style="color:#155BD4;font-weight:600;">入库 · 出库</td>
+                </tr>
+                <tr>
+                  <td>新天地手作店</td>
+                  <td><strong>香橙芝士慕斯礼盒</strong><div style="font-size:11px;color:#969799;">4枚冷链礼盒</div></td>
+                  <td><strong>42</strong></td><td>10</td>
+                  <td><span class="el-tag tag-blue">正常</span></td>
+                  <td style="color:#155BD4;font-weight:600;">入库 · 出库</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="modal-card" data-name="Batch Init Stock Dialog">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--border);">
+              <div style="font-size:14px;font-weight:700;">批量录入初始库存（el-dialog）</div>
+              <div style="color:#969799;">×</div>
+            </div>
+            <div style="margin-bottom:10px;">
+              <div style="font-size:12px;color:var(--text-2);margin-bottom:4px;">选择商品（新商品各店初始默认为 0）</div>
+              <div class="el-in" style="width:100%;color:var(--text);"><span>柑橘伯爵鲜奶生日蛋糕</span><span>▾</span></div>
+            </div>
+            <table style="margin-bottom:12px;">
+              <thead><tr><th>门店</th><th>6寸·海盐橘子</th><th>8寸·海盐橘子</th></tr></thead>
+              <tbody>
+                <tr><td>静安寺烘焙坊</td><td><div class="mini-in">20</div></td><td><div class="mini-in">12</div></td></tr>
+                <tr><td>新天地手作店</td><td><div class="mini-in">15</div></td><td><div class="mini-in">10</div></td></tr>
+                <tr><td>徐家汇港汇店</td><td><div class="mini-in">10</div></td><td><div class="mini-in">0</div></td></tr>
+              </tbody>
+            </table>
+            <div style="display:flex;justify-content:flex-end;gap:8px;">
+              <div class="btn-def" style="height:30px;font-size:12px;">取消</div>
+              <div class="btn-pri" style="height:30px;font-size:12px;">确认批量入库</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" data-name="Stock Ledger Table">
+          <div style="font-size:14px;font-weight:700;margin-bottom:10px;">最近库存流水（stock_ledger）</div>
+          <table>
+            <thead><tr><th>时间</th><th>门店</th><th>商品 / SKU</th><th>变动类型</th><th>变动数量</th><th>变动后</th><th>原因 / 单号</th><th>操作人</th></tr></thead>
+            <tbody>
+              <tr><td>2026-12-15 16:18</td><td>静安寺烘焙坊</td><td>柑橘伯爵鲜奶生日蛋糕（6寸）</td><td><span class="el-tag tag-gray">下单扣减</span></td><td style="color:#EE0A24;font-weight:700;">-1</td><td>3</td><td>JZ2026121516180042</td><td>系统自动</td></tr>
+              <tr><td>2026-12-15 14:05</td><td>静安寺烘焙坊</td><td>法式焦糖海盐千层（6寸）</td><td><span class="el-tag tag-blue">退款回补</span></td><td style="color:#155BD4;font-weight:700;">+1</td><td>2</td><td>未核销自提退款回补</td><td>系统自动</td></tr>
+              <tr><td>2026-12-15 09:00</td><td>新天地手作店</td><td>柑橘伯爵鲜奶生日蛋糕（6寸）</td><td><span class="el-tag tag-blue">初始录入</span></td><td style="color:#155BD4;font-weight:700;">+15</td><td>15</td><td>新品批量录入初始库存</td><td>陈晓橙</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="flow-bar" data-name="Flow Spec">
+    <div class="flow-title">跳转关系 · 07 库存管理与流水</div>
+    <div>支持单行手工入库/出库弹窗 + 顶部「批量录入初始库存」按门店 × SKU 填数，全部写入 stock_ledger</div>
+  </div>
+</body>
+</html>

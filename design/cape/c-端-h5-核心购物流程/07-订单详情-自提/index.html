@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<style>
+  :root {
+    --brand: #E8432E; --brand-soft: #FDEDEA; --gold: #F7B500;
+    --success: #00A870; --text: #1F2329; --text2: #4E5969; --sub: #86909C; --line: #E5E6EB; --bg: #F2F3F5;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; width: 375px; background: var(--bg); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; color: var(--text); }
+  .status-bar { height: 44px; padding: 0 20px; display: flex; align-items: center; justify-content: space-between; background: var(--brand); color: #fff; font-size: 14px; font-weight: 600; }
+  .nav-bar { height: 44px; padding: 0 14px; background: var(--brand); color: #fff; display: flex; align-items: center; justify-content: space-between; }
+  .banner { background: linear-gradient(180deg, #E8432E 0%, #F4664A 100%); color: #fff; padding: 10px 16px 30px; display: flex; align-items: center; justify-content: space-between; }
+  .main { margin-top: -18px; padding: 0 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+  .card { background: #fff; border-radius: 12px; padding: 14px; }
+  .voucher { background: #fff; border-radius: 12px; padding: 18px 16px 14px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .v-pill { font-size: 11px; font-weight: 600; color: var(--brand); background: var(--brand-soft); padding: 3px 10px; border-radius: 12px; margin-bottom: 12px; }
+  .qr { padding: 10px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 12px; }
+  .code { font-size: 24px; font-weight: 800; letter-spacing: 3px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .copy { font-size: 11px; color: var(--brand); border: 1px solid var(--brand); padding: 2px 8px; border-radius: 10px; font-weight: 600; }
+  .s-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .s-btn { height: 32px; border-radius: 8px; background: #F7F8FA; font-size: 12px; font-weight: 600; display: flex; align-items: center; justify-content: center; }
+  .foot { background: #fff; border-top: 1px solid var(--line); padding: 10px 14px 12px; display: flex; justify-content: space-between; align-items: center; }
+  .btn-s { height: 34px; padding: 0 14px; border-radius: 17px; border: 1px solid #C9CDD4; font-size: 13px; display: flex; align-items: center; }
+  .btn-r { height: 34px; padding: 0 14px; border-radius: 17px; border: 1px solid var(--brand); background: var(--brand-soft); color: var(--brand); font-size: 13px; font-weight: 600; display: flex; align-items: center; }
+  .flow-bar { background: #1D2129; color: #E5E6EB; padding: 10px 12px; font-size: 11px; line-height: 1.5; border-top: 2px solid var(--brand); }
+  .flow-title { font-weight: 700; color: #F7B500; margin-bottom: 2px; }
+</style>
+<style data-cape-tokens>
+:root {
+  --purple: #7A4BB0;
+  --warning: #F59A00;
+  --danger: #E8432E;
+  --link: #1677FF;
+  --brand-primary: #E86318;
+  --brand-dark: #C2410C;
+  --brand-light: #FFF0E3;
+  --bg-page: #FDF8F3;
+  --text-primary: #2B1B12;
+  --text-secondary: #6E5648;
+  --text-muted: #9C8476;
+  --border-line: #F1E6DC;
+  --bg-card: #FFFFFF;
+  --price-red: #EE0A24;
+  --warn-orange: #FF8917;
+  --text-2: #646566;
+  --text-3: #969799;
+  --border: #EBEDF0;
+}
+</style>
+</head>
+<body>
+  <div class="status-bar"><div>9:41</div><div>5G</div></div>
+  <div class="nav-bar"><div>&lt;</div><div style="font-size:17px;font-weight:600;">订单详情</div><div style="width:16px;"></div></div>
+  <div class="banner">
+    <div><div style="font-size:18px;font-weight:800;margin-bottom:3px;">待自提 · 请到店核销取货</div><div style="font-size:12px;opacity:0.92;">预约取货：2026-12-16 10:00 - 11:00</div></div>
+    <svg width="34" height="34" viewBox="0 0 24 24" fill="none"><path d="M4 10l2-4h12l2 4v9H4v-9z" stroke="#fff" stroke-width="1.7"/><path d="M9 19v-5h6v5" stroke="#fff" stroke-width="1.7"/></svg>
+  </div>
+
+  <div class="main">
+    <div class="voucher">
+      <div class="v-pill">待核销 · 仅限静安寺烘焙坊店员核销</div>
+      <div class="qr">
+        <svg width="132" height="132" viewBox="0 0 21 21" fill="none" shape-rendering="crispEdges">
+          <rect width="21" height="21" fill="#fff"/>
+          <rect x="0" y="0" width="7" height="7" fill="#1F2329"/><rect x="1" y="1" width="5" height="5" fill="#fff"/><rect x="2" y="2" width="3" height="3" fill="#1F2329"/>
+          <rect x="14" y="0" width="7" height="7" fill="#1F2329"/><rect x="15" y="1" width="5" height="5" fill="#fff"/><rect x="16" y="2" width="3" height="3" fill="#1F2329"/>
+          <rect x="0" y="14" width="7" height="7" fill="#1F2329"/><rect x="1" y="15" width="5" height="5" fill="#fff"/><rect x="2" y="16" width="3" height="3" fill="#1F2329"/>
+          <rect x="8" y="0" width="2" height="1" fill="#1F2329"/><rect x="11" y="0" width="2" height="2" fill="#1F2329"/>
+          <rect x="9" y="2" width="2" height="2" fill="#1F2329"/><rect x="12" y="3" width="1" height="2" fill="#1F2329"/>
+          <rect x="8" y="5" width="3" height="1" fill="#1F2329"/><rect x="0" y="8" width="2" height="2" fill="#1F2329"/>
+          <rect x="3" y="8" width="2" height="1" fill="#1F2329"/><rect x="6" y="8" width="1" height="3" fill="#1F2329"/>
+          <rect x="8" y="8" width="2" height="2" fill="#1F2329"/><rect x="11" y="8" width="3" height="1" fill="#1F2329"/>
+          <rect x="15" y="8" width="2" height="2" fill="#1F2329"/><rect x="18" y="8" width="3" height="1" fill="#1F2329"/>
+          <rect x="2" y="10" width="3" height="2" fill="#1F2329"/><rect x="9" y="11" width="2" height="2" fill="#1F2329"/>
+          <rect x="12" y="10" width="2" height="3" fill="#1F2329"/><rect x="16" y="11" width="3" height="2" fill="#1F2329"/>
+          <rect x="8" y="14" width="2" height="3" fill="#1F2329"/><rect x="13" y="14" width="3" height="2" fill="#1F2329"/>
+          <rect x="17" y="15" width="2" height="2" fill="#1F2329"/><rect x="9" y="18" width="3" height="2" fill="#1F2329"/>
+          <rect x="16" y="18" width="3" height="3" fill="#1F2329"/>
+        </svg>
+      </div>
+      <div style="font-size:11px;color:var(--sub);margin-bottom:4px;">自提核销码（出示给店员扫码或报码核销）</div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;"><div class="code">8492 6105</div><div class="copy">复制</div></div>
+      <div style="width:100%;padding-top:8px;border-top:1px dashed var(--line);font-size:11px;color:var(--sub);">核销后订单自动完成，不可重复核销</div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><strong style="font-size:15px;">橘子蛋糕 · 静安寺烘焙坊</strong><span style="font-size:12px;color:var(--brand);font-weight:600;">距您 680m</span></div>
+      <div style="font-size:12px;color:var(--text2);line-height:1.5;">上海市静安区愚园路 188 号底层商铺<br/>营业时间：09:00 - 21:30 ｜ 预留手机：138****8821</div>
+      <div class="s-btns"><div class="s-btn">电话联系门店</div><div class="s-btn">打开地图导航</div></div>
+    </div>
+
+    <div class="card" style="font-size:12px;">
+      <div style="display:flex;justify-content:space-between;padding-bottom:8px;border-bottom:1px solid var(--line);margin-bottom:8px;"><strong>核销商品明细（共 2 件）</strong><span style="color:var(--success);font-weight:600;">到店自提</span></div>
+      <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span>法式焦糖海盐千层蛋糕（6寸）×1</span><strong>¥158.00</strong></div>
+      <div style="display:flex;justify-content:space-between;margin-bottom:8px;"><span>手工发酵黄油可颂面包礼盒（6枚）×1</span><strong>¥58.00</strong></div>
+      <div style="display:flex;justify-content:space-between;padding-top:8px;border-top:1px solid var(--line);font-size:14px;font-weight:700;"><span>实付款（已优惠 ¥35）</span><span style="color:var(--brand);">¥181.00</span></div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <div style="font-size:11px;color:var(--sub);">未核销可直接原路退款</div>
+    <div style="display:flex;gap:8px;"><div class="btn-s">联系门店</div><div class="btn-r">取消并退款</div></div>
+  </div>
+  <div class="flow-bar" data-name="Flow Spec">
+    <div class="flow-title">跳转关系 · 07 订单详情（自提）</div>
+    <div>来源：05 确认订单 / 08 个人中心（待自提）｜ 店员核销 → 已完成 ｜ 未核销点击「取消并退款」→ 原路退款</div>
+  </div>
+</body>
+</html>

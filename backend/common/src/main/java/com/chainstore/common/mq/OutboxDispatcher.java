@@ -3,6 +3,7 @@ package com.chainstore.common.mq;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -25,15 +26,15 @@ public class OutboxDispatcher {
 
     private final JdbcClient jdbc;
     private final TransactionTemplate transaction;
-    private final MqSender sender;
+    private final Supplier<MqSender> senderSupplier;
     private final OutboxProperties properties;
     private final Clock clock;
 
-    public OutboxDispatcher(JdbcClient jdbc, TransactionTemplate transaction, MqSender sender,
+    public OutboxDispatcher(JdbcClient jdbc, TransactionTemplate transaction, Supplier<MqSender> senderSupplier,
             OutboxProperties properties, Clock clock) {
         this.jdbc = jdbc;
         this.transaction = transaction;
-        this.sender = sender;
+        this.senderSupplier = senderSupplier;
         this.properties = properties;
         this.clock = clock;
     }
@@ -41,9 +42,13 @@ public class OutboxDispatcher {
     /**
      * 投递一批到期消息。
      *
-     * @return 本次成功投递的条数
+     * @return 本次成功投递的条数；没有可用的消息发送端（未配置 RocketMQ）时什么都不做，返回 0
      */
     public int dispatchDue() {
+        MqSender sender = senderSupplier.get();
+        if (sender == null) {
+            return 0;
+        }
         Integer sent = transaction.execute(status -> {
             LocalDateTime now = LocalDateTime.now(clock);
             List<Row> rows = jdbc.sql("""
@@ -64,7 +69,7 @@ public class OutboxDispatcher {
                     .list();
             int count = 0;
             for (Row row : rows) {
-                if (deliver(row, now)) {
+                if (deliver(sender, row, now)) {
                     count++;
                 }
             }
@@ -73,7 +78,7 @@ public class OutboxDispatcher {
         return sent == null ? 0 : sent;
     }
 
-    private boolean deliver(Row row, LocalDateTime now) {
+    private boolean deliver(MqSender sender, Row row, LocalDateTime now) {
         try {
             sender.send(new MqMessage(row.topic(), row.tag(), row.msgKey(), row.payload()));
         } catch (RuntimeException e) {

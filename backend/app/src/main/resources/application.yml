@@ -5,6 +5,9 @@ spring:
     url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:chain_store}?useUnicode=true&characterEncoding=utf8&connectionTimeZone=Asia/Shanghai&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true&useSSL=false
     username: ${MYSQL_USER:chain_store}
     password: ${MYSQL_PASSWORD:}
+    hikari:
+      # 数据库会话时区固定为业务时区（data-model 第 0 节：应用层统一 Asia/Shanghai），不依赖 JDBC URL 参数
+      connection-init-sql: SET time_zone = '+08:00'
   data:
     redis:
       host: ${REDIS_HOST:localhost}

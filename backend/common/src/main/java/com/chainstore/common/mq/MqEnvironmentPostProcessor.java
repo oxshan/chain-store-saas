@@ -11,9 +11,13 @@ import org.springframework.core.env.MapPropertySource;
  *
  * <p>官方 starter 只要看到 {@code rocketmq.producer.endpoints} 这个键就会创建生产者，值为空时直接启动失败；
  * 所以不能在 application.yml 里写 {@code rocketmq.producer.endpoints: ${ROCKETMQ_ENDPOINTS:}}。
- * 这里改成：地址非空才定义这些键，并置 {@code chainstore.mq.enabled=true}；地址为空则完全不启用 RocketMQ
- * （本地消息表照常写入，消息停在 PENDING）。消费者类请加
+ * 这里改成：启动时读一次 {@code chainstore.mq.endpoints}，非空才定义这些键并置 {@code chainstore.mq.enabled=true}；
+ * 为空则完全不启用 RocketMQ（本地消息表照常写入，消息停在 PENDING）。消费者类请加
  * {@code @ConditionalOnProperty(name = "chainstore.mq.enabled", havingValue = "true")}。
+ *
+ * <p>只在启动时读一次，写入的是固定值：属性源里不能回调 environment（会在属性解析时自我重入）。
+ * 因此晚于本处理器注册的配置源（例如测试里的 {@code @DynamicPropertySource}）对它不生效，
+ * 那种场景直接设置 {@code rocketmq.producer.endpoints} / {@code rocketmq.push-consumer.endpoints} / {@code chainstore.mq.enabled}。
  */
 public class MqEnvironmentPostProcessor implements EnvironmentPostProcessor {
 

@@ -52,8 +52,8 @@ class SchemaAndDocsTest extends IntegrationTest {
                 "V202612152210__fulfillment_create_freight_template.sql",
                 "V202612152211__fulfillment_create_logistics_company.sql",
                 "V202612152330__member_create_member_points_ledger.sql",
-                "V202612152350__marketing_create_coupon_and_full_reduction.sql",
-                "V202612160100__product_create_catalog.sql");
+                "V202612160100__product_create_catalog.sql",
+                "V202612160200__marketing_create_coupon_and_full_reduction.sql");
     }
 
     @Test

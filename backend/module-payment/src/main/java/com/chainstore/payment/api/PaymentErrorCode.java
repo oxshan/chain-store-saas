@@ -1,0 +1,38 @@
+package com.chainstore.payment.api;
+
+import com.chainstore.common.error.ErrorCode;
+
+/** 支付模块错误码（模块号 18）。 */
+public enum PaymentErrorCode implements ErrorCode {
+
+    // 类别 0：参数 / 请求错误
+    NOTIFICATION_INVALID(180001, "支付通知验签失败"),
+    CHANNEL_REQUEST_REJECTED(180002, "支付渠道未受理该请求"),
+
+    // 类别 3：资源不存在 / 状态冲突
+    CHANNEL_ORDER_NOT_FOUND(183001, "支付单不存在"),
+    CHANNEL_REFUND_NOT_FOUND(183002, "退款单不存在"),
+    CHANNEL_ORDER_PAID(183003, "订单已支付"),
+    CHANNEL_ORDER_CLOSED(183004, "订单已关闭，请重新下单"),
+
+    // 类别 9：系统 / 第三方
+    CHANNEL_UNAVAILABLE(189001, "支付服务暂时不可用，请稍后再试");
+
+    private final int code;
+    private final String msg;
+
+    PaymentErrorCode(int code, String msg) {
+        this.code = code;
+        this.msg = msg;
+    }
+
+    @Override
+    public int code() {
+        return code;
+    }
+
+    @Override
+    public String msg() {
+        return msg;
+    }
+}

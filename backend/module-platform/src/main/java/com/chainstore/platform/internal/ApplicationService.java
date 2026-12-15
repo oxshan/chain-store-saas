@@ -30,9 +30,9 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.UUID;
 import java.util.regex.Pattern;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DuplicateKeyException;
@@ -48,7 +48,7 @@ class ApplicationService {
     private static final Map<String, String> LICENSE_TYPES = Map.of(
             "image/jpeg", "jpg", "image/png", "png", "application/pdf", "pdf");
     /** 与 {@link #licenseUploadUrl} 生成的 key 一致；提交的 key 必须是这个形状，不能指向桶里的其他文件 */
-    private static final Pattern LICENSE_KEY = Pattern.compile("license/\\d{6}/[0-9a-f]{32}\\.(jpg|png|pdf)");
+    private static final Pattern LICENSE_KEY = Pattern.compile("license/[0-9a-f]{32}/\\d{8}\\.(jpg|png|pdf)");
     private static final Duration UPLOAD_TTL = Duration.ofMinutes(10);
     private static final Duration VIEW_TTL = Duration.ofMinutes(15);
     /** 去掉了容易看错的字符（0/o、1/l/i） */
@@ -90,8 +90,11 @@ class ApplicationService {
 
     // ---------- 免登录：申请人 ----------
 
-    /** 营业执照直传地址（私有桶）。key 由后端生成。 */
-    PresignedUpload licenseUploadUrl(String contentType, String clientIp) {
+    /**
+     * 营业执照直传地址（私有桶）。key 由后端生成，以 128 位随机数开头，猜不到也不会重名。
+     * 文件大小参与签名：上传的内容必须正好是声明的大小（上限 10MB，由请求校验），否则对象存储拒绝。
+     */
+    PresignedUpload licenseUploadUrl(String contentType, long size, String clientIp) {
         String extension = LICENSE_TYPES.get(contentType);
         if (extension == null) {
             throw new BizException(PlatformErrorCode.LICENSE_FILE_TYPE_INVALID);
@@ -104,9 +107,11 @@ class ApplicationService {
         if (!limiter.tryAcquire("plat:apply:upload:" + clientIp, 300, Duration.ofHours(1))) {
             throw new BizException(PlatformErrorCode.TOO_MANY_REQUESTS);
         }
-        String key = "license/" + LocalDateTime.now(clock).format(DateTimeFormatter.ofPattern("yyyyMM")) + "/"
-                + UUID.randomUUID().toString().replace("-", "") + "." + extension;
-        return objectStorage.presignUpload(ObjectStorage.Bucket.PRIVATE, key, contentType, UPLOAD_TTL);
+        byte[] prefix = new byte[16];
+        random.nextBytes(prefix);
+        String key = "license/" + HexFormat.of().formatHex(prefix) + "/"
+                + LocalDateTime.now(clock).format(DateTimeFormatter.ofPattern("yyyyMMdd")) + "." + extension;
+        return objectStorage.presignUpload(ObjectStorage.Bucket.PRIVATE, key, contentType, size, UPLOAD_TTL);
     }
 
     /**

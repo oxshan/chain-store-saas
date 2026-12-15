@@ -36,10 +36,10 @@ class MallApplicationController {
         return ApiResponse.ok(service.submit(request));
     }
 
-    @Operation(summary = "取营业执照的直传地址", description = "用 PUT 上传到返回的 url，并带上相同的 Content-Type；成功后把 key 作为 licenseFileKey 提交")
+    @Operation(summary = "取营业执照的直传地址", description = "用 PUT 上传到返回的 url，并带上相同的 Content-Type，文件大小必须与声明的 size 相同（上限 10MB）；成功后把 key 作为 licenseFileKey 提交")
     @PostMapping("/license-upload-url")
     ApiResponse<PresignedUpload> licenseUploadUrl(@Valid @RequestBody LicenseUploadRequest request, HttpServletRequest http) {
-        return ApiResponse.ok(service.licenseUploadUrl(request.contentType(), http.getRemoteAddr()));
+        return ApiResponse.ok(service.licenseUploadUrl(request.contentType(), request.size(), http.getRemoteAddr()));
     }
 
     @Operation(summary = "凭手机号查询审核进度", description = "返回该手机号最近一次申请的状态与驳回原因")

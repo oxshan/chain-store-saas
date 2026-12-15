@@ -4,6 +4,7 @@ import com.chainstore.common.error.BizException;
 import com.chainstore.common.error.CommonErrorCode;
 import com.chainstore.common.security.LoginUser;
 import com.chainstore.common.security.Realm;
+import com.chainstore.platform.api.MerchantStatus;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Map;
@@ -16,10 +17,11 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.HandlerMapping;
 
 /**
- * 访问时校验商户是否可用（issue #1：停用商户 token 全部失效、C 端返回"店铺暂停营业"；套餐过期同样处理）。
+ * 访问时校验商户是否可用（issue #1）。
  *
  * <ul>
- *   <li>商户后台（带商户 token 的请求）：商户不存在、已停用、套餐到期，或 token 是停用前签发的 → 401；</li>
+ *   <li>商户后台（带商户 token 的请求）：商户不存在、被管理员停用，或 token 是停用前签发的 → 401。
+ *       套餐到期<b>不</b>拦：仍可登录，由店铺设置接口的 {@code planExpired} 提示续期；</li>
  *   <li>C 端带 {@code {shopCode}} 的接口：店铺不存在 → {@code 113001}；已停用或套餐到期 → {@code 111001 店铺暂停营业}。</li>
  * </ul>
  */
@@ -44,7 +46,9 @@ class MerchantAccessInterceptor implements HandlerInterceptor {
         LoginUser user = LoginUser.current().orElse(null);
         if (user != null && user.realm() == Realm.MERCHANT) {
             Merchant merchant = merchants.findById(user.merchantId());
-            if (merchant == null || !merchants.isAvailable(merchant) || tokenGuard.isRevoked(merchant.getId(), issuedAt())) {
+            // 只有管理员停用才挡住商户后台；套餐到期的商户仍可登录查看并联系平台续期
+            if (merchant == null || merchant.getStatus() != MerchantStatus.ACTIVE
+                    || tokenGuard.isRevoked(merchant.getId(), issuedAt())) {
                 throw new BizException(CommonErrorCode.UNAUTHORIZED);
             }
             return true;

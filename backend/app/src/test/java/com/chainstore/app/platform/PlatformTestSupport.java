@@ -71,7 +71,7 @@ abstract class PlatformTestSupport extends IntegrationTest {
     /** 取一个营业执照直传地址，返回其中的 key（测试环境的对象存储只做本地签名，不真的上传）。 */
     String licenseKey() throws Exception {
         return data(mvc.perform(jsonBody(post("/api/mall/v1/merchant-applications/license-upload-url"),
-                "{\"contentType\":\"image/jpeg\"}"))).get("key").asString();
+                "{\"contentType\":\"image/jpeg\",\"size\":204800}"))).get("key").asString();
     }
 
     long submitApplication(String phone, String shopName, String mode) throws Exception {

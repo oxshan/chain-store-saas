@@ -16,21 +16,18 @@ import com.chainstore.platform.api.MerchantStatus;
 import com.chainstore.platform.api.PlanLimits;
 import com.chainstore.platform.api.ShopDirectory;
 import com.chainstore.platform.api.ShopRef;
-import com.chainstore.platform.internal.MerchantService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import tools.jackson.databind.JsonNode;
 
-/** 商户列表 / 详情、停用、恢复、改套餐、套餐到期；以及这些状态对商户后台和 C 端的影响。 */
+/** 商户列表 / 详情、停用、恢复、改套餐、套餐到期；以及这些状态对商户后台和 C 端的影响。到期不改状态，可用性实时计算。 */
 class MerchantLifecycleTest extends PlatformTestSupport {
 
     private static final String MERCHANTS = "/api/platform/v1/merchants";
 
     @Autowired
     MerchantApi merchantApi;
-    @Autowired
-    MerchantService merchantService;
     @Autowired
     ShopDirectory shops;
 
@@ -128,39 +125,62 @@ class MerchantLifecycleTest extends PlatformTestSupport {
     }
 
     @Test
-    void expiredPlanClosesTheMerchantImmediatelyAndTheDailyJobSuspendsIt() throws Exception {
+    void expiredPlanClosesTheShopButNotTheBackofficeAndRenewalReopensItAtOnce() throws Exception {
         Opened m = open("到期的店", "SINGLE");
-        Opened other = open("没到期的店", "SINGLE");
         String token = ownerToken(m.id());
         jdbc.sql("UPDATE plat_merchant SET plan_expire_at = NOW(3) - INTERVAL 1 SECOND WHERE id = ?").param(m.id()).update();
 
-        // 访问时校验：任务还没跑，状态仍是 ACTIVE，但已经不可用
-        assertThat(jdbc.sql("SELECT status FROM plat_merchant WHERE id = ?").param(m.id()).query(String.class).single()).isEqualTo("ACTIVE");
-        expectBackofficeRejected(token);
+        // C 端暂停营业
         expectShopClosed(m.shopCode());
-        asPlatform(get(MERCHANTS + "/" + m.id())).andExpect(jsonPath("$.data.planExpired").value(true));
-
-        // 每日任务（测试里手动触发）
-        merchantService.suspendExpired();
+        // 商户后台仍可登录查看，设置接口告诉前端要提示续期
+        mvc.perform(get("/api/merchant/v1/settings").header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.planExpired").value(true))
+                .andExpect(jsonPath("$.data.planExpireAt").value(org.hamcrest.Matchers.endsWith("+08:00")))
+                .andExpect(jsonPath("$.data.planName").value(org.hamcrest.Matchers.startsWith("生命周期版")));
+        // 到期不改状态、不记审计：平台看到的是「正常 + 已到期」
         asPlatform(get(MERCHANTS + "/" + m.id()))
-                .andExpect(jsonPath("$.data.status").value("SUSPENDED"))
-                .andExpect(jsonPath("$.data.auditLogs[0].action").value("MERCHANT_PLAN_EXPIRED"))
-                .andExpect(jsonPath("$.data.auditLogs[0].actorType").value("SYSTEM"))
-                .andExpect(jsonPath("$.data.auditLogs[0].actorId").value(org.hamcrest.Matchers.nullValue()));
-        asPlatform(get(MERCHANTS + "/" + other.id())).andExpect(jsonPath("$.data.status").value("ACTIVE"));
-        // 再跑一次不会重复处理
-        merchantService.suspendExpired();
-        assertThat(auditActions(m.id())).containsExactly("MERCHANT_PLAN_EXPIRED");
+                .andExpect(jsonPath("$.data.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.data.planExpired").value(true))
+                .andExpect(jsonPath("$.data.auditLogs[0].action").value("APPLICATION_APPROVE"));
+        assertThat(merchantApi.find(m.id())).get().extracting(MerchantInfo::available, MerchantInfo::status)
+                .containsExactly(false, MerchantStatus.ACTIVE);
+        assertThat(auditActions(m.id())).isEmpty();
 
-        // 套餐还过期着，不能直接恢复；续期后再恢复
-        asPlatform(post(MERCHANTS + "/" + m.id() + "/resume")).andExpect(jsonPath("$.code").value(112006));
+        // 续期后立即恢复，不需要平台再点「恢复」；到期前签发的 token 也继续有效
         asPlatform(jsonBody(put(MERCHANTS + "/" + m.id() + "/plan"),
                 "{\"planId\":\"%d\",\"planExpireAt\":\"%s\"}".formatted(m.planId(), oneYearLater())))
-                .andExpect(jsonPath("$.data.planExpired").value(false)).andExpect(jsonPath("$.data.status").value("SUSPENDED"));
-        expectShopClosed(m.shopCode());
-        asPlatform(post(MERCHANTS + "/" + m.id() + "/resume")).andExpect(jsonPath("$.data.status").value("ACTIVE"));
+                .andExpect(jsonPath("$.data.planExpired").value(false)).andExpect(jsonPath("$.data.status").value("ACTIVE"));
         expectShopOpen(m.shopCode());
-        assertThat(auditActions(m.id())).containsExactly("MERCHANT_PLAN_EXPIRED", "MERCHANT_CHANGE_PLAN", "MERCHANT_RESUME");
+        mvc.perform(get("/api/merchant/v1/settings").header("Authorization", token))
+                .andExpect(jsonPath("$.code").value(0)).andExpect(jsonPath("$.data.planExpired").value(false));
+        assertThat(auditActions(m.id())).containsExactly("MERCHANT_CHANGE_PLAN");
+    }
+
+    @Test
+    void adminSuspensionAndPlanExpiryAreIndependent() throws Exception {
+        Opened m = open("又停用又到期的店", "SINGLE");
+        String token = ownerToken(m.id());
+        asPlatform(post(MERCHANTS + "/" + m.id() + "/suspend")).andExpect(jsonPath("$.code").value(0));
+        jdbc.sql("UPDATE plat_merchant SET plan_expire_at = NOW(3) - INTERVAL 1 SECOND WHERE id = ?").param(m.id()).update();
+
+        // 管理员停用：后台和 C 端都不可用
+        expectBackofficeRejected(token);
+        expectShopClosed(m.shopCode());
+
+        // 续期不会解除管理员的停用
+        asPlatform(jsonBody(put(MERCHANTS + "/" + m.id() + "/plan"),
+                "{\"planId\":\"%d\",\"planExpireAt\":\"%s\"}".formatted(m.planId(), oneYearLater())))
+                .andExpect(jsonPath("$.data.status").value("SUSPENDED"));
+        expectShopClosed(m.shopCode());
+
+        // 恢复不看套餐是否到期：再次到期的商户恢复后，后台能进、C 端仍暂停营业
+        jdbc.sql("UPDATE plat_merchant SET plan_expire_at = NOW(3) - INTERVAL 1 SECOND WHERE id = ?").param(m.id()).update();
+        asPlatform(post(MERCHANTS + "/" + m.id() + "/resume"))
+                .andExpect(jsonPath("$.code").value(0)).andExpect(jsonPath("$.data.status").value("ACTIVE"));
+        Thread.sleep(1100); // 停用前签发的 token 已失效，等到下一秒再"重新登录"
+        expectBackofficeUsable(ownerToken(m.id()));
+        expectShopClosed(m.shopCode());
     }
 
     @Test

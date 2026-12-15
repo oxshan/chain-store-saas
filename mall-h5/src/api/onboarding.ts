@@ -43,6 +43,8 @@ interface PresignedUpload {
   key: string
   url: string
   contentType: string
+  /** 签名里写死的大小：上传的内容必须正好是这么多字节（浏览器自动带 Content-Length） */
+  contentLength: number
   expiresInSeconds: number
 }
 
@@ -68,7 +70,7 @@ export const onboardingApi = {
    * @throws ApiError 文件服务未配置时 code 为 {@link STORAGE_UNAVAILABLE}
    */
   async uploadLicense(file: File): Promise<string> {
-    const upload = await http.post<PresignedUpload>('/license-upload-url', { contentType: file.type }, { silent: true })
+    const upload = await http.post<PresignedUpload>('/license-upload-url', { contentType: file.type, size: file.size }, { silent: true })
     const response = await fetch(upload.url, { method: 'PUT', headers: { 'Content-Type': upload.contentType }, body: file })
     if (!response.ok) {
       throw new ApiError(-1, '营业执照上传失败，请重试', response.status, null, null)

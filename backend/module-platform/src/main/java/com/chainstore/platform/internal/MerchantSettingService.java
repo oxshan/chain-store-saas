@@ -19,20 +19,25 @@ class MerchantSettingService {
     private final MerchantMapper merchants;
     private final MerchantSettingMapper settings;
     private final MerchantDirectory directory;
+    private final PlanMapper plans;
 
-    MerchantSettingService(MerchantMapper merchants, MerchantSettingMapper settings, MerchantDirectory directory) {
+    MerchantSettingService(MerchantMapper merchants, MerchantSettingMapper settings, MerchantDirectory directory,
+            PlanMapper plans) {
         this.merchants = merchants;
         this.settings = settings;
         this.directory = directory;
+        this.plans = plans;
     }
 
     SettingsView get() {
         long merchantId = MerchantContext.require();
         Merchant m = directory.requireById(merchantId);
         MerchantSetting s = directory.settingOf(merchantId);
+        Plan plan = m.getPlanId() == null ? null : plans.selectById(m.getPlanId());
         return new SettingsView(m.getName(), m.getShopCode(), m.getBusinessMode(), m.getInventoryMode(),
                 Boolean.TRUE.equals(m.getInventoryModeLocked()), Boolean.TRUE.equals(m.getExpressEnabled()),
-                Boolean.TRUE.equals(m.getPickupEnabled()), s.getUnpaidCancelMinutes(), s.getAutoConfirmDays(),
+                Boolean.TRUE.equals(m.getPickupEnabled()), plan == null ? null : plan.getName(), m.getPlanExpireAt(),
+                directory.isPlanExpired(m), s.getUnpaidCancelMinutes(), s.getAutoConfirmDays(),
                 s.getPointsEarnPerYuan(), s.getPointsPerYuan(), s.getPointsMaxDeductRatio(), s.getAfterSaleDays(),
                 s.getPickupOverdueDays(), s.getSignedAutoConfirmDays());
     }

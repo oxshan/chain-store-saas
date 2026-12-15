@@ -6,11 +6,12 @@ import { platformApi, type AuditLog, type MerchantDetail, type PlanAssignment } 
 import {
   BUSINESS_MODE_LABEL,
   INVENTORY_MODE_LABEL,
-  MERCHANT_STATUS_LABEL,
   auditActionLabel,
   auditDetailText,
   formatDate,
   formatDateTime,
+  merchantStateLabel,
+  merchantStateType,
 } from '@/utils/format'
 import ChangePlanDialog from './ChangePlanDialog.vue'
 
@@ -105,6 +106,14 @@ watch(() => props.id, load)
     </div>
 
     <template v-if="detail">
+      <el-alert
+        v-if="detail.planExpired && detail.status === 'ACTIVE'"
+        class="expired-alert"
+        type="warning"
+        :closable="false"
+        show-icon
+        title="套餐已到期：C 端商城暂停营业，商户后台仍可登录。续期后立即恢复，不需要再点「恢复商户」。"
+      />
       <el-row :gutter="16">
         <el-col :span="14">
           <el-card shadow="never" class="card">
@@ -117,9 +126,7 @@ watch(() => props.id, load)
                 }}{{ detail.inventoryModeLocked ? '（已锁定）' : '（未设置）' }}
               </el-descriptions-item>
               <el-descriptions-item label="当前状态">
-                <el-tag :type="detail.status === 'ACTIVE' ? 'success' : 'danger'" size="small" disable-transitions>
-                  {{ MERCHANT_STATUS_LABEL[detail.status] }}
-                </el-tag>
+                <el-tag :type="merchantStateType(detail)" size="small" disable-transitions>{{ merchantStateLabel(detail) }}</el-tag>
               </el-descriptions-item>
               <el-descriptions-item label="微信子商户号">{{ detail.wxSubMchid ?? '—' }}（模拟分配）</el-descriptions-item>
               <el-descriptions-item label="当前套餐与有效期">
@@ -236,6 +243,9 @@ watch(() => props.id, load)
 .over {
   color: #d9730d;
   font-weight: 600;
+}
+.expired-alert {
+  margin-bottom: 16px;
 }
 .over-alert {
   margin-top: 16px;

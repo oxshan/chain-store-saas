@@ -7,6 +7,7 @@ import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Configuration;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
+import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequest;
 
 /** 用 AWS SDK v2 的预签名器对接 S3 兼容存储。预签名是本地计算，不发网络请求。 */
 public class S3ObjectStorage implements ObjectStorage, AutoCloseable {
@@ -32,12 +33,18 @@ public class S3ObjectStorage implements ObjectStorage, AutoCloseable {
     }
 
     @Override
-    public PresignedUpload presignUpload(Bucket bucket, String key, String contentType, Duration ttl) {
-        String url = presigner.presignPutObject(presign -> presign
+    public PresignedUpload presignUpload(Bucket bucket, String key, String contentType, long contentLength, Duration ttl) {
+        if (contentLength <= 0) {
+            throw new IllegalArgumentException("contentLength 必须大于 0");
+        }
+        PresignedPutObjectRequest presigned = presigner.presignPutObject(presign -> presign
                 .signatureDuration(ttl)
-                .putObjectRequest(put -> put.bucket(nameOf(bucket)).key(key).contentType(contentType)))
-                .url().toString();
-        return new PresignedUpload(key, url, contentType, (int) ttl.toSeconds());
+                .putObjectRequest(put -> put.bucket(nameOf(bucket)).key(key).contentType(contentType).contentLength(contentLength)));
+        // 大小限制靠 content-length 进签名来保证；万一 SDK 行为变了没签上，宁可启动后第一次调用就报错
+        if (!presigned.signedHeaders().containsKey("content-length") || !presigned.signedHeaders().containsKey("content-type")) {
+            throw new IllegalStateException("预签名没有包含 content-length / content-type，无法限制上传的大小和类型");
+        }
+        return new PresignedUpload(key, presigned.url().toString(), contentType, contentLength, (int) ttl.toSeconds());
     }
 
     @Override

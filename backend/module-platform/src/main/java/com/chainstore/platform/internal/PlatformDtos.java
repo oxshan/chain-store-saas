@@ -4,6 +4,7 @@ import com.chainstore.common.web.PageQuery;
 import com.chainstore.platform.api.BusinessMode;
 import com.chainstore.platform.api.InventoryMode;
 import com.chainstore.platform.api.MerchantStatus;
+import com.fasterxml.jackson.annotation.JsonFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -96,7 +97,10 @@ public final class PlatformDtos {
 
     public record LicenseUploadRequest(
             @Schema(description = "文件类型：image/jpeg、image/png、application/pdf") @NotBlank(message = "不能为空")
-            @Size(max = 64, message = "最长 64 个字符") String contentType) {
+            @Size(max = 64, message = "最长 64 个字符") String contentType,
+            @Schema(description = "文件大小（字节），最大 10MB；上传的文件必须正好是这个大小") @NotNull(message = "不能为空")
+            @Min(value = 1, message = "文件不能为空") @Max(value = 10 * 1024 * 1024, message = "文件不能超过 10MB")
+            @JsonFormat(shape = JsonFormat.Shape.NUMBER) Long size) {
     }
 
     public record StatusQueryRequest(
@@ -233,7 +237,7 @@ public final class PlatformDtos {
      * 平台操作记录。
      *
      * @param action 动作：APPLICATION_APPROVE、APPLICATION_REJECT、APPLICATION_RESUBMIT、MERCHANT_SUSPEND、MERCHANT_RESUME、
-     *               MERCHANT_CHANGE_PLAN、MERCHANT_PLAN_EXPIRED
+     *               MERCHANT_CHANGE_PLAN
      * @param detail 变更详情（JSON 文本）
      */
     public record AuditLogView(Long id, String actorType, Long actorId, String actorName, String action, String detail,
@@ -256,9 +260,14 @@ public final class PlatformDtos {
 
     // ---------- 商户设置（商户后台） ----------
 
-    /** 店铺设置：履约方式开关、库存模式（只能设置一次）和 plat_merchant_setting 的各项配置。 */
+    /**
+     * 店铺设置：履约方式开关、库存模式（只能设置一次）和 plat_merchant_setting 的各项配置。
+     *
+     * @param planExpired 套餐是否已到期：到期后 C 端暂停营业，商户后台顶部提示「套餐已到期，请联系平台续期」
+     */
     public record SettingsView(String name, String shopCode, BusinessMode businessMode, InventoryMode inventoryMode,
-            boolean inventoryModeLocked, boolean expressEnabled, boolean pickupEnabled, Integer unpaidCancelMinutes,
+            boolean inventoryModeLocked, boolean expressEnabled, boolean pickupEnabled, String planName,
+            LocalDateTime planExpireAt, boolean planExpired, Integer unpaidCancelMinutes,
             Integer autoConfirmDays, Integer pointsEarnPerYuan, Integer pointsPerYuan, Integer pointsMaxDeductRatio,
             Integer afterSaleDays, Integer pickupOverdueDays, Integer signedAutoConfirmDays) {
     }

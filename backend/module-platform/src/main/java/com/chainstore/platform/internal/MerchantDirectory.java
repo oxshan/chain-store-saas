@@ -49,7 +49,7 @@ class MerchantDirectory implements MerchantApi {
         return merchant.getPlanExpireAt() != null && !merchant.getPlanExpireAt().isAfter(LocalDateTime.now(clock));
     }
 
-    /** 可用 = 状态正常且套餐未到期（每日任务会把到期商户置为停用，这里的实时判断覆盖任务执行前的空档）。 */
+    /** C 端是否可用 = 状态正常且套餐未到期。实时计算：到期不改状态，续期后立即恢复。 */
     boolean isAvailable(Merchant merchant) {
         return merchant.getStatus() == MerchantStatus.ACTIVE && !isPlanExpired(merchant);
     }

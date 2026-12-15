@@ -2,10 +2,6 @@ chainstore:
   outbox:
     # 测试里手动调用投递器，不启动定时扫描
     enabled: false
-  platform:
-    # 测试里手动调用到期处理，不启动定时任务
-    plan-expiry-job:
-      enabled: false
   storage:
     # 预签名是本地计算，测试用假的密钥即可
     endpoint: https://s3.test.invalid

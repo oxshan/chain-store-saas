@@ -29,13 +29,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
 
-/** 平台后台的商户管理：列表、详情、停用、恢复、改套餐，以及套餐到期的每日处理。 */
+/**
+ * 平台后台的商户管理：列表、详情、停用、恢复、改套餐。
+ *
+ * <p>「管理员停用」和「套餐到期」是两回事：停用改 {@code status}；到期不改状态，可用性按
+ * {@code status = ACTIVE 且 plan_expire_at > 现在} 实时计算，续期后立即恢复（见 {@link MerchantDirectory}）。
+ */
 @Service
-public class MerchantService {
+class MerchantService {
 
     static final String TARGET_MERCHANT = "MERCHANT";
     private static final Map<String, String> SORT_COLUMNS = Map.of(
@@ -48,12 +51,10 @@ public class MerchantService {
     private final StoreLocationApi storeLocations;
     private final MerchantTokenGuard tokenGuard;
     private final AuditLogger audit;
-    private final TransactionTemplate transactions;
     private final Clock clock;
 
     MerchantService(MerchantMapper merchants, MerchantDirectory directory, PlanService plans, PlatAdminMapper admins,
-            StoreLocationApi storeLocations, MerchantTokenGuard tokenGuard, AuditLogger audit,
-            PlatformTransactionManager transactionManager, Clock clock) {
+            StoreLocationApi storeLocations, MerchantTokenGuard tokenGuard, AuditLogger audit, Clock clock) {
         this.merchants = merchants;
         this.directory = directory;
         this.plans = plans;
@@ -61,7 +62,6 @@ public class MerchantService {
         this.storeLocations = storeLocations;
         this.tokenGuard = tokenGuard;
         this.audit = audit;
-        this.transactions = new TransactionTemplate(transactionManager);
         this.clock = clock;
     }
 
@@ -105,13 +105,9 @@ public class MerchantService {
         audit.record("MERCHANT_SUSPEND", TARGET_MERCHANT, id, detail);
     }
 
-    /** 恢复：套餐已到期的要先续期（改套餐）。 */
+    /** 恢复管理员停用的商户。套餐是否到期是另一回事：到期的商户恢复后 C 端仍暂停营业，续期后立即可用。 */
     @Transactional
     void resume(long id) {
-        Merchant merchant = directory.requireById(id);
-        if (directory.isPlanExpired(merchant)) {
-            throw new BizException(PlatformErrorCode.PLAN_EXPIRED);
-        }
         changeStatus(id, MerchantStatus.SUSPENDED, MerchantStatus.ACTIVE);
         audit.record("MERCHANT_RESUME", TARGET_MERCHANT, id, null);
     }
@@ -142,42 +138,6 @@ public class MerchantService {
         detail.put("toMaxStores", target.getMaxStores());
         detail.put("toMaxProducts", target.getMaxProducts());
         audit.record("MERCHANT_CHANGE_PLAN", TARGET_MERCHANT, id, detail);
-    }
-
-    /**
-     * 每日任务：把套餐已到期且仍为正常状态的商户置为停用。
-     *
-     * @return 本次停用的商户数
-     */
-    public int suspendExpired() {
-        LocalDateTime now = LocalDateTime.now(clock);
-        List<Merchant> expired = merchants.selectList(Wrappers.<Merchant>lambdaQuery()
-                .select(Merchant::getId, Merchant::getPlanExpireAt)
-                .eq(Merchant::getStatus, MerchantStatus.ACTIVE)
-                .le(Merchant::getPlanExpireAt, now));
-        int suspended = 0;
-        for (Merchant merchant : expired) {
-            // 一个商户一个事务，某个商户失败不影响其他商户
-            if (Boolean.TRUE.equals(transactions.execute(status -> suspendIfExpired(merchant.getId(), now)))) {
-                suspended++;
-            }
-        }
-        return suspended;
-    }
-
-    /** 条件更新保证刚被续期或已被停用的商户不受影响。 */
-    private boolean suspendIfExpired(long id, LocalDateTime now) {
-        int updated = merchants.update(new Merchant(), Wrappers.<Merchant>lambdaUpdate()
-                .set(Merchant::getStatus, MerchantStatus.SUSPENDED)
-                .eq(Merchant::getId, id)
-                .eq(Merchant::getStatus, MerchantStatus.ACTIVE)
-                .le(Merchant::getPlanExpireAt, now));
-        if (updated == 0) {
-            return false;
-        }
-        tokenGuard.revokeIssuedUntil(id, clock.instant());
-        audit.record("MERCHANT_PLAN_EXPIRED", TARGET_MERCHANT, id, Map.of("checkedAt", now.toString()));
-        return true;
     }
 
     private void changeStatus(long id, MerchantStatus from, MerchantStatus to) {

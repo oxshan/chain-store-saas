@@ -10,7 +10,7 @@ import {
   type Plan,
   type PlanAssignment,
 } from '@/api/platform'
-import { BUSINESS_MODE_LABEL, INVENTORY_MODE_LABEL, MERCHANT_STATUS_LABEL, formatDate } from '@/utils/format'
+import { BUSINESS_MODE_LABEL, INVENTORY_MODE_LABEL, formatDate, merchantStateLabel, merchantStateType } from '@/utils/format'
 import ChangePlanDialog from './ChangePlanDialog.vue'
 
 const query = reactive({ keyword: '', status: '' as MerchantStatus | '', planId: '', pageNo: 1, pageSize: 20 })
@@ -146,9 +146,7 @@ onMounted(async () => {
       </el-table-column>
       <el-table-column label="状态" width="100">
         <template #default="{ row }">
-          <el-tag :type="row.status === 'ACTIVE' ? 'success' : 'danger'" size="small" disable-transitions>
-            {{ MERCHANT_STATUS_LABEL[row.status as MerchantStatus] }}
-          </el-tag>
+          <el-tag :type="merchantStateType(row)" size="small" disable-transitions>{{ merchantStateLabel(row) }}</el-tag>
         </template>
       </el-table-column>
       <el-table-column label="操作" width="200" fixed="right">

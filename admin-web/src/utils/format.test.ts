@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { auditActionLabel, auditDetailText, dateAfterYears, defaultExpireDate, endOfDay, formatDate, formatDateTime, maskPhone, today } from './format'
+import {
+  auditActionLabel,
+  auditDetailText,
+  dateAfterYears,
+  defaultExpireDate,
+  endOfDay,
+  merchantStateLabel,
+  merchantStateType,
+  planExpiredNotice,
+ formatDate, formatDateTime, maskPhone, today } from './format'
 
 describe('格式化', () => {
   it('时间按业务时区的字面值展示，空值显示占位符', () => {
@@ -42,6 +51,16 @@ describe('格式化', () => {
     expect(defaultExpireDate('2028-03-01T23:59:59+08:00', now)).toBe('2028-03-01')
   })
 
+  it('商户状态：停用优先于到期；到期但没停用显示「已到期」', () => {
+    expect(merchantStateLabel({ status: 'ACTIVE', planExpired: false })).toBe('正常')
+    expect(merchantStateLabel({ status: 'ACTIVE', planExpired: true })).toBe('已到期')
+    expect(merchantStateLabel({ status: 'SUSPENDED', planExpired: false })).toBe('已停用')
+    expect(merchantStateLabel({ status: 'SUSPENDED', planExpired: true })).toBe('已停用')
+    expect(merchantStateType({ status: 'ACTIVE', planExpired: true })).toBe('warning')
+    expect(merchantStateType({ status: 'SUSPENDED', planExpired: true })).toBe('danger')
+    expect(merchantStateType({ status: 'ACTIVE', planExpired: false })).toBe('success')
+  })
+
   it('审计动作有中文名，未知动作显示原值', () => {
     expect(auditActionLabel('MERCHANT_SUSPEND')).toBe('停用商户')
     expect(auditActionLabel('SOMETHING_NEW')).toBe('SOMETHING_NEW')
@@ -66,5 +85,23 @@ describe('格式化', () => {
     expect(auditDetailText('MERCHANT_RESUME', null)).toBe('')
     // detail 不是合法 JSON 时原样显示，不报错
     expect(auditDetailText('MERCHANT_SUSPEND', 'not json')).toBe('not json')
+  })
+})
+
+describe('套餐到期提示', () => {
+  it('没到期不提示', () => {
+    expect(planExpiredNotice({ planExpired: false, planExpireAt: '2027-12-15T23:59:59+08:00', planName: '连锁标准版' })).toBe('')
+  })
+
+  it('到期后提示套餐名、到期日和续期', () => {
+    expect(planExpiredNotice({ planExpired: true, planExpireAt: '2026-12-01T23:59:59+08:00', planName: '单店基础版' })).toBe(
+      '套餐「单店基础版」已于 2026-12-01 到期，商城已暂停营业，请联系平台续期。续期后立即恢复。',
+    )
+  })
+
+  it('套餐名或到期日缺失时提示仍然通顺', () => {
+    expect(planExpiredNotice({ planExpired: true, planExpireAt: null, planName: null })).toBe(
+      '套餐已到期，商城已暂停营业，请联系平台续期。续期后立即恢复。',
+    )
   })
 })

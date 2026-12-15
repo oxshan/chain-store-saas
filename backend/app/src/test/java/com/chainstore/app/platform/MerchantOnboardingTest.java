@@ -212,20 +212,39 @@ class MerchantOnboardingTest extends PlatformTestSupport {
     @Test
     void licenseFileMustBeAKeyIssuedByTheUploadEndpoint() throws Exception {
         // 没传、或者指向桶里别的文件，都不接受
-        for (String key : new String[] {null, "license/../other/secret.pdf", "public/abc.jpg", "license/202612/abc.exe"}) {
+        for (String key : new String[] {null, "license/../other/secret.pdf", "public/abc.jpg", "license/202612/abc.exe",
+            "license/" + "0".repeat(32) + "/20261215.exe", "license/" + "g".repeat(32) + "/20261215.pdf",
+            "license/" + "0".repeat(32) + "/../../product/1.pdf"}) {
             mvc.perform(jsonBody(post("/api/mall/v1/merchant-applications"), applicationJson(randomPhone(), "店", "SINGLE", key)))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(112008));
         }
 
         JsonNode upload = data(mvc.perform(jsonBody(post("/api/mall/v1/merchant-applications/license-upload-url"),
-                "{\"contentType\":\"application/pdf\"}")));
-        assertThat(upload.get("key").asString()).matches("license/\\d{6}/[0-9a-f]{32}\\.pdf");
+                "{\"contentType\":\"application/pdf\",\"size\":10485760}")));
+        // key 以 128 位随机数开头：猜不到别人的文件，两次申请也不会重名
+        assertThat(upload.get("key").asString()).matches("license/[0-9a-f]{32}/\\d{8}\\.pdf");
+        assertThat(licenseKey()).isNotEqualTo(licenseKey());
         assertThat(upload.get("url").asString()).startsWith("https://s3.test.invalid/test-private/license/")
-                .contains("X-Amz-Signature=").doesNotContain("test-secret-key");
+                .contains("X-Amz-Signature=").doesNotContain("test-secret-key")
+                // 文件类型和大小都签进去了：换类型、换大小上传会被对象存储拒绝
+                .contains("content-length").contains("content-type");
         assertThat(upload.get("contentType").asString()).isEqualTo("application/pdf");
+        assertThat(upload.get("contentLength").asLong()).isEqualTo(10485760L);
+        assertThat(upload.get("contentLength").isNumber()).isTrue();
         assertThat(upload.get("expiresInSeconds").asInt()).isEqualTo(600);
 
-        mvc.perform(jsonBody(post("/api/mall/v1/merchant-applications/license-upload-url"), "{\"contentType\":\"text/html\"}"))
+        // 大小上限 10MB，超过、为 0、没传都不给签名
+        for (String size : new String[] {"10485761", "0", "-1", "null"}) {
+            mvc.perform(jsonBody(post("/api/mall/v1/merchant-applications/license-upload-url"),
+                            "{\"contentType\":\"application/pdf\",\"size\":" + size + "}"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(100001))
+                    .andExpect(jsonPath("$.data.errors[0].field").value("size"));
+        }
+        mvc.perform(jsonBody(post("/api/mall/v1/merchant-applications/license-upload-url"),
+                        "{\"contentType\":\"application/pdf\",\"size\":10485761}"))
+                .andExpect(jsonPath("$.data.errors[0].message").value("文件不能超过 10MB"));
+
+        mvc.perform(jsonBody(post("/api/mall/v1/merchant-applications/license-upload-url"), "{\"contentType\":\"text/html\",\"size\":100}"))
                 .andExpect(jsonPath("$.code").value(112009));
     }
 

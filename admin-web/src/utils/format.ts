@@ -48,7 +48,23 @@ export function today(now: Date = new Date()): string {
 export const BUSINESS_MODE_LABEL = { SINGLE: '单店', CHAIN: '连锁' } as const
 export const INVENTORY_MODE_LABEL = { SHARED: '共享库存', PER_STORE: '独立库存' } as const
 export const APPLICATION_STATUS_LABEL = { PENDING: '待审核', APPROVED: '已通过', REJECTED: '已驳回' } as const
-export const MERCHANT_STATUS_LABEL = { ACTIVE: '正常', SUSPENDED: '已停用' } as const
+
+/**
+ * 商户在平台后台显示的状态。「管理员停用」和「套餐到期」是两回事：到期不改 status，C 端暂停营业但商户后台仍可登录。
+ */
+export function merchantStateLabel(m: { status: 'ACTIVE' | 'SUSPENDED'; planExpired: boolean }): string {
+  if (m.status === 'SUSPENDED') {
+    return '已停用'
+  }
+  return m.planExpired ? '已到期' : '正常'
+}
+
+export function merchantStateType(m: { status: 'ACTIVE' | 'SUSPENDED'; planExpired: boolean }): 'success' | 'warning' | 'danger' {
+  if (m.status === 'SUSPENDED') {
+    return 'danger'
+  }
+  return m.planExpired ? 'warning' : 'success'
+}
 
 const AUDIT_ACTION_LABEL: Record<string, string> = {
   APPLICATION_APPROVE: '审核通过入驻',
@@ -57,7 +73,6 @@ const AUDIT_ACTION_LABEL: Record<string, string> = {
   MERCHANT_SUSPEND: '停用商户',
   MERCHANT_RESUME: '恢复商户',
   MERCHANT_CHANGE_PLAN: '更换套餐 / 续期',
-  MERCHANT_PLAN_EXPIRED: '套餐到期自动停用',
 }
 
 export function auditActionLabel(action: string): string {
@@ -84,9 +99,17 @@ export function auditDetailText(action: string, detail: string | null): string {
       return text('reason') ? `原因：${text('reason')}` : '未填写原因'
     case 'MERCHANT_CHANGE_PLAN':
       return `由「${text('fromPlanName') || '无'}」（至 ${formatDate(text('fromPlanExpireAt'))}）调整为「${text('toPlanName')}」（至 ${formatDate(text('toPlanExpireAt'))}，上限 ${text('toMaxStores')} 店 / ${text('toMaxProducts')} 商品）`
-    case 'MERCHANT_PLAN_EXPIRED':
-      return '套餐已到期，系统自动停用'
     default:
       return ''
   }
+}
+
+/** 套餐到期时商户后台顶部的提示；没到期返回空字符串。 */
+export function planExpiredNotice(shop: { planExpired: boolean; planExpireAt: string | null; planName: string | null }): string {
+  if (!shop.planExpired) {
+    return ''
+  }
+  const date = shop.planExpireAt ? shop.planExpireAt.slice(0, 10) : ''
+  const plan = shop.planName ? `「${shop.planName}」` : ''
+  return `套餐${plan}已${date ? `于 ${date} ` : ''}到期，商城已暂停营业，请联系平台续期。续期后立即恢复。`
 }

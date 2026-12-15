@@ -17,6 +17,17 @@
   --cs-on-brand-border-strong: rgba(255, 255, 255, 0.35);
   --cs-nav-bg: #1f2023;
   --cs-nav-text: #a6a8ad;
+
+  /* C 端手机预览（同步 mall-h5 wxshop 规范色调） */
+  --cs-preview-bezel: #1d2129;
+  --cs-preview-bg: #f2f3f5;
+  --cs-preview-brand: #e8432e;
+  --cs-preview-brand-light: #f4664a;
+  --cs-preview-brand-soft: #fdedea;
+  --cs-preview-gold: #f7b500;
+  --cs-preview-notice-bg: #fff8e6;
+  --cs-preview-notice-text: #d25f00;
+  --cs-preview-banner-gradient: linear-gradient(135deg, #4b2c82 0%, #7a4bb0 58%, #b25d96 100%);
 }
 
 body {

@@ -6,7 +6,14 @@ import type { MeContext } from '@/types/merchantAuth'
 // 与后端 Permission 的角色映射一致（节选）
 const MANAGER = new Set(['dashboard:view', 'staff:view', 'staff:manage', 'member:view', 'marketing:view', 'shop-settings:view'])
 const CLERK = new Set(['dashboard:view', 'order:view', 'pickup:verify'])
-const OWNER = new Set([...MANAGER, 'product:edit', 'shop-settings:edit', 'member:adjust-points', 'marketing:edit'])
+const OWNER = new Set([
+  ...MANAGER,
+  'product:edit',
+  'shop-settings:edit',
+  'decoration:edit',
+  'member:adjust-points',
+  'marketing:edit',
+])
 
 const labels = (can: Set<string>) => visibleNav(MERCHANT_NAV, (p) => can.has(p)).map((g) => [g.label, g.items.map((i) => i.label)])
 
@@ -17,7 +24,7 @@ describe('visibleNav', () => {
       ['商品', ['商品列表', '商品分类']],
       ['员工', ['员工管理']],
       ['会员', ['会员列表']],
-      ['设置', ['运费模板', '修改密码']],
+      ['设置', ['店铺装修', '运费模板', '修改密码']],
     ])
   })
 

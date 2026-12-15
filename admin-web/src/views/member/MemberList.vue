@@ -265,7 +265,7 @@ onMounted(loadList)
           <el-table-column label="说明" min-width="160">
             <template #default="{ row }">
               <div>{{ BIZ_TYPE_LABEL[row.bizType as LedgerView['bizType']] }}</div>
-              <div class="sub">{{ row.remark || row.bizNo }}</div>
+              <div class="sub wrap">{{ row.remark || row.bizNo }}</div>
             </template>
           </el-table-column>
         </el-table>
@@ -353,6 +353,10 @@ onMounted(loadList)
   color: var(--el-text-color-secondary);
   font-size: 12px;
   margin-left: 0;
+}
+.wrap {
+  white-space: normal;
+  word-break: break-all;
 }
 .points {
   color: var(--el-color-primary);

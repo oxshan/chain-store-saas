@@ -57,6 +57,8 @@ export interface HqProductSaveReq {
   sort?: number
   skus: HqProductSkuReq[]
   options: HqProductOptionReq[]
+  /** 仅编辑时有效：true 时强制覆盖门店已修改的字段 */
+  forceOverwrite?: boolean
 }
 
 export interface HqProductSkuRsp {
@@ -97,6 +99,7 @@ export interface HqProductRsp {
   contentVersion: number
   skus: HqProductSkuRsp[]
   options: ProductOptionRsp[]
+  syncTaskId: string | null
   createdAt: string
   updatedAt: string
 }
@@ -115,6 +118,9 @@ export interface HqProductListRsp {
   presaleLeadMinutes: number
   status: ProductStatus
   sort: number
+  distributedCount: number
+  syncPendingCount: number
+  syncFailedCount: number
   updatedAt: string
 }
 
@@ -137,4 +143,163 @@ export interface FilePresignRsp {
   contentLength: number
   expiresInSeconds: number
   viewUrl: string
+}
+
+// ── 复制模式：下发、同步任务、同步策略、门店商品（F5 ②） ──────────────────────
+
+export type ProductSyncMode = 'AUTO' | 'MANUAL'
+export type SyncStatus = 'SYNCED' | 'PENDING' | 'FAILED'
+export type SyncTaskType = 'DISTRIBUTE' | 'UPDATE' | 'FORCE_OVERWRITE' | 'WITHDRAW'
+export type SyncTaskStatus = 'PENDING' | 'RUNNING' | 'SUCCESS' | 'PARTIAL_FAILED' | 'FAILED'
+export type RevokedFieldAction = 'KEEP' | 'RESTORE_HQ'
+
+export interface DistributeTargetRsp {
+  locationId: string
+  name: string
+  code: string
+  productSyncMode: ProductSyncMode
+  distributedCount: number
+}
+
+export interface SyncTaskIdRsp {
+  taskId: string
+}
+
+export interface SyncTaskRsp {
+  id: string
+  taskType: SyncTaskType
+  status: SyncTaskStatus
+  total: number
+  success: number
+  failed: number
+  productTitles: string[]
+  productCount: number
+  locationCount: number
+  operatorId: string | null
+  createdAt: string
+  finishedAt: string | null
+}
+
+export interface SyncTaskResultRsp {
+  hqProductId: string
+  productTitle: string
+  locationId: string
+  locationName: string
+  syncStatus: SyncStatus
+  syncedVersion: number
+  failReason: string | null
+  lastSyncedAt: string | null
+}
+
+export interface SyncTaskDetailRsp extends SyncTaskRsp {
+  results: SyncTaskResultRsp[]
+}
+
+export interface SyncFieldRsp {
+  key: string
+  label: string
+}
+
+export interface SyncPolicyRsp {
+  branchEditableFields: string[]
+  autoDistributeNew: boolean
+  availableFields: SyncFieldRsp[]
+}
+
+export interface SyncPolicySaveReq {
+  branchEditableFields: string[]
+  autoDistributeNew: boolean
+  revokedFieldAction?: RevokedFieldAction
+}
+
+export interface SyncPolicySaveRsp {
+  policy: SyncPolicyRsp
+  forceTaskId: string | null
+}
+
+export interface SyncPolicyOverrideRsp {
+  locationCount: number
+  productCount: number
+}
+
+export interface BranchLocationRsp {
+  locationId: string
+  name: string
+  code: string
+}
+
+export interface BranchProductPageReq {
+  locationId: string
+  pageNo: number
+  pageSize: number
+  keyword?: string
+}
+
+export interface BranchProductListRsp {
+  id: string
+  hqProductId: string
+  locationId: string
+  title: string
+  mainImageUrl: string | null
+  categoryName: string
+  minPrice: number
+  maxPrice: number
+  hqMinPrice: number
+  hqMaxPrice: number
+  status: ProductStatus
+  hqStatus: ProductStatus
+  onSale: boolean
+  overriddenFields: string[]
+  syncStatus: SyncStatus
+  updatedAt: string
+}
+
+export interface BranchProductSkuRsp {
+  id: string
+  hqSkuId: string
+  specText: string
+  price: number
+  hqPrice: number
+  originalPrice: number
+  status: SkuStatus
+  priceOverridden: boolean
+}
+
+export interface BranchProductRsp {
+  id: string
+  hqProductId: string
+  locationId: string
+  categoryName: string
+  fulfillmentType: FulfillmentType
+  title: string
+  hqTitle: string
+  mainImageKey: string
+  mainImageUrl: string | null
+  hqMainImageUrl: string | null
+  detailHtml: string
+  hqDetailHtml: string
+  presaleLeadMinutes: number
+  hqPresaleLeadMinutes: number
+  status: ProductStatus
+  hqStatus: ProductStatus
+  skus: BranchProductSkuRsp[]
+  editableFields: string[]
+  overriddenFields: string[]
+  syncStatus: SyncStatus
+  syncedVersion: number
+  hqVersion: number
+}
+
+export interface BranchProductSkuReq {
+  hqSkuId: string
+  price: number
+}
+
+export interface BranchProductUpdateReq {
+  title?: string
+  mainImageKey?: string
+  detailHtml?: string
+  presaleLeadMinutes?: number
+  status?: ProductStatus
+  skus?: BranchProductSkuReq[]
 }

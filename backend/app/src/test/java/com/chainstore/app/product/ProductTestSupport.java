@@ -8,12 +8,26 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.chainstore.app.support.IntegrationTest;
+import com.chainstore.common.error.BizException;
+import com.chainstore.common.error.CommonErrorCode;
+import com.chainstore.common.security.StaffAccess;
+import com.chainstore.common.security.StaffContext;
+import com.chainstore.common.tenant.MerchantContext;
 import com.chainstore.product.api.SellableSkusAddedListener;
 import com.chainstore.product.api.event.SellableSkusAdded;
+import com.chainstore.product.bo.ProductSyncMessageBO;
+import com.chainstore.product.mq.ProductSyncMessageHandler;
+import com.chainstore.store.api.BranchApi;
+import com.chainstore.store.api.StoreErrorCode;
 import com.chainstore.store.api.StoreLocationApi;
+import com.chainstore.store.api.dto.BranchInfo;
+import com.chainstore.store.api.dto.BranchNode;
+import com.chainstore.store.api.dto.BranchStatus;
 import com.chainstore.store.api.dto.LocationInfo;
 import com.chainstore.store.api.dto.LocationStatus;
 import com.chainstore.store.api.dto.LocationType;
+import com.chainstore.store.api.dto.ProductSyncMode;
+import com.chainstore.store.api.dto.RelationType;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -43,32 +57,78 @@ abstract class ProductTestSupport extends IntegrationTest {
 
     static final String HQ = "/api/merchant/v1/hq-products";
     static final String CATEGORIES = "/api/merchant/v1/categories";
+    static final String BRANCH = "/api/merchant/v1/branch-products";
+    static final String SYNC_POLICY = "/api/merchant/v1/sync-policy";
+    static final String SYNC_TASKS = "/api/merchant/v1/sync-tasks";
 
-    /** 门店模块的测试替身：只覆盖 F3 尚未实现的总部仓查询，其余已实现方法委托给真实 bean。 */
+    /** 门店总分关系的测试替身（F3 尚未实现 BranchApi）。按商户登记分店。 */
+    static final class StubBranchApi implements BranchApi {
+
+        final Map<Long, List<BranchInfo>> byMerchant = new ConcurrentHashMap<>();
+
+        void add(long merchantId, long branchId, String code, String name, ProductSyncMode mode) {
+            byMerchant.computeIfAbsent(merchantId, k -> new CopyOnWriteArrayList<>()).add(BranchInfo.builder()
+                    .branchId(branchId)
+                    .parentId(0L)
+                    .code(code)
+                    .name(name)
+                    .locationType(LocationType.STORE)
+                    .locationStatus(LocationStatus.ACTIVE)
+                    .relationType(RelationType.DIRECT)
+                    .productSyncMode(mode)
+                    .status(BranchStatus.ACTIVE)
+                    .build());
+        }
+
+        void clear(long merchantId) {
+            byMerchant.remove(merchantId);
+        }
+
+        @Override
+        public List<BranchNode> tree() {
+            return List.of();
+        }
+
+        @Override
+        public List<BranchInfo> listActiveBranches() {
+            return List.copyOf(byMerchant.getOrDefault(MerchantContext.require(), List.of()));
+        }
+    }
+
+    /** 门店模块的测试替身：覆盖 F3 尚未实现的方法（总部仓、门店权限、分店名称），其余委托给真实 bean。 */
     static final class StubStoreLocationApi implements StoreLocationApi {
 
         private final StoreLocationApi delegate;
+        private final StubBranchApi branches;
         final Map<Long, Long> hqWarehouses = new ConcurrentHashMap<>();
 
-        StubStoreLocationApi(StoreLocationApi delegate) {
+        StubStoreLocationApi(StoreLocationApi delegate, StubBranchApi branches) {
             this.delegate = delegate;
+            this.branches = branches;
         }
 
         @Override
         public Optional<LocationInfo> hqWarehouse() {
-            Long id = hqWarehouses.get(com.chainstore.common.tenant.MerchantContext.require());
+            Long id = hqWarehouses.get(MerchantContext.require());
             return id == null ? Optional.empty() : Optional.of(LocationInfo.builder().id(id).type(LocationType.WAREHOUSE)
                     .name("总部仓").code("W001").pickupEnabled(false).status(LocationStatus.ACTIVE).hqWarehouse(true).build());
         }
 
         @Override
         public LocationInfo get(long locationId) {
-            return delegate.get(locationId);
+            return findBranch(locationId).orElseThrow(() -> new BizException(StoreErrorCode.LOCATION_NOT_FOUND));
         }
 
         @Override
         public List<LocationInfo> findByIds(Collection<Long> ids) {
-            return delegate.findByIds(ids);
+            List<LocationInfo> result = new ArrayList<>(delegate.findByIds(ids));
+            List<Long> found = result.stream().map(LocationInfo::getId).toList();
+            for (BranchInfo b : branches.listActiveBranches()) {
+                if (ids.contains(b.getBranchId()) && !found.contains(b.getBranchId())) {
+                    result.add(toLocation(b));
+                }
+            }
+            return result;
         }
 
         @Override
@@ -88,7 +148,32 @@ abstract class ProductTestSupport extends IntegrationTest {
 
         @Override
         public LocationInfo requireAccessible(long locationId) {
-            return delegate.requireAccessible(locationId);
+            LocationInfo info = findBranch(locationId)
+                    .orElseThrow(() -> new BizException(StoreErrorCode.LOCATION_NOT_FOUND));
+            StaffAccess access = StaffContext.current().orElse(null);
+            if (access != null && !access.canAccessLocation(locationId)) {
+                throw new BizException(CommonErrorCode.FORBIDDEN);
+            }
+            return info;
+        }
+
+        private Optional<LocationInfo> findBranch(long locationId) {
+            return branches.listActiveBranches().stream()
+                    .filter(b -> b.getBranchId() == locationId)
+                    .findFirst()
+                    .map(StubStoreLocationApi::toLocation);
+        }
+
+        private static LocationInfo toLocation(BranchInfo b) {
+            return LocationInfo.builder()
+                    .id(b.getBranchId())
+                    .type(LocationType.STORE)
+                    .name(b.getName())
+                    .code(b.getCode())
+                    .pickupEnabled(true)
+                    .status(LocationStatus.ACTIVE)
+                    .hqWarehouse(false)
+                    .build();
         }
     }
 
@@ -106,9 +191,15 @@ abstract class ProductTestSupport extends IntegrationTest {
     @TestConfiguration(proxyBeanMethods = false)
     static class Config {
         @Bean
+        StubBranchApi stubBranchApi() {
+            return new StubBranchApi();
+        }
+
+        @Bean
         @Primary
-        StubStoreLocationApi stubStoreLocationApi(@Qualifier("storeLocationApiImpl") StoreLocationApi delegate) {
-            return new StubStoreLocationApi(delegate);
+        StubStoreLocationApi stubStoreLocationApi(@Qualifier("storeLocationApiImpl") StoreLocationApi delegate,
+                StubBranchApi branches) {
+            return new StubStoreLocationApi(delegate, branches);
         }
 
         @Bean
@@ -122,27 +213,75 @@ abstract class ProductTestSupport extends IntegrationTest {
     @Autowired
     JsonMapper json;
     @Autowired
+    StubBranchApi branchApi;
+    @Autowired
     StubStoreLocationApi storeLocations;
     @Autowired
     RecordingSkusAddedListener skusAdded;
+    @Autowired
+    ProductSyncMessageHandler syncHandler;
 
-    /** 建测试商户（独立库存）并给一个商品上限为 maxProducts 的套餐，清掉它的商品数据。 */
+    /** 建测试商户（连锁 + 独立库存）并给一个商品上限为 maxProducts 的套餐，清掉它的商品数据。 */
     void setUpMerchant(long merchantId, int maxProducts) {
         ensureMerchant(merchantId);
         long planId = merchantId * 100;
         jdbc.sql("DELETE FROM plat_plan WHERE id = ?").param(planId).update();
         jdbc.sql("INSERT INTO plat_plan (id, name, max_stores, max_products, status, created_at, updated_at) "
                 + "VALUES (?, '测试套餐', 10, ?, 'ACTIVE', NOW(3), NOW(3))").params(planId, maxProducts).update();
-        jdbc.sql("UPDATE plat_merchant SET plan_id = ?, inventory_mode = 'PER_STORE' WHERE id = ?").params(planId, merchantId).update();
-        for (String table : List.of("prd_option", "prd_sku", "prd_product", "prd_category")) {
+        jdbc.sql("UPDATE plat_merchant SET plan_id = ?, business_mode = 'CHAIN', inventory_mode = 'PER_STORE' WHERE id = ?")
+                .params(planId, merchantId).update();
+        for (String table : List.of("prd_product_relation", "prd_sync_policy", "prd_sync_task",
+                "prd_option", "prd_sku", "prd_product", "prd_category")) {
             jdbc.sql("DELETE FROM " + table + " WHERE merchant_id = ?").param(merchantId).update();
         }
+        jdbc.sql("DELETE FROM sys_mq_outbox WHERE merchant_id = ?").param(merchantId).update();
         jdbc.sql("DELETE FROM sys_audit_log WHERE merchant_id = ?").param(merchantId).update();
+        jdbc.sql("DELETE FROM auth_staff_location_relation WHERE merchant_id = ?").param(merchantId).update();
         storeLocations.hqWarehouses.remove(merchantId);
+        branchApi.clear(merchantId);
     }
 
     void useSharedInventory(long merchantId) {
-        jdbc.sql("UPDATE plat_merchant SET inventory_mode = 'SHARED' WHERE id = ?").param(merchantId).update();
+        jdbc.sql("UPDATE plat_merchant SET business_mode = 'CHAIN', inventory_mode = 'SHARED' WHERE id = ?").param(merchantId).update();
+    }
+
+    void useSingleStore(long merchantId) {
+        jdbc.sql("UPDATE plat_merchant SET business_mode = 'SINGLE', inventory_mode = 'PER_STORE' WHERE id = ?").param(merchantId).update();
+    }
+
+    void addBranch(long merchantId, long branchId, String code, String name) {
+        addBranch(merchantId, branchId, code, name, ProductSyncMode.AUTO);
+    }
+
+    void addBranch(long merchantId, long branchId, String code, String name, ProductSyncMode mode) {
+        branchApi.add(merchantId, branchId, code, name, mode);
+    }
+
+    /** 给某角色的固定测试员工分配门店（测店长仅限本店）。 */
+    void assignStaffLocation(long merchantId, String role, long locationId) {
+        long staffId = ensureStaff(merchantId, role);
+        jdbc.sql("""
+                INSERT IGNORE INTO auth_staff_location_relation (id, merchant_id, staff_id, location_id, created_at)
+                VALUES (?, ?, ?, ?, NOW(3))
+                """).params(staffId * 1000 + (locationId % 1000), merchantId, staffId, locationId).update();
+    }
+
+    /** 把该商户待投递的 product-sync outbox 消息全部交给同步处理器消费，返回消费条数。 */
+    int drainSyncOutbox(long merchantId) {
+        List<Map<String, Object>> rows = jdbc.sql("""
+                SELECT id, payload FROM sys_mq_outbox
+                WHERE merchant_id = ? AND topic = ? AND status = 'PENDING'
+                ORDER BY id
+                """).params(merchantId, ProductSyncMessageBO.TOPIC).query().listOfRows();
+        for (Map<String, Object> row : rows) {
+            long id = ((Number) row.get("id")).longValue();
+            ProductSyncMessageBO msg = syncHandler.parse(row.get("payload").toString());
+            boolean done = syncHandler.handle(msg, 1);
+            if (done) {
+                jdbc.sql("UPDATE sys_mq_outbox SET status = 'SENT' WHERE id = ?").param(id).update();
+            }
+        }
+        return rows.size();
     }
 
     String owner(long merchantId) {

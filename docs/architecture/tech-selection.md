@@ -41,7 +41,10 @@ chain-store-saas/
 │   └── app/                    # 启动模块：组装所有模块，对外 REST
 ├── admin-web/                  # 平台后台 + 商户后台
 ├── mall-h5/                    # C 端 H5
-├── deploy/docker-compose.yml
+├── mock-services/
+│   ├── wechatpay/              # 微信支付服务商接口模拟 + 模拟收银台
+│   └── sms/                    # 短信模拟 + 验证码查看页
+├── deploy/docker-compose.yml   # 单机部署：MySQL、Redis、RocketMQ、后端、前端、模拟服务
 └── docs/
 ```
 

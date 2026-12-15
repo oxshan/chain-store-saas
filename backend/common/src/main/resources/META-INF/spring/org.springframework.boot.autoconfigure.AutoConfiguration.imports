@@ -1,0 +1,7 @@
+com.chainstore.common.autoconfigure.CommonCoreAutoConfiguration
+com.chainstore.common.autoconfigure.CommonWebAutoConfiguration
+com.chainstore.common.autoconfigure.CommonSecurityAutoConfiguration
+com.chainstore.common.autoconfigure.CommonMybatisAutoConfiguration
+com.chainstore.common.autoconfigure.CommonRedisAutoConfiguration
+com.chainstore.common.autoconfigure.CommonIdempotencyAutoConfiguration
+com.chainstore.common.autoconfigure.CommonMqAutoConfiguration

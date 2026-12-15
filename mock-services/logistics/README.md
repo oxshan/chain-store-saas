@@ -6,7 +6,7 @@
 - 端口：`8093`（环境变量 `PORT` 可改）
 - 健康检查：`GET /actuator/health`
 - 数据库：独立库 `mock_logistics`（同一个 MySQL 实例；骨架阶段未使用）
-- 本地运行：`mvn -f mock-services/pom.xml -pl logistics spring-boot:run`（JDK 25）
+- 本地运行：`cd mock-services && ./mvnw -pl logistics spring-boot:run`（JDK 25）
 
 ## 后续要实现的接口（以 issue #16 和快递 100 官方文档为准）
 

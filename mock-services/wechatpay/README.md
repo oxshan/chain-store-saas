@@ -6,7 +6,7 @@
 - 端口：`8091`（环境变量 `PORT` 可改）
 - 健康检查：`GET /actuator/health`
 - 数据库：独立库 `mock_wechatpay`（同一个 MySQL 实例；骨架阶段未使用）
-- 本地运行：`mvn -f mock-services/pom.xml -pl wechatpay spring-boot:run`（JDK 25）
+- 本地运行：`cd mock-services && ./mvnw -pl wechatpay spring-boot:run`（JDK 25）
 
 ## 后续要实现的接口
 

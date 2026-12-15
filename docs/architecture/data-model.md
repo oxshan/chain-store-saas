@@ -1,6 +1,6 @@
 # 数据模型（v1）
 
-> 状态：v1.2（2026-12-15）：主人审核通过实体命名；商品改为复制模式，加入总分关系，订单改为三级单表；架构师自审补漏（见文末「自审记录」） · 依据：[PRD-v1](../requirements/PRD-v1.md)、[技术选型](tech-selection.md)、[接口规范](api-conventions.md)
+> 状态：v1.3（2026-12-15，加入物流轨迹）：主人审核通过实体命名；商品改为复制模式，加入总分关系，订单改为三级单表；架构师自审补漏（见文末「自审记录」） · 依据：[PRD-v1](../requirements/PRD-v1.md)、[技术选型](tech-selection.md)、[接口规范](api-conventions.md)
 > 迁移脚本以本文为准；字段增删需同步修改本文。
 
 ## 0. 通用约定
@@ -11,6 +11,7 @@
 | `chain_store` | MySQL 8 主库 | 全部业务表 |
 | `mock_wechatpay` | MySQL 8（同实例独立库） | 微信支付模拟服务 |
 | `mock_sms` | MySQL 8（同实例独立库） | 短信模拟服务 |
+| `mock_logistics` | MySQL 8（同实例独立库） | 物流模拟服务（运单、订阅、轨迹、推送记录） |
 | Redis | 缓存 | 验证码、幂等键、token 黑名单、分布式锁、商品缓存 |
 | RocketMQ | 消息 | 延时消息、领域事件、商品同步 |
 | Bitiful | 对象存储 | `public` 桶（商品图）、`private` 桶（营业执照） |
@@ -32,7 +33,7 @@
 | 表名前缀 = 模块归属 | `plat_` 平台 · `auth_` 账号 · `store_` 门店 · `mall_` 店铺装修 · `prd_` 商品 · `inv_` 库存 · `ord_` 订单 · `ful_` 履约 · `pay_` 支付 · `mbr_` 会员 · `mkt_` 营销 · `sys_` 通用。**模块只能读写自己前缀的表**（ArchUnit + 代码审查保证） |
 | 外键 | 不建物理外键，靠应用层与索引保证 |
 
-**多租户插件忽略清单（平台级表，无 merchant_id）**：`plat_*`、`auth_staff_account`、`auth_customer`、`auth_customer_address`、`sys_region`、`sys_sms_log`、`ful_logistics_company`、`pay_notify_log`。
+**多租户插件忽略清单（平台级表，无 merchant_id）**：`plat_*`、`auth_staff_account`、`auth_customer`、`auth_customer_address`、`sys_region`、`sys_sms_log`、`ful_logistics_company`、`ful_track_notify_log`、`pay_notify_log`。
 
 下文表格省略公共列。`UK` = 唯一索引，`IDX` = 普通索引。
 
@@ -96,6 +97,7 @@
 | points_max_deduct_ratio | INT | 50（积分最多抵实付的 50%） |
 | after_sale_days | INT | 7（确认收货 / 核销后可申请售后的天数；到期订单 RECEIVED → COMPLETED） |
 | pickup_overdue_days | INT | 0（超过取货日期多少天后标记"超期未取"） |
+| signed_auto_confirm_days | INT | 3（全部包裹签收后多少天自动确认收货） |
 
 ---
 
@@ -356,7 +358,7 @@
 | expected_ship_date | DATE | SHOP | 快递 + 预订商品 |
 | buyer_remark / seller_remark | VARCHAR(255) | SHOP | |
 | pay_time / ship_time / receive_time / complete_time / cancel_time | DATETIME(3) | 按级别 | |
-| receive_type | VARCHAR(32) | SHOP、ITEM | BUYER（买家确认）/ AUTO_TIMEOUT（超时自动）/ PICKUP_VERIFY（核销） |
+| receive_type | VARCHAR(32) | SHOP、ITEM | BUYER（买家确认）/ EXPRESS_SIGNED（签收后自动）/ AUTO_TIMEOUT（发货后超时自动）/ PICKUP_VERIFY（核销） |
 | cancel_reason | VARCHAR(64) | 全部 | TIMEOUT / BUYER_CANCEL / REFUNDED |
 | visible | TINYINT(1) | PAY、SHOP | 买家删除订单后置 0 |
 | platform_type / source | VARCHAR(32) / VARCHAR(64) | PAY | H5 / MINI_PROGRAM；来源追踪 |
@@ -442,10 +444,16 @@
 | 列 | 类型 | 说明 |
 |---|---|---|
 | merchant_id, shop_order_id | BIGINT | IDX(merchant_id, shop_order_id) |
+| shipment_type | VARCHAR(16) | DELIVERY（发货）/ RETURN（退货寄回） |
+| after_sale_id | BIGINT | RETURN 时关联售后单 |
 | package_seq | INT | 包裹 1、2… |
 | company_code | VARCHAR(32) | 关联 ful_logistics_company |
-| waybill_no | VARCHAR(64) | |
+| waybill_no | VARCHAR(64) | IDX(company_code, waybill_no)，物流推送按它找包裹 |
 | shipped_by / shipped_at | BIGINT / DATETIME(3) | |
+| track_subscribed | TINYINT(1) | 是否已向物流服务订阅 |
+| track_state | VARCHAR(8) | 快递 100 的 state 码（0 在途 / 1 揽收 / 2 疑难 / 3 签收 / 4 退签 / 5 派件 / 6 退回 / 7 转投 / 14 拒签；开 resultv2 时为高级状态码如 301） |
+| track_state_name | VARCHAR(32) | |
+| last_track_at / signed_at | DATETIME(3) | 最近一条轨迹时间 / 签收时间 |
 
 **ful_shipment_item**：merchant_id、shipment_id、item_order_id（ITEM 级订单）、quantity。某 ITEM 发完 → 该 ITEM SHIPPED；店铺单下全部 ITEM 发完 → 店铺单 SHIPPED，否则 status_ex=PARTIAL_SHIPPED。
 
@@ -467,7 +475,21 @@
 | additional_unit / additional_fee | INT / BIGINT | 续件 / 续重 |
 | deliverable | TINYINT(1) | 0 = 该地区不配送 |
 
-**ful_logistics_company**（平台级字典）：code（UK）、name、sort、enabled。
+**ful_shipment_trace** 物流轨迹
+| 列 | 类型 | 说明 |
+|---|---|---|
+| merchant_id, shipment_id | BIGINT | IDX(merchant_id, shipment_id, trace_time) |
+| trace_time | DATETIME(3) | 轨迹时间（快递 100 的 ftime） |
+| context | VARCHAR(500) | 轨迹描述 |
+| state | VARCHAR(8) | 该条轨迹的状态码 |
+| area_name | VARCHAR(128) | 所在地区 |
+| trace_hash | CHAR(32) | md5(trace_time + context)；UK(merchant_id, shipment_id, trace_hash) 去重（推送是全量轨迹，重复推送不重复插入） |
+
+> 售后退货的寄回运单也用 ful_shipment 记录（`shipment_type`：DELIVERY 发货 / RETURN 退货寄回，RETURN 时关联 after_sale_id），共用订阅与轨迹。
+
+**ful_logistics_company**（平台级字典）：code（UK，本系统编码）、name、provider_code（快递 100 公司编码，如 `shunfeng`）、sort、enabled。
+
+**ful_track_notify_log** 物流推送日志（平台级）：provider（KUAIDI100_MOCK）、company_code、waybill_no、raw_body（TEXT）、signature_valid、process_result、created_at。IDX(company_code, waybill_no)。
 
 ---
 
@@ -619,6 +641,8 @@ C 端首页的轮播、分类入口、公告（原型「01 店铺首页」）。
 
 **发货**：建 `ful_shipment` + `ful_shipment_item` → 对应 ITEM → SHIPPED → 汇总 SHOP（全部发完 → SHIPPED 且 expired_at = 自动确认收货时刻，否则 status_ex=PARTIAL_SHIPPED）→ outbox 写自动确认延时消息。
 
+**物流轨迹**：发货 → outbox → 调物流服务订阅（`/poll`，带回调地址和 salt）→ 推送到 `/api/callback/v1/logistics/kuaidi100`（验签 md5(param + salt)，记 `ful_track_notify_log`）→ 按 (company_code, waybill_no) 找包裹 → 轨迹去重写入 `ful_shipment_trace` → 更新 track_state；店铺单全部 DELIVERY 包裹签收 → 店铺单 expired_at = min(现值, 最晚签收时间 + signed_auto_confirm_days)，到期 RECEIVED（receive_type=EXPRESS_SIGNED）。
+
 **核销**：`ful_pickup_code` → USED → SHOP 与 ITEM → RECEIVED（receive_type=PICKUP_VERIFY）。
 
 **超时取消**：三级 → CANCELED(TIMEOUT) → 库存回补（ORDER_CANCEL_RETURN）→ 自提时段 booked−1（按 pickup_location_id）→ 券回 UNUSED → 积分退回（USE_RETURN）。
@@ -646,6 +670,7 @@ C 端首页的轮播、分类入口、公告（原型「01 店铺首页」）。
 | 11 | 订单号序列在多实例下可能重复 | 序列用 Redis 全局自增 |
 | 12 | 仓库在独立库存模式下的用途不明确 | 第一期仓库只作为共享库存模式的总部仓 |
 | 13 | 同一商品并发多张售后单可能超退 | 同一 ITEM 同时只能有一张进行中的售后单，累计不超过实付 |
+| 14 | （主人新增）物流轨迹第一期对接快递 100 风格的模拟服务 | ful_shipment 加轨迹字段与 shipment_type；新增 ful_shipment_trace、ful_track_notify_log；物流公司字典加 provider_code；签收后自动确认 |
 
 **留到二期（第一期不影响）**：顾客的微信 openid / unionid（接入真实微信支付 JSAPI 和小程序时需要，届时新增 `auth_customer_social`）；入驻申请被驳回后的重新提交在原记录上改回 PENDING，历史通过审计日志追溯，不单独建历史表。
 

@@ -118,6 +118,10 @@ chainstore:
     # 免登录的接口（/api/mall/**、/api/callback/** 已默认放行）
     public-paths:
       - /api/platform/v1/auth/login
+      - /api/merchant/v1/auth/login
+      - /api/merchant/v1/auth/login-by-sms
+      - /api/merchant/v1/auth/sms-code
+      - /api/merchant/v1/auth/select-merchant
     jwt:
       # 三端密钥必须不同，各至少 32 字节；没有默认值，缺失时启动失败
       platform:
@@ -142,6 +146,3 @@ chainstore:
     secret-key: ${BITIFUL_SECRET_KEY:}
     public-bucket: ${BITIFUL_PUBLIC_BUCKET:}
     private-bucket: ${BITIFUL_PRIVATE_BUCKET:}
-  dev:
-    # 仅 dev profile：为这些商户打印测试 token（逗号分隔的商户 ID），见 DevTokenPrinter
-    merchant-ids: ${DEV_MERCHANT_IDS:}

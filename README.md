@@ -104,7 +104,7 @@ cd mall-h5   && pnpm install && pnpm dev     # http://localhost:5174
 - **平台后台**（`/platform`）用账号密码登录。初始管理员由 `deploy/.env` 的 `PLATFORM_ADMIN_USERNAME` / `PLATFORM_ADMIN_PASSWORD` 指定，后端启动时自动创建（方式二里 `export` 这两个变量）。
 - **开一家店**：打开 C 端的入驻申请页 http://localhost:8082/apply 提交申请 → 平台后台「入驻审核」里审核通过（先在「套餐」里建一个套餐）→ 得到店铺编码 `shopCode` 和商户 ID。进度查询要短信验证码，到短信模拟服务的页面（8092）看。
 - **C 端登录**（F4）：打开 `http://localhost:8082/s/{shopCode}/login`（方式二是 5174），输入手机号获取验证码，到短信模拟服务的页面（8092）看验证码后登录。
-- 商户后台登录（F2）还没做。把审核通过的商户 ID 填到 `DEV_MERCHANT_IDS`（逗号分隔）后以 `dev` profile 重启，启动日志会打印这些商户的 OWNER **测试 token**（以及一个顾客 token），可以粘贴到 Swagger 的 Authorize 或商户后台的占位登录页里。正式环境不要启用 `dev`。
+- **商户后台登录**（F2）：打开 `http://localhost:8081/merchant/login`（方式二是 5173），用入驻申请的联系人手机号选「验证码登录」，到短信模拟服务的页面（8092）看验证码；老板账号首次登录后按提示设置密码，之后可以用密码登录。在「员工」里可以添加管理员、店长、店员（新员工同样先用验证码登录）。
 - 营业执照上传走对象存储（缤纷云 Bitiful）。没配置 `BITIFUL_ACCESS_KEY` 时入驻申请不收营业执照文件，其余流程不受影响。
 
 ### 试一下示例接口
@@ -112,14 +112,15 @@ cd mall-h5   && pnpm install && pnpm dev     # http://localhost:5174
 地基附带一组示例接口（`/api/merchant/v1/demo-notes`），演示统一响应、分页、错误码、幂等和商户隔离：
 
 ```bash
-TOKEN=<启动日志里的商户 token>
+# 商户 token：调登录接口（/api/merchant/v1/auth/login 或 login-by-sms）返回的 session.token
+TOKEN=<商户 token>
 curl -s -X POST localhost:8080/api/merchant/v1/demo-notes \
   -H "Authorization: Bearer $TOKEN" -H "Idempotency-Key: $(uuidgen)" -H 'Content-Type: application/json' \
   -d '{"title":"hello","priceAmount":1999}'
 curl -s "localhost:8080/api/merchant/v1/demo-notes?pageNo=1&pageSize=10&sort=createdAt,desc" -H "Authorization: Bearer $TOKEN"
 ```
 
-换成另一个商户的 token 再查，看不到这个商户的数据。
+换成另一个商户的员工 token 再查，看不到这个商户的数据。
 
 ## 测试与检查
 

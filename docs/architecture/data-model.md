@@ -201,6 +201,14 @@
 | capacity | INT | 生成时从规则快照 |
 | booked | INT | `UPDATE ... SET booked=booked+1 WHERE booked<capacity` |
 
+**store_pickup_slot_reservation** 时段预约记录（保证按订单号幂等）
+| 列 | 类型 | 说明 |
+|---|---|---|
+| merchant_id | BIGINT | UK(merchant_id, biz_no) |
+| location_id / slot_date / slot_start | BIGINT / DATE / TIME | |
+| biz_no | VARCHAR(64) | 订单号 |
+| status | VARCHAR(16) | RESERVED / RELEASED；reserve 时插入并 booked+1，release 时置 RELEASED 并 booked−1，重复调用无副作用 |
+
 ---
 
 ## M3 商品（`prd_`）——复制模式
@@ -452,7 +460,7 @@
 | waybill_no | VARCHAR(64) | IDX(company_code, waybill_no)，物流推送按它找包裹 |
 | shipped_by / shipped_at | BIGINT / DATETIME(3) | |
 | track_subscribed | TINYINT(1) | 是否已向物流服务订阅 |
-| track_state | VARCHAR(8) | 快递 100 的 state 码（0 在途 / 1 揽收 / 2 疑难 / 3 签收 / 4 退签 / 5 派件 / 6 退回 / 7 转投 / 14 拒签；开 resultv2 时为高级状态码如 301） |
+| track_state | VARCHAR(8) | 快递 100 的状态码。客户端固定传 resultv2=4，返回**高级状态码**（如 301 本人签收、14 拒签属于退签大类）；用 `TrackStates.basicOf` 取基础大类（0 在途 / 1 揽收 / 2 疑难 / 3 签收 / 4 退签 / 5 派件 / 6 退回 / 7 转投 / 8 清关） |
 | track_state_name | VARCHAR(32) | |
 | last_track_at / signed_at | DATETIME(3) | 最近一条轨迹时间 / 签收时间 |
 
@@ -631,6 +639,10 @@ C 端首页的轮播、分类入口、公告（原型「01 店铺首页」）。
 | deliver_at | DATETIME(3) | 延时消息的期望投递时间 |
 | status | VARCHAR(32) | PENDING / SENT / FAILED |
 | retry_count | INT | |
+
+---
+
+**sys_notification_log** 通知记录（F19）：event_id（UK）、merchant_id（可空）、receiver_phone、template_code、status（SENT / FAILED / RETRYING）、retry_count、fail_reason、created_at。
 
 ---
 

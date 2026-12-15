@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.chainstore.auth.mapper.StaffLocationRelationMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.auth.model.StaffLocationRelation">
+        <id column="id" property="id"/>
+        <result column="merchant_id" property="merchantId"/>
+        <result column="staff_id" property="staffId"/>
+        <result column="location_id" property="locationId"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, merchant_id, staff_id, location_id, created_at, updated_at, created_by, updated_by
+    </sql>
+
+    <select id="selectLocationIdsByStaffId" resultType="java.lang.Long">
+        SELECT location_id FROM auth_staff_location_relation WHERE staff_id = #{staffId}
+    </select>
+
+    <select id="selectByStaffIds" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM auth_staff_location_relation
+        WHERE staff_id IN <foreach collection="staffIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <delete id="deleteByStaffId">
+        DELETE FROM auth_staff_location_relation WHERE staff_id = #{staffId}
+    </delete>
+</mapper>

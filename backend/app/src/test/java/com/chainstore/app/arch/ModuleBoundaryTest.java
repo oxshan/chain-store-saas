@@ -37,6 +37,14 @@ class ModuleBoundaryTest {
     private static final ModuleRules RULES = new ModuleRules(ROOT);
     private static final ModuleRules FIXTURE_RULES = new ModuleRules(FIXTURE_ROOT);
 
+    /**
+     * 允许用 {@code @InterceptorIgnore(tenantLine = "true")} 跳过多租户插件的方法（{@code 类全名#方法名}）。
+     * 以后要往白名单加方法，必须先经架构师同意（在 issue / PR 里说明理由并得到确认），不要为了让代码跑通自己加。
+     */
+    private static final Set<String> TENANT_IGNORE_WHITELIST = Set.of(
+            // 登录时还没有商户上下文，按已验证身份的 account_id 列出该账号所属的全部商户（只读，F2 经架构师确认）
+            "com.chainstore.auth.mapper.MerchantStaffMapper#selectAllMerchantsOfAccount");
+
     @BeforeAll
     static void importClasses() {
         production = new ClassFileImporter()
@@ -74,6 +82,28 @@ class ModuleBoundaryTest {
     }
 
     @Test
+    void onlyWhitelistedMethodsSkipTheTenantPlugin() {
+        ModuleRules.tenantLineIgnoreOnlyOn(TENANT_IGNORE_WHITELIST).check(production);
+    }
+
+    @Test
+    void tenantPluginBypassOutsideTheWhitelistIsDetected() {
+        Set<String> fixtureWhitelist = Set.of(FIXTURE_ROOT + ".order.internal.TenantBypassFixtureMapper#allowedCrossMerchantRead");
+        assertThatThrownBy(() -> ModuleRules.tenantLineIgnoreOnlyOn(fixtureWhitelist).check(fixtures))
+                .isInstanceOf(AssertionError.class)
+                // 方法上、不在白名单
+                .hasMessageContaining("TenantBypassFixtureMapper#notWhitelisted")
+                // 换个写法（"on"）也算开启
+                .hasMessageContaining("TenantBypassFixtureMapper#sneakyOn")
+                // 类上：整个 Mapper 跳过，一律违规
+                .hasMessageContaining("ClassLevelTenantBypassMapper 在类上用 @InterceptorIgnore")
+                .satisfies(e -> assertThat(e.getMessage())
+                        .doesNotContain("#allowedCrossMerchantRead")
+                        .doesNotContain("#tenantLineExplicitlyOff")
+                        .doesNotContain("#otherInterceptorOnly"));
+    }
+
+    @Test
     void merchantTablesExtendMerchantEntity() {
         RULES.merchantTablesExtendMerchantEntity().check(production);
     }
@@ -108,13 +138,15 @@ class ModuleBoundaryTest {
     }
 
     @Test
-    void mapperSqlTouchingAnotherModulesTableOrLivingOutsideInternalIsDetected() {
+    void mapperSqlTouchingAnotherModulesTableOrLivingOutsideMapperPackageIsDetected() {
         assertThatThrownBy(() -> FIXTURE_RULES.mappersOnlyTouchOwnTables().check(fixtures))
                 .isInstanceOf(AssertionError.class)
                 .hasMessageContaining("joinStock")
                 .hasMessageContaining("inv_sku_stock")
                 .hasMessageContaining("MapperOutsideInternal")
-                .satisfies(e -> assertThat(e.getMessage()).doesNotContain("ownTablesOnly"));
+                .hasMessageContaining("MapperInLookalikePackage")
+                // mapper 包（以及过渡期的 internal 包）里的 Mapper 不报
+                .satisfies(e -> assertThat(e.getMessage()).doesNotContain("ownTablesOnly").doesNotContain("OrderMapperInMapperPackage"));
     }
 
     @Test

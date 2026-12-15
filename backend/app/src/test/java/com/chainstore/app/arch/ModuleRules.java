@@ -1,5 +1,6 @@
 package com.chainstore.app.arch;
 
+import com.baomidou.mybatisplus.annotation.InterceptorIgnore;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.chainstore.common.data.MerchantEntity;
@@ -156,12 +157,24 @@ final class ModuleRules {
     }
 
     /**
-     * Mapper 放在本模块的 mapper 包里（CONVENTIONS 1.1；旧代码在 internal 包，由重构 issue #33 迁移），
-     * 注解里手写的 SQL 只能出现本模块前缀的表。
+     * Mapper 的位置和 SQL：
+     * <ul>
+     *   <li>业务模块的 Mapper 必须放在 {@code <root>.<模块>.mapper} 包或它的子包里（CONVENTIONS 1.1）；</li>
+     *   <li>过渡期：已合并的旧代码还在 {@code <root>.<模块>.internal} 包（或子包）里，重构 issue #33 完成前同样允许，
+     *       #33 完成后删掉这一条，只认 mapper 包；</li>
+     *   <li>其他位置一律违规；</li>
+     *   <li>Mapper 注解里手写的 SQL 只能出现本模块前缀的表（XML 里的 SQL 由 ModuleBoundaryTest 另行检查）。</li>
+     * </ul>
      */
+    /** 类位于这个包或它的子包里（精确到包名分段，{@code x.mapper} 不匹配 {@code x.mapperfoo}）。 */
+    private static boolean inPackage(JavaClass item, String pkg) {
+        String actual = item.getPackageName();
+        return actual.equals(pkg) || actual.startsWith(pkg + ".");
+    }
+
     ArchRule mappersOnlyTouchOwnTables() {
         return ArchRuleDefinition.classes().that().areAnnotatedWith(Mapper.class).or().areAssignableTo(BaseMapper.class)
-                .should(new ArchCondition<>("位于本模块 mapper（或旧的 internal）包且只访问本模块前缀的表") {
+                .should(new ArchCondition<>("位于本模块 mapper 包（过渡期也允许旧的 internal 包）且只访问本模块前缀的表") {
                     @Override
                     public void check(JavaClass item, ConditionEvents events) {
                         if (item.isEquivalentTo(BaseMapper.class)) {
@@ -172,9 +185,10 @@ final class ModuleRules {
                             events.add(SimpleConditionEvent.violated(item, item.getName() + " 不在任何模块的包里"));
                             return;
                         }
-                        String pkg = item.getPackageName();
-                        if (isModule(unit) && !pkg.startsWith(root + "." + unit + ".mapper") && !pkg.startsWith(root + "." + unit + ".internal")) {
-                            events.add(SimpleConditionEvent.violated(item, item.getName() + " 必须放在 " + unit + ".mapper 包里"));
+                        if (isModule(unit) && !inPackage(item, root + "." + unit + ".mapper")
+                                && !inPackage(item, root + "." + unit + ".internal")) {
+                            events.add(SimpleConditionEvent.violated(item, item.getName() + " 必须放在 " + unit
+                                    + ".mapper 包里（旧代码的 " + unit + ".internal 在 #33 完成前仍允许）"));
                         }
                         for (JavaMethod method : item.getMethods()) {
                             for (JavaAnnotation<JavaMethod> annotation : method.getAnnotations()) {
@@ -198,6 +212,44 @@ final class ModuleRules {
     }
 
     /** 商户业务表的实体必须继承 MerchantEntity（merchantId 不参与写入），平台级表除外。 */
+    /**
+     * 跳过多租户插件（{@code @InterceptorIgnore(tenantLine = ...)} 取值为开启）只允许出现在白名单里的方法上：
+     * <ul>
+     *   <li>方法上：方法必须在 {@code allowedMethods} 里，格式 {@code 类全名#方法名}；</li>
+     *   <li>类 / 接口上：一律违规（会让整个 Mapper 的所有方法都跳过商户隔离）；</li>
+     *   <li>"开启"按 MyBatis-Plus 的解析：{@code tenantLine} 不是空串、{@code "false"}、{@code "0"}、{@code "off"} 都算开启
+     *       （例如 {@code "true"}、{@code "1"}、{@code "on"}），避免换个写法绕过检查。</li>
+     * </ul>
+     */
+    static ArchRule tenantLineIgnoreOnlyOn(Set<String> allowedMethods) {
+        return ArchRuleDefinition.classes().should(new ArchCondition<>("只在白名单方法上用 @InterceptorIgnore(tenantLine) 跳过多租户插件") {
+            @Override
+            public void check(JavaClass item, ConditionEvents events) {
+                item.tryGetAnnotationOfType(InterceptorIgnore.class.getName()).ifPresent(annotation -> {
+                    if (ignoresTenantLine(annotation)) {
+                        events.add(SimpleConditionEvent.violated(item, item.getName()
+                                + " 在类上用 @InterceptorIgnore 跳过了多租户插件：只允许加在白名单里的单个方法上"));
+                    }
+                });
+                for (JavaMethod method : item.getMethods()) {
+                    method.tryGetAnnotationOfType(InterceptorIgnore.class.getName()).ifPresent(annotation -> {
+                        String key = item.getName() + "#" + method.getName();
+                        if (ignoresTenantLine(annotation) && !allowedMethods.contains(key)) {
+                            events.add(SimpleConditionEvent.violated(method, key
+                                    + " 用 @InterceptorIgnore 跳过了多租户插件，但不在白名单里（加白名单须先经架构师同意）"));
+                        }
+                    });
+                }
+            }
+        });
+    }
+
+    private static boolean ignoresTenantLine(JavaAnnotation<?> annotation) {
+        Object value = annotation.get("tenantLine").orElse("");
+        String text = value.toString().trim().toLowerCase(Locale.ROOT);
+        return !(text.isEmpty() || text.equals("false") || text.equals("0") || text.equals("off"));
+    }
+
     ArchRule merchantTablesExtendMerchantEntity() {
         return ArchRuleDefinition.classes().that().areAnnotatedWith(TableName.class)
                 .should(new ArchCondition<>("继承 MerchantEntity（平台级表除外）") {

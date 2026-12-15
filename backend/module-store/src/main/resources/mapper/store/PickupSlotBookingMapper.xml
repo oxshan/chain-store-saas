@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 多租户插件给 store_pickup_slot_booking 自动加 merchant_id 条件 -->
+<mapper namespace="com.chainstore.store.mapper.PickupSlotBookingMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.store.model.PickupSlotBooking">
+        <id column="id" property="id"/>
+        <result column="merchant_id" property="merchantId"/>
+        <result column="location_id" property="locationId"/>
+        <result column="slot_date" property="slotDate"/>
+        <result column="slot_start" property="slotStart"/>
+        <result column="capacity" property="capacity"/>
+        <result column="booked" property="booked"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, merchant_id, location_id, slot_date, slot_start, capacity, booked,
+        created_at, updated_at, created_by, updated_by
+    </sql>
+
+    <select id="selectByLocationAndDateRange" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM store_pickup_slot_booking
+        WHERE location_id = #{locationId}
+          AND slot_date &gt;= #{startDate}
+          AND slot_date &lt;= #{endDate}
+        ORDER BY slot_date, slot_start
+    </select>
+
+    <select id="selectBySlot" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM store_pickup_slot_booking
+        WHERE location_id = #{locationId}
+          AND slot_date = #{slotDate}
+          AND slot_start = #{slotStart}
+        LIMIT 1
+    </select>
+
+    <insert id="upsertInitial">
+        INSERT INTO store_pickup_slot_booking
+            (id, location_id, slot_date, slot_start, capacity, booked, created_at, updated_at)
+        VALUES
+            (#{id}, #{locationId}, #{slotDate}, #{slotStart}, #{capacity}, 0, #{now}, #{now})
+        ON DUPLICATE KEY UPDATE id = id
+    </insert>
+
+    <update id="incrementBookedIfAvailable">
+        UPDATE store_pickup_slot_booking
+        SET booked = booked + 1,
+            updated_at = #{updatedAt}
+        WHERE location_id = #{locationId}
+          AND slot_date = #{slotDate}
+          AND slot_start = #{slotStart}
+          AND booked &lt; capacity
+    </update>
+
+    <update id="decrementBookedIfPositive">
+        UPDATE store_pickup_slot_booking
+        SET booked = booked - 1,
+            updated_at = #{updatedAt}
+        WHERE location_id = #{locationId}
+          AND slot_date = #{slotDate}
+          AND slot_start = #{slotStart}
+          AND booked &gt; 0
+    </update>
+</mapper>

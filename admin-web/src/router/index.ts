@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { getToken, type Portal } from '@/api/session'
-import { MERCHANT_NAV, permissionOfRoute } from '@/layouts/merchantNav'
+import { MERCHANT_NAV, navItemOfRoute, permissionOfRoute } from '@/layouts/merchantNav'
 import { useMerchantContextStore } from '@/stores/useMerchantContextStore'
 
 // 平台后台（F1）：登录 + 入驻审核、商户、套餐
@@ -79,6 +79,24 @@ const merchantRoutes: RouteRecordRaw[] = [
     meta: { portal: 'merchant' },
     children: [
       { path: '', name: 'merchant-home', component: () => import('@/views/merchant/MerchantHome.vue') },
+      {
+        path: 'stores',
+        name: 'merchant-stores',
+        component: () => import('@/views/store/StoreList.vue'),
+        props: { mode: 'STORE' },
+      },
+      {
+        path: 'warehouses',
+        name: 'merchant-warehouses',
+        component: () => import('@/views/store/StoreList.vue'),
+        props: { mode: 'WAREHOUSE' },
+      },
+      { path: 'inventory', name: 'merchant-inventory', component: () => import('@/views/inventory/InventoryList.vue') },
+      {
+        path: 'shop-setup',
+        name: 'merchant-shop-setup',
+        component: () => import('@/views/merchant/shopSetup/ShopSetupWizard.vue'),
+      },
       { path: 'staff', name: 'merchant-staff', component: () => import('@/views/merchant/staff/StaffList.vue') },
       {
         path: 'products',
@@ -100,6 +118,27 @@ const merchantRoutes: RouteRecordRaw[] = [
         path: 'categories',
         name: 'merchant-categories',
         component: () => import('@/views/product/CategoryList.vue'),
+      },
+      {
+        path: 'branch-products',
+        name: 'merchant-branch-products',
+        component: () => import('@/views/product/BranchProductList.vue'),
+      },
+      {
+        path: 'branch-products/:id/edit',
+        name: 'merchant-branch-product-edit',
+        component: () => import('@/views/product/BranchProductEdit.vue'),
+        props: true,
+      },
+      {
+        path: 'sync-tasks',
+        name: 'merchant-sync-tasks',
+        component: () => import('@/views/product/SyncTaskList.vue'),
+      },
+      {
+        path: 'sync-policy',
+        name: 'merchant-sync-policy',
+        component: () => import('@/views/product/SyncPolicy.vue'),
       },
       {
         path: 'members',
@@ -152,6 +191,10 @@ router.beforeEach(async (to) => {
   }
   if (!context.passwordSet && to.name !== 'merchant-set-password') {
     return { name: 'merchant-set-password', query: { redirect: to.fullPath } }
+  }
+  const navItem = typeof to.name === 'string' ? navItemOfRoute(MERCHANT_NAV, to.name) : undefined
+  if (navItem?.chainCopyOnly && !store.isChainCopyMode) {
+    return { name: 'merchant-home' }
   }
   const permission = typeof to.name === 'string' ? permissionOfRoute(MERCHANT_NAV, to.name) : undefined
   if (permission && !store.can(permission)) {

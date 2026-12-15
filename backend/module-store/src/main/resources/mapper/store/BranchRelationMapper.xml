@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 多租户插件给 store_branch_relation 自动加 merchant_id 条件 -->
+<mapper namespace="com.chainstore.store.mapper.BranchRelationMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.store.model.BranchRelation">
+        <id column="id" property="id"/>
+        <result column="merchant_id" property="merchantId"/>
+        <result column="branch_id" property="branchId"/>
+        <result column="parent_id" property="parentId"/>
+        <result column="path" property="path"/>
+        <result column="relation_type" property="relationType"/>
+        <result column="product_sync_mode" property="productSyncMode"/>
+        <result column="status" property="status"/>
+        <result column="joined_at" property="joinedAt"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+        <result column="deleted" property="deleted"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, merchant_id, branch_id, parent_id, path, relation_type, product_sync_mode, status, joined_at,
+        created_at, updated_at, created_by, updated_by, deleted
+    </sql>
+
+    <select id="selectAllActiveAndDetached" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM store_branch_relation
+        WHERE deleted = 0
+        ORDER BY id
+    </select>
+
+    <select id="selectByBranchId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM store_branch_relation
+        WHERE deleted = 0
+          AND branch_id = #{branchId}
+        LIMIT 1
+    </select>
+</mapper>

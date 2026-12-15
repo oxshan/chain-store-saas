@@ -28,6 +28,16 @@
   --cs-preview-notice-bg: #fff8e6;
   --cs-preview-notice-text: #d25f00;
   --cs-preview-banner-gradient: linear-gradient(135deg, #4b2c82 0%, #7a4bb0 58%, #b25d96 100%);
+
+  --cs-warn-bg: #fff8e6;
+  --cs-warn-border: #fde2b8;
+  --cs-warn-text: #d25f00;
+  --cs-success-bg: #e8fff3;
+  --cs-success-border: #b7ebce;
+  --cs-success-text: #00a870;
+  --cs-banner-bg: linear-gradient(90deg, #edf4ff 0%, #f6faff 100%);
+  --cs-banner-border: #c6dcff;
+  --cs-track-bg: #d9e8ff;
 }
 
 body {

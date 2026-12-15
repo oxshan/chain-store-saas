@@ -36,6 +36,8 @@ public class HqProductRspDTO {
     /** 全部 SKU（含停用的），按设置顺序 */
     private List<HqProductSkuRspDTO> skus = new ArrayList<>();
     private List<ProductOptionRspDTO> options = new ArrayList<>();
+    /** 本次保存触发的同步任务（独立库存模式下有副本时）；没有时为 null */
+    private Long syncTaskId;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

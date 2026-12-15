@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import { ApiError, type ValidationErrors } from '@/api'
 import { freightApi, type FreightTemplateSummary } from '@/api/freight'
 import { categoryApi, hqProductApi } from '@/api/product'
+import { useMerchantContextStore } from '@/stores/useMerchantContextStore'
 import type { CategoryRsp } from '@/types/product'
 import ImageUploader from './ImageUploader.vue'
 import {
@@ -23,8 +24,10 @@ import {
 // 总部商品编辑（原型「商户后台 · 核心流程」04 商品编辑）
 const props = defineProps<{ id?: string }>()
 const router = useRouter()
+const store = useMerchantContextStore()
 
 const form = ref<ProductForm>(emptyProductForm())
+const forceOverwrite = ref(false)
 const loading = ref(false)
 const saving = ref(false)
 const error = ref('')
@@ -98,12 +101,10 @@ async function save() {
   saving.value = true
   try {
     const body = toSaveReq(form.value)
-    if (props.id) {
-      await hqProductApi.update(props.id, body)
-    } else {
-      await hqProductApi.create({ ...body, status: 'ON_SALE' })
-    }
-    ElMessage.success('商品已保存')
+    const saved = props.id
+      ? await hqProductApi.update(props.id, { ...body, forceOverwrite: forceOverwrite.value })
+      : await hqProductApi.create({ ...body, status: 'ON_SALE' })
+    ElMessage.success(saved.syncTaskId ? '商品已保存，正在同步到门店' : '商品已保存')
     void router.push({ name: 'merchant-products' })
   } catch (e) {
     if (e instanceof ApiError) {
@@ -283,6 +284,10 @@ async function save() {
       </el-card>
 
       <el-alert v-if="error" type="error" :closable="false" :title="error" class="error" />
+      <div v-if="id && store.isChainCopyMode" class="force-box">
+        <el-checkbox v-model="forceOverwrite">强制覆盖门店已修改的字段</el-checkbox>
+        <span class="hint inline">默认不勾选，仅同步门店未改过的字段；勾选后所有门店副本恢复为总部值</span>
+      </div>
       <div class="footer">
         <el-button @click="router.push({ name: 'merchant-products' })">取消返回</el-button>
         <el-button type="primary" :loading="saving" @click="save">{{ id ? '保存商品' : '保存并上架（各库存点库存为 0）' }}</el-button>
@@ -334,6 +339,12 @@ h2 {
 }
 .error {
   margin-bottom: 12px;
+}
+.force-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 10px;
 }
 .footer {
   display: flex;

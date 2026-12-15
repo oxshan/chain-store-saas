@@ -102,7 +102,7 @@ function openStoreSelect() {
 function openProduct(hqProductId: string) {
   void router.push({
     name: 'product-detail',
-    params: { shopCode: props.shopCode, hqProductId },
+    params: { shopCode: props.shopCode, id: hqProductId },
   })
 }
 

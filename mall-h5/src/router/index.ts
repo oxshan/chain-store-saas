@@ -30,10 +30,10 @@ const router = createRouter({
     { path: '/s/:shopCode', name: 'shop-home', component: () => import('@/views/mall/ShopHome.vue'), props: true },
     { path: '/s/:shopCode/stores', name: 'store-select', component: () => import('@/views/mall/StoreSelect.vue'), props: true },
     {
-      path: '/s/:shopCode/products/:hqProductId',
+      path: '/s/:shopCode/products/:id',
       name: 'product-detail',
       component: () => import('@/views/mall/ProductDetail.vue'),
-      props: true,
+      props: (route) => ({ shopCode: route.params.shopCode, hqProductId: route.params.id }),
     },
     { path: '/s/:shopCode/login', name: 'login', component: () => import('@/views/Login.vue'), props: true },
     { path: '/s/:shopCode/me', name: 'profile', component: () => import('@/views/Profile.vue'), props: true },
@@ -64,6 +64,12 @@ const router = createRouter({
       component: () => import('@/views/points/PointsLedger.vue'),
       props: true,
       meta: { requiresAuth: true },
+    },
+    {
+      path: '/s/:shopCode/preparing',
+      name: 'shop-preparing',
+      component: () => import('@/views/ShopPreparing.vue'),
+      props: true,
     },
     {
       path: '/s/:shopCode/unavailable',

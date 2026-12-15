@@ -27,7 +27,8 @@ class MerchantTenantLineHandlerTest {
     void defaultIgnoreListIsThePlatformLevelTablesFromTheDataModel() {
         assertThat(new TenantProperties(null, null).ignoreTables()).containsExactly(
                 "plat_*", "auth_staff_account", "auth_customer", "auth_customer_address",
-                "sys_region", "sys_sms_log", "ful_logistics_company", "ful_track_notify_log", "pay_notify_log");
+                "sys_region", "sys_sms_log", "sys_notification_log",
+                "ful_logistics_company", "ful_track_notify_log", "pay_notify_log");
         assertThat(handler.getTenantIdColumn()).isEqualTo("merchant_id");
     }
 

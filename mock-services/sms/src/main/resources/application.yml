@@ -28,3 +28,8 @@ mock-sms:
   templates:
     LOGIN_CODE: "【连锁商城】您的登录验证码是 ${code}，${minutes} 分钟内有效，请勿泄露给他人。"
     VERIFY_CODE: "【连锁商城】您的验证码是 ${code}，${minutes} 分钟内有效，请勿泄露给他人。"
+    PICKUP_ORDER_PAID: "【连锁商城】您的自提订单已支付成功，请于 ${pickupTime} 前往 ${storeName} 凭核销码 ${pickupCode} 取货。"
+    PICKUP_REMINDER: "【连锁商城】温馨提醒：您的自提订单将于 ${pickupTime} 到期取货，请前往 ${storeName} 凭核销码 ${pickupCode} 取货。"
+    EXPRESS_SHIPPED: "【连锁商城】您的订单已由 ${companyName} 发出，运单号 ${waybillNo}，请注意查收。"
+    PICKUP_VERIFIED: "【连锁商城】您在 ${storeName} 的自提订单已于 ${verifiedTime} 完成取货核销，感谢您的光临。"
+    REFUND_SUCCEEDED: "【连锁商城】您的订单退款 ¥${amount} 已原路退回，请注意查收。"

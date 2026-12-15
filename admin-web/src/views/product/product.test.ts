@@ -103,6 +103,7 @@ describe('表单', () => {
         { id: '12', spec: { 尺寸: '8寸' }, specText: '8寸', skuCode: '', originalPrice: 30000, price: 26800, weightGrams: 0, status: 'DISABLED' },
       ],
       options: [{ id: '21', name: '生日牌', type: 'TEXT', required: false, choices: [] }],
+      syncTaskId: null,
       createdAt: '', updatedAt: '',
     }
     const form = toProductForm(product)

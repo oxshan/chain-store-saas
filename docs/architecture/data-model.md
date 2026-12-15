@@ -12,6 +12,7 @@
 | `mock_wechatpay` | MySQL 8（同实例独立库） | 微信支付模拟服务 |
 | `mock_sms` | MySQL 8（同实例独立库） | 短信模拟服务 |
 | `mock_logistics` | MySQL 8（同实例独立库） | 物流模拟服务（运单、订阅、轨迹、推送记录） |
+| `mock_map` | MySQL 8（同实例独立库） | 地图模拟服务（省市区中心点、测试 POI、调用记录） |
 | Redis | 缓存 | 验证码、幂等键、token 黑名单、分布式锁、商品缓存 |
 | RocketMQ | 消息 | 延时消息、领域事件、商品同步 |
 | Bitiful | 对象存储 | `public` 桶（商品图）、`private` 桶（营业执照） |

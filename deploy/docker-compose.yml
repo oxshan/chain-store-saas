@@ -159,6 +159,10 @@ services:
       KUAIDI100_KEY: ${KUAIDI100_KEY:?请在 deploy/.env 里设置 KUAIDI100_KEY}
       LOGISTICS_CALLBACK_URL: http://backend:8080/api/callback/v1/logistics/kuaidi100
       LOGISTICS_CALLBACK_SALT: ${LOGISTICS_CALLBACK_SALT:?请在 deploy/.env 里设置 LOGISTICS_CALLBACK_SALT}
+      # 地图服务（高德 Web 服务 API 协议）：第一期对接 mock-map，换真实高德时 AMAP_URL 改为 https://restapi.amap.com 并换成真实 Key
+      AMAP_URL: http://mock-map:8094
+      AMAP_KEY: ${AMAP_KEY:?请在 deploy/.env 里设置 AMAP_KEY}
+      AMAP_PRIVATE_KEY: ${AMAP_PRIVATE_KEY:-}
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
       SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
       TZ: Asia/Shanghai
@@ -267,6 +271,32 @@ services:
       TZ: Asia/Shanghai
     ports:
       - "8093:8093"
+    restart: unless-stopped
+
+  # 地图模拟（仿高德 Web 服务 API）：后端的 GeoClient 调它的地理编码、逆地理编码、IP 定位、输入提示；
+  # 浏览器打开 http://localhost:8094 看调用记录、增删改测试 POI
+  mock-map:
+    build:
+      context: ../mock-services
+      args:
+        SERVICE: map
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      PORT: "8094"
+      MYSQL_HOST: mysql
+      MYSQL_DATABASE: mock_map
+      MYSQL_USER: chain_store
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?}
+      AMAP_KEY: ${AMAP_KEY:?请在 deploy/.env 里设置 AMAP_KEY}
+      AMAP_PRIVATE_KEY: ${AMAP_PRIVATE_KEY:-}
+      # 没命中映射的公网 IP 定位到哪个城市（adcode，默认上海）；映射格式见 mock-services/map/README.md
+      AMAP_MOCK_DEFAULT_IP_ADCODE: ${AMAP_MOCK_DEFAULT_IP_ADCODE:-310000}
+      AMAP_MOCK_IP_MAPPINGS: ${AMAP_MOCK_IP_MAPPINGS:-}
+      TZ: Asia/Shanghai
+    ports:
+      - "8094:8094"
     restart: unless-stopped
 
 volumes:

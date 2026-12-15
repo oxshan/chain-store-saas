@@ -42,6 +42,56 @@ cd backend && ./mvnw -v              # 确认输出里的 Java version 是 25
 - 本地仓库位置和镜像源沿用各自机器的 Maven `settings.xml`。**项目里不提交 `settings.xml`，也不在项目里改 `localRepository`**。
 - 本机同时装了多个 Docker 运行时（Docker Desktop、OrbStack 等）时，Testcontainers 和 `docker compose` 用的是当前 docker context；`docker context ls` 确认一下。
 
+## 橘子蛋糕三店演示（F21 第一批）
+
+需要单独体验 C 端时，在**独立工作区**的仓库根目录执行本节。无需启动下文的常规开发环境。脚本用项目自带的 Compose 配置创建随机命名的本机 `dev` 项目，单独分配 MySQL、Redis、RocketMQ 卷和网络。只向 `127.0.0.1` 发布 H5 和短信模拟服务的随机端口，后端及其余 mock 走内部网络。业务数据全部经公开 API 创建。
+
+### 准备与运行
+
+使用 macOS / Linux、Bash、Python 3.9+、OpenSSL、上表的 Java / Node 工具和支持 `config --format json`、`up --wait --wait-timeout` 的 Docker Compose。Docker 必须通过本机 Unix socket 访问，使用默认或当前本地 context，移除 `DOCKER_HOST`、`DOCKER_CONTEXT`、`COMPOSE_PROJECT_NAME`、`BASE_URL` 等目标覆盖变量。先在本机备好 `mysql:8.4`、`redis:7.4-alpine`、`apache/rocketmq:5.5.0`、`eclipse-temurin:25-jre` 和 `nginx:1.29-alpine` 镜像，脚本不会拉取或构建镜像。
+
+```bash
+# 仅准备当前工作区的构建产物。确认 java -version 为 25
+java -version
+(cd backend && ./mvnw -DskipTests package)
+(cd mock-services && ./mvnw -DskipTests package)
+(cd mall-h5 && pnpm install --frozen-lockfile && pnpm build)
+
+# 首跑创建新实例，等待 RocketMQ 与后端就绪，并生成演示数据
+SPRING_PROFILES_ACTIVE=dev ./scripts/seed-demo.sh --init
+
+# 同一工作区无参数复跑，核对各店数据并重新打印入口
+SPRING_PROFILES_ACTIVE=dev ./scripts/seed-demo.sh
+```
+
+脚本不读取 `deploy/.env`，自动生成本次测试凭据。`target/seed-demo/` 下的 Compose 配置和状态包含本地测试密钥与登录会话，仅当前用户可读，勿分享、提交或复制到其他工作区。不要让其他人使用这套实例。缺少 `dev`、传入目标 URL、缺少本次初始化状态、容器身份或隔离配置不符都会拒绝写入。已有目录时 `--init` 会退出。
+
+### 切店验收
+
+1. 用 ego-lite 打开脚本输出的 `http://127.0.0.1:<端口>/s/<shopCode>`，在首页顶部选择门店。依次进入三家店，点「橘子云朵生日蛋糕」和「已选规格」，核对 6 寸 / 8 寸 × 原味奶油 / 海盐奶油、蜡烛、生日牌和提前 4 小时预订提示。返回首页再切店。
+2. 对照下表核对起价、规格库存和脚本输出。每店各有 12 款、21 个独立 SKU、21 笔初始入库流水。每日一条通用自提规则，从 10:00 到 20:00，每小时一段。脚本通过 C 端 API 检查次日 10 个不重复时段。
+
+| 门店 | 橘子云朵起价 | 每个 SKU 库存 | 全店库存 | 每段自提容量 |
+|---|---:|---:|---:|---:|
+| 静安寺烘焙坊 | ¥168 | 8 | 168 | 10 |
+| 新天地手作店 | ¥169 | 12 | 252 | 20 |
+| 徐家汇店 | ¥170 | 16 | 336 | 30 |
+
+3. 测试顾客 `13900002102` 已有一个默认上海地址。可从店铺 `/login` 获取验证码，在打印的本地短信页查看。刚初始化后需等同号 60 秒发送间隔。老板测试号为 `13900002101`。
+4. 无参数复跑应显示 `业务写请求 0`，下发任务仍为 1，三店商品数、库存、流水和时段不变。脚本等待进行中的同步，按总部商品和门店只下发缺失组合。根据门店 SKU 的既有流水和库存跳过已入库项，首次入库使用稳定的业务单号和幂等键。同步超时可稍后复跑，失败任务会提示检查，不强制重发。请勿在此实例混入其他业务数据。
+
+### 范围与清理
+
+演示包含套餐、连锁入驻与审核、独立库存、三店门店价、首页五类商品（生日蛋糕、慕斯、千层、切块、面包）、面包配送满 99 元包邮模板、满 60 减 6 券和满 200 减 20 活动。独立库存不建总部仓。公开接口的蜡烛和生日牌为不加价选项。演示未连接对象存储，商品使用页面默认占位图。本批验收到浏览和选规格，下单、支付、核销和发货留待后续。
+
+确认不再需要这套演示数据后，可在原工作区清理。将 `project` 设为初始化输出的完整项目名，核对 `ps` 中的容器名称，再执行最后一行。该操作会永久删除本次演示卷。若初始化在服务启动期间失败且未生成 `state.json`，也可按此方法清理后重新初始化。
+
+```bash
+project=$(python3 -c 'import json; print(json.load(open("target/seed-demo/compose.json"))["name"])')
+docker compose --env-file /dev/null -p "$project" -f target/seed-demo/compose.json ps -a
+docker compose --env-file /dev/null -p "$project" -f target/seed-demo/compose.json down -v && rm -r target/seed-demo
+```
+
 ## 本地启动
 
 ### 方式一：全部用 docker-compose（最省事）

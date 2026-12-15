@@ -12,12 +12,10 @@ import org.apache.rocketmq.client.core.RocketMQClientTemplate;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -45,16 +43,12 @@ public class CommonMqAutoConfiguration {
         return new MqOutbox(jdbc, ids, jsonMapper, clock);
     }
 
-    @Configuration(proxyBeanMethods = false)
-    @ConditionalOnClass(RocketMQClientTemplate.class)
-    static class RocketMqConfiguration {
-
-        @Bean
-        @ConditionalOnBean(RocketMQClientTemplate.class)
-        @ConditionalOnMissingBean(MqSender.class)
-        MqSender rocketMqSender(RocketMQClientTemplate template) {
-            return new RocketMqSender(template);
-        }
+    /** 启用了 RocketMQ（{@code chainstore.mq.enabled=true}，由 {@code chainstore.mq.endpoints} 推导）才有发送端。 */
+    @Bean
+    @ConditionalOnProperty(name = "chainstore.mq.enabled", havingValue = "true")
+    @ConditionalOnMissingBean(MqSender.class)
+    public MqSender rocketMqSender(RocketMQClientTemplate template) {
+        return new RocketMqSender(template);
     }
 
     /** 有数据库就创建；没有可用的 {@link MqSender} 时不投递（消息留在 PENDING）。 */

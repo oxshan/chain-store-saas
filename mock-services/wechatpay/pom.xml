@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.chainstore.mock</groupId>
+        <artifactId>mock-services</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>mock-wechatpay</artifactId>
+    <name>mock-wechatpay</name>
+    <description>微信支付服务商接口模拟 + 模拟收银台</description>
+
+    <build>
+        <finalName>mock-wechatpay</finalName>
+    </build>
+</project>

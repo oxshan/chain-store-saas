@@ -62,18 +62,30 @@ class RocketMqEndToEndTest extends IntegrationTest {
     static {
         ROCKETMQ.start();
         try {
-            exec("sh", "mqadmin", "updateTopic", "-n", "localhost:9876", "-c", "DefaultCluster", "-t", TOPIC, "-a", "+message.type=NORMAL");
-            exec("sh", "mqadmin", "updateSubGroup", "-n", "localhost:9876", "-c", "DefaultCluster", "-g", GROUP);
+            createTopicAndGroup();
         } catch (IOException | InterruptedException e) {
             throw new IllegalStateException(e);
         }
     }
 
-    private static void exec(String... command) throws IOException, InterruptedException {
-        var result = ROCKETMQ.execInContainer(command);
-        if (result.getExitCode() != 0) {
-            throw new IllegalStateException("mqadmin 失败: " + result.getStdout() + result.getStderr());
+    /**
+     * 建主题和消费组，并等到 namesrv 里能查到主题路由为止。
+     * 代理就绪时 broker 可能还没向 namesrv 注册完，这时建主题会失败或路由还查不到，所以带重试。
+     */
+    private static void createTopicAndGroup() throws IOException, InterruptedException {
+        String last = "";
+        for (int attempt = 0; attempt < 60; attempt++) {
+            ROCKETMQ.execInContainer("sh", "mqadmin", "updateTopic", "-n", "localhost:9876", "-c", "DefaultCluster",
+                    "-t", TOPIC, "-a", "+message.type=NORMAL");
+            ROCKETMQ.execInContainer("sh", "mqadmin", "updateSubGroup", "-n", "localhost:9876", "-c", "DefaultCluster", "-g", GROUP);
+            var route = ROCKETMQ.execInContainer("sh", "mqadmin", "topicRoute", "-n", "localhost:9876", "-t", TOPIC);
+            last = route.getStdout() + route.getStderr();
+            if (route.getExitCode() == 0 && route.getStdout().contains("brokerDatas") && route.getStdout().contains("broker-a")) {
+                return;
+            }
+            Thread.sleep(1000);
         }
+        throw new IllegalStateException("RocketMQ 主题路由 60 秒内没有就绪: " + last);
     }
 
     private static int freePort() {

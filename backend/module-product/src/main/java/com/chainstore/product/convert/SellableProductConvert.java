@@ -27,6 +27,7 @@ public final class SellableProductConvert {
         return ProductCard.builder()
                 .hqProductId(p.hqProductId())
                 .productId(p.getId())
+                .onSaleSkuIds(bo.getSkus().stream().filter(bo::skuOnSale).map(Sku::getId).toList())
                 .categoryId(p.getCategoryId())
                 .title(p.getTitle())
                 .subtitle(p.getSubtitle())

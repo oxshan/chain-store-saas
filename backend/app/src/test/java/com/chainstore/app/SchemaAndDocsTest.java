@@ -58,7 +58,19 @@ class SchemaAndDocsTest extends IntegrationTest {
                 "V202612160100__product_create_catalog.sql",
                 "V202612160101__product_create_sync.sql",
                 "V202612160200__marketing_create_coupon_and_full_reduction.sql",
-                "V202612160210__common_create_notification_log.sql");
+                "V202612160210__common_create_notification_log.sql",
+                "V202612161000__mall_create_home_config.sql");
+    }
+
+    @Test
+    void homeConfigIsUniquePerMerchant() {
+        assertThat(columns("mall_home_config"))
+                .containsEntry("banners", "json")
+                .containsEntry("category_entries", "json")
+                .containsEntry("product_groups", "json")
+                .containsEntry("notice", "varchar(255)")
+                .containsEntry("published_at", "datetime(3)");
+        assertThat(uniqueIndexColumns("mall_home_config")).containsExactlyInAnyOrder("id", "merchant_id");
     }
 
     @Test
@@ -311,7 +323,7 @@ class SchemaAndDocsTest extends IntegrationTest {
                 + "FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name <> 'flyway_schema_history'")
                 .query().listOfRows();
 
-        assertThat(tables).hasSize(41).allSatisfy(row -> {
+        assertThat(tables).hasSize(42).allSatisfy(row -> {
             assertThat(row.get("e")).isEqualTo("InnoDB");
             assertThat(row.get("c")).isEqualTo("utf8mb4_0900_ai_ci");
         });
@@ -343,6 +355,11 @@ class SchemaAndDocsTest extends IntegrationTest {
                         "/api/mall/v1/{shopCode}/me", "/api/mall/v1/{shopCode}/addresses",
                         "/api/mall/v1/{shopCode}/addresses/{id}", "/api/mall/v1/{shopCode}/addresses/{id}/default",
                         "/api/mall/v1/regions", "/api/mall/v1/logistics-companies", "/api/mall/v1/{shopCode}/shop",
+                        "/api/mall/v1/{shopCode}/shop/summary", "/api/mall/v1/{shopCode}/home",
+                        "/api/mall/v1/{shopCode}/stores", "/api/mall/v1/{shopCode}/locations",
+                        "/api/mall/v1/{shopCode}/locations/{id}/pickup-slots",
+                        "/api/mall/v1/{shopCode}/products", "/api/mall/v1/{shopCode}/catalog/products",
+                        "/api/mall/v1/{shopCode}/catalog/products/{hqProductId}",
                         "/api/mall/v1/merchant-applications")
                 .allMatch(p -> p.startsWith("/api/mall/v1/{shopCode}/") || p.equals("/api/mall/v1/regions")
                         || p.equals("/api/mall/v1/logistics-companies") || p.startsWith("/api/mall/v1/merchant-applications"));
@@ -355,6 +372,8 @@ class SchemaAndDocsTest extends IntegrationTest {
                 "/api/platform/v1/merchants/{id}/resume", "/api/platform/v1/merchants/{id}/plan");
         assertThat(merchant.propertyNames()).contains(
                 "/api/merchant/v1/settings",
+                "/api/merchant/v1/shop-setup/progress",
+                "/api/merchant/v1/decoration/home",
                 "/api/merchant/v1/inventory/stocks",
                 "/api/merchant/v1/inventory/stocks/adjust",
                 "/api/merchant/v1/inventory/stocks/batch-init",

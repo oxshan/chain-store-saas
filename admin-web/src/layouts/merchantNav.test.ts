@@ -17,7 +17,15 @@ const MANAGER = new Set([
   'shop-settings:view',
 ])
 const CLERK = new Set(['dashboard:view', 'store:view', 'inventory:view', 'order:view', 'pickup:verify'])
-const OWNER = new Set([...MANAGER, 'store:edit', 'product:edit', 'shop-settings:edit', 'member:adjust-points', 'marketing:edit'])
+const OWNER = new Set([
+  ...MANAGER,
+  'store:edit',
+  'product:edit',
+  'shop-settings:edit',
+  'decoration:edit',
+  'member:adjust-points',
+  'marketing:edit',
+])
 
 const labels = (can: Set<string>, isChainCopyMode = false) =>
   visibleNav(MERCHANT_NAV, (p) => can.has(p), isChainCopyMode).map((g) => [g.label, g.items.map((i) => i.label)])
@@ -32,7 +40,7 @@ describe('visibleNav', () => {
       ['员工', ['员工管理']],
       ['会员', ['会员列表']],
       ['营销', ['优惠券', '满减活动']],
-      ['设置', ['开店引导', '运费模板', '修改密码']],
+      ['设置', ['开店引导', '店铺装修', '运费模板', '修改密码']],
     ])
   })
 
@@ -45,7 +53,7 @@ describe('visibleNav', () => {
       ['员工', ['员工管理']],
       ['会员', ['会员列表']],
       ['营销', ['优惠券', '满减活动']],
-      ['设置', ['开店引导', '同步策略', '运费模板', '修改密码']],
+      ['设置', ['开店引导', '店铺装修', '同步策略', '运费模板', '修改密码']],
     ])
     expect(labels(MANAGER, true)).toEqual([
       ['概况', ['经营概况']],

@@ -44,9 +44,10 @@ export function getSelectedStoreId(shopCode: string): string | null {
   }
 }
 
-export function setSelectedStoreId(shopCode: string, storeId: string): void {
+export function setSelectedStoreId(shopCode: string, storeId: string | null): void {
   try {
-    localStorage.setItem(`${SELECTED_STORE_PREFIX}${shopCode}`, storeId)
+    if (storeId == null) localStorage.removeItem(`${SELECTED_STORE_PREFIX}${shopCode}`)
+    else localStorage.setItem(`${SELECTED_STORE_PREFIX}${shopCode}`, storeId)
   } catch {
     // 忽略隐私模式等存储异常
   }

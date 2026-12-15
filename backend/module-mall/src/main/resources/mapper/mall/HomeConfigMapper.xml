@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 店铺首页装修配置（mall_home_config）。merchant_id 条件由多租户插件自动加，这里不写。 -->
+<mapper namespace="com.chainstore.mall.mapper.HomeConfigMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.mall.model.HomeConfig">
+        <id column="id" property="id"/>
+        <result column="merchant_id" property="merchantId"/>
+        <result column="banners" property="banners"/>
+        <result column="category_entries" property="categoryEntries"/>
+        <result column="notice" property="notice"/>
+        <result column="product_groups" property="productGroups"/>
+        <result column="published_at" property="publishedAt"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, merchant_id, banners, category_entries, notice, product_groups, published_at,
+        created_at, updated_at, created_by, updated_by
+    </sql>
+
+    <select id="selectCurrent" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM mall_home_config LIMIT 1
+    </select>
+</mapper>

@@ -10,6 +10,8 @@ function go(name: string) {
   if (name === props.active) return
   if (name === 'home') {
     void router.replace({ name: 'shop-home', params: { shopCode: props.shopCode } })
+  } else if (name === 'category') {
+    void router.replace({ name: 'shop-home', params: { shopCode: props.shopCode }, query: { tab: 'catalog' } })
   } else if (name === 'me') {
     void router.replace({ name: 'profile', params: { shopCode: props.shopCode } })
   } else {

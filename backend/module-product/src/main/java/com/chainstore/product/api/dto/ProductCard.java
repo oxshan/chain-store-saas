@@ -1,5 +1,6 @@
 package com.chainstore.product.api.dto;
 
+import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -19,6 +20,9 @@ public class ProductCard {
 
     /** 实际售卖的商品 ID（独立库存为副本，共享库存同 {@code hqProductId}） */
     private Long productId;
+
+    @Builder.Default
+    private List<Long> onSaleSkuIds = List.of();
 
     /** 分类 ID */
     private Long categoryId;

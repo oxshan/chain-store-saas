@@ -1,4 +1,4 @@
-package com.chainstore.auth.internal.staff;
+package com.chainstore.auth.enums;
 
 import static com.chainstore.auth.api.StaffRole.ADMIN;
 import static com.chainstore.auth.api.StaffRole.CLERK;

@@ -41,6 +41,7 @@
         <archunit.version>1.5.1</archunit.version>
         <rocketmq-spring.version>2.3.6</rocketmq-spring.version>
         <rocketmq-client-java.version>5.2.2</rocketmq-client-java.version>
+        <awssdk.version>2.61.0</awssdk.version>
     </properties>
 
     <dependencyManagement>
@@ -81,6 +82,22 @@
                 <version>${rocketmq-client-java.version}</version>
             </dependency>
 
+            <!-- 对象存储（Bitiful，S3 兼容）：只用预签名，本地计算不发请求，所以排除掉 HTTP 客户端 -->
+            <dependency>
+                <groupId>software.amazon.awssdk</groupId>
+                <artifactId>s3</artifactId>
+                <version>${awssdk.version}</version>
+                <exclusions>
+                    <exclusion>
+                        <groupId>software.amazon.awssdk</groupId>
+                        <artifactId>netty-nio-client</artifactId>
+                    </exclusion>
+                    <exclusion>
+                        <groupId>software.amazon.awssdk</groupId>
+                        <artifactId>apache5-client</artifactId>
+                    </exclusion>
+                </exclusions>
+            </dependency>
             <dependency>
                 <groupId>com.chainstore</groupId>
                 <artifactId>common</artifactId>

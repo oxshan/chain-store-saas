@@ -2,6 +2,14 @@ chainstore:
   outbox:
     # 测试里手动调用投递器，不启动定时扫描
     enabled: false
+  storage:
+    # 预签名是本地计算，测试用假的密钥即可
+    endpoint: https://s3.test.invalid
+    region: cn-east-1
+    access-key: test-access-key
+    secret-key: test-secret-key
+    public-bucket: test-public
+    private-bucket: test-private
   sms:
     mock:
       # 集成测试用内存里的假通道（见 CustomerTestSupport）；这里只是让默认通道能装配

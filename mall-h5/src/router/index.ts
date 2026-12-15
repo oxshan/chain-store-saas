@@ -1,5 +1,7 @@
 import { createRouter, createWebHistory, type RouteLocationNormalized, type RouteLocationRaw } from 'vue-router'
+import { mallHttp } from '@/api'
 import { isLoggedIn } from '@/api/session'
+import { createShopGate } from './shopGate'
 
 /** 需要登录的页面没登录时去登录页，登录后回到原来要去的页面。 */
 export function authGuard(to: RouteLocationNormalized, loggedIn: boolean): RouteLocationRaw | true {
@@ -18,11 +20,13 @@ export function safeRedirect(redirect: unknown, shopCode: string): string {
   return inShop && !redirect.startsWith(`${prefix}/login`) ? redirect : home
 }
 
-// 店铺入口：/s/{shopCode}（PRD 4.1）
+// 店铺入口：/s/{shopCode}（PRD 4.1）；商户入驻申请：/apply（申请时还没有店铺）
 const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/', name: 'landing', component: () => import('@/views/Landing.vue') },
+    { path: '/apply', name: 'apply', component: () => import('@/views/onboarding/Apply.vue') },
+    { path: '/apply/progress', name: 'apply-progress', component: () => import('@/views/onboarding/ApplyProgress.vue') },
     { path: '/s/:shopCode', name: 'shop-home', component: () => import('@/views/ShopHomePlaceholder.vue'), props: true },
     { path: '/s/:shopCode/login', name: 'login', component: () => import('@/views/Login.vue'), props: true },
     { path: '/s/:shopCode/me', name: 'profile', component: () => import('@/views/Profile.vue'), props: true },
@@ -47,10 +51,18 @@ const router = createRouter({
       props: true,
       meta: { requiresAuth: true },
     },
+    {
+      path: '/s/:shopCode/unavailable',
+      name: 'shop-unavailable',
+      component: () => import('@/views/ShopUnavailable.vue'),
+      props: (route) => ({ shopCode: route.params.shopCode, reason: route.query.reason }),
+    },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],
 })
 
+// 停用 / 套餐到期的店铺：所有店铺页面都进不去，统一显示"店铺暂停营业"
+router.beforeEach(createShopGate((shopCode) => mallHttp(shopCode).get('/shop', { silent: true })))
 router.beforeEach((to) => authGuard(to, isLoggedIn()))
 
 declare module 'vue-router' {

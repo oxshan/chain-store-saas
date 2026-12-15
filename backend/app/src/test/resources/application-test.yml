@@ -6,6 +6,9 @@ chainstore:
     mock:
       # 集成测试用内存里的假通道（见 CustomerTestSupport）；这里只是让默认通道能装配
       app-secret: test-sms-mock-secret-0123456789
+  payment:
+    # 集成测试不装配真实的支付渠道（它需要证书和私钥）；渠道客户端本身在 module-payment 里测
+    provider: none
   security:
     jwt:
       platform:

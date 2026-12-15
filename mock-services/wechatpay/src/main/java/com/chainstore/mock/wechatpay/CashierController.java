@@ -150,7 +150,7 @@ public class CashierController {
             <style>
               body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif; background: #f6f7f9; color: #1f2329; }
               .bar { background: #fff3cd; color: #7a5b00; font-size: 12px; text-align: center; padding: 6px 12px; }
-              .card { max-width: 420px; margin: 24px auto; background: #fff; border: 1px solid #e5e6eb; border-radius: 8px; padding: 28px 24px; text-align: center; }
+              .card { box-sizing: border-box; width: calc(100% - 32px); max-width: 420px; margin: 24px auto; background: #fff; border: 1px solid #e5e6eb; border-radius: 8px; padding: 28px 24px; text-align: center; }
               .merchant { font-size: 15px; color: #4e5969; }
               .amount { font-size: 40px; font-weight: 600; margin: 12px 0 4px; font-variant-numeric: tabular-nums; }
               .amount small { font-size: 22px; margin-right: 2px; }

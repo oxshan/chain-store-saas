@@ -178,7 +178,8 @@ class StaffManagementTest extends StaffTestSupport {
         mvc.perform(auth(json(put(STAFF + "/" + ownerId), "{\"role\":\"ADMIN\"}"), admin)).andExpect(jsonPath("$.code").value(122011));
         setStatus(owner, ownerId, "DISABLED").andExpect(jsonPath("$.code").value(122011));
         setStatus(admin, adminId, "DISABLED").andExpect(jsonPath("$.code").value(122010));
-        setStatus(admin, adminId, "GONE").andExpect(jsonPath("$.code").value(100001));
+        // 状态是枚举：不认识的值按请求格式错误处理（与其他枚举字段一致）
+        setStatus(admin, adminId, "GONE").andExpect(jsonPath("$.code").value(100002));
         setStatus(owner, 123L, "DISABLED").andExpect(jsonPath("$.code").value(123002));
     }
 

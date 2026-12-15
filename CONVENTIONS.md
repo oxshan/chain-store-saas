@@ -98,6 +98,7 @@ com.chainstore.<module>/
 
 - 单元测试放与被测类相同的包；集成测试放 `app` 模块，按业务分包。
 - 每个功能必须有商户隔离测试；涉及并发的写操作必须有并发测试。
+- **网页测试（手动验证、截图、端到端走查）一律使用 ego-lite 浏览器（ego-browser skill），不使用 Chrome**（包括 chrome-devtools、无头 Chrome）。
 
 ---
 

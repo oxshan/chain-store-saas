@@ -50,7 +50,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * 商品集成测试的公共部分：测试商户的套餐、库存模式、请求辅助方法，以及门店模块（F3 尚未实现）和库存模块（F6）扩展点的测试替身。
+ * 商品集成测试的公共部分：测试商户的套餐、库存模式、请求辅助方法，以及门店模块和库存模块扩展点的测试替身。
  */
 @Import(ProductTestSupport.Config.class)
 abstract class ProductTestSupport extends IntegrationTest {
@@ -61,7 +61,7 @@ abstract class ProductTestSupport extends IntegrationTest {
     static final String SYNC_POLICY = "/api/merchant/v1/sync-policy";
     static final String SYNC_TASKS = "/api/merchant/v1/sync-tasks";
 
-    /** 门店总分关系的测试替身（F3 尚未实现 BranchApi）。按商户登记分店。 */
+    /** 门店总分关系的测试替身，按商户登记分店。 */
     static final class StubBranchApi implements BranchApi {
 
         final Map<Long, List<BranchInfo>> byMerchant = new ConcurrentHashMap<>();
@@ -95,7 +95,7 @@ abstract class ProductTestSupport extends IntegrationTest {
         }
     }
 
-    /** 门店模块的测试替身：覆盖 F3 尚未实现的方法（总部仓、门店权限、分店名称），其余委托给真实 bean。 */
+    /** 门店模块的测试替身：提供总部仓、门店权限和分店名称，其余委托给真实 bean。 */
     static final class StubStoreLocationApi implements StoreLocationApi {
 
         private final StoreLocationApi delegate;
@@ -191,6 +191,7 @@ abstract class ProductTestSupport extends IntegrationTest {
     @TestConfiguration(proxyBeanMethods = false)
     static class Config {
         @Bean
+        @Primary
         StubBranchApi stubBranchApi() {
             return new StubBranchApi();
         }

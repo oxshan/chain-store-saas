@@ -377,21 +377,26 @@ class CustomerLoginTest extends CustomerTestSupport {
     // ---------- 店铺、账号状态 ----------
 
     @Test
-    void unknownOrSuspendedShopIsTreatedAsNotFoundEverywhere() throws Exception {
+    void unknownShopIsNotFoundAndSuspendedShopIsClosedOnEveryEndpoint() throws Exception {
         String phone = newPhone();
         Session session = login(shopA, phone);
         int sentBefore = sms.sent.size();
 
-        for (String shop : List.of("no-such-shop", suspendedShop, "bad code!")) {
-            mvc.perform(sendCodeRequest(shop, newPhone(), newIp()))
+        // 店铺不存在（含格式不对的 shopCode）→ 113001；已停用 → 111001。错误码来自平台模块
+        record Case(String shop, int code, String msg) {
+        }
+        for (Case c : List.of(new Case("no-such-shop", 113001, "店铺不存在"), new Case("bad code!", 113001, "店铺不存在"),
+                new Case(suspendedShop, 111001, "店铺暂停营业"))) {
+            mvc.perform(sendCodeRequest(c.shop(), newPhone(), newIp()))
                     .andExpect(status().isOk())
-                    .andExpect(jsonPath("$.code").value(123001))
-                    .andExpect(jsonPath("$.msg").value("店铺不存在或已停业"));
-            loginRequest(shop, phone, "123456").andExpect(jsonPath("$.code").value(123001));
-            mvc.perform(get(mall(shop, "/me")).header("Authorization", session.bearer()))
-                    .andExpect(jsonPath("$.code").value(123001));
-            mvc.perform(get(mall(shop, "/addresses")).header("Authorization", session.bearer()))
-                    .andExpect(jsonPath("$.code").value(123001));
+                    .andExpect(jsonPath("$.code").value(c.code()))
+                    .andExpect(jsonPath("$.msg").value(c.msg()))
+                    .andExpect(jsonPath("$.data").value((Object) null));
+            loginRequest(c.shop(), phone, "123456").andExpect(jsonPath("$.code").value(c.code()));
+            mvc.perform(get(mall(c.shop(), "/me")).header("Authorization", session.bearer()))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(c.code()));
+            mvc.perform(get(mall(c.shop(), "/addresses")).header("Authorization", session.bearer()))
+                    .andExpect(jsonPath("$.code").value(c.code()));
         }
         assertThat(sms.sent).hasSize(sentBefore);
     }

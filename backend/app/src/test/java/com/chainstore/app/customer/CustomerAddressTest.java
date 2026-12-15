@@ -122,12 +122,12 @@ class CustomerAddressTest extends CustomerTestSupport {
                 .andExpect(jsonPath("$.data.length()").value(0));
         // 已删除的再删、再改、再设默认都是"不存在"
         mvc.perform(delete(mall(shopA, "/addresses/" + id)).header("Authorization", me.bearer()))
-                .andExpect(jsonPath("$.code").value(123002));
+                .andExpect(jsonPath("$.code").value(123001));
         mvc.perform(put(mall(shopA, "/addresses/" + id)).header("Authorization", me.bearer())
                         .contentType(MediaType.APPLICATION_JSON).content(shanghai("x", null)))
-                .andExpect(jsonPath("$.code").value(123002));
+                .andExpect(jsonPath("$.code").value(123001));
         mvc.perform(patch(mall(shopA, "/addresses/" + id + "/default")).header("Authorization", me.bearer()))
-                .andExpect(jsonPath("$.code").value(123002));
+                .andExpect(jsonPath("$.code").value(123001));
     }
 
     @Test
@@ -165,15 +165,15 @@ class CustomerAddressTest extends CustomerTestSupport {
         mvc.perform(put(mall(shopA, "/addresses/" + aliceAddress)).header("Authorization", bob.bearer())
                         .contentType(MediaType.APPLICATION_JSON).content(shanghai("被 Bob 改了", true)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(123002))
+                .andExpect(jsonPath("$.code").value(123001))
                 .andExpect(jsonPath("$.msg").value("收货地址不存在"));
         mvc.perform(delete(mall(shopA, "/addresses/" + aliceAddress)).header("Authorization", bob.bearer()))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(123002));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(123001));
         mvc.perform(patch(mall(shopA, "/addresses/" + aliceAddress + "/default")).header("Authorization", bob.bearer()))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(123002));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(123001));
         // 从另一个商户的店铺发起也一样
         mvc.perform(delete(mall(shopB, "/addresses/" + aliceAddress)).header("Authorization", bob.bearer()))
-                .andExpect(jsonPath("$.code").value(123002));
+                .andExpect(jsonPath("$.code").value(123001));
 
         // Alice 的地址原封不动；Bob 自己的默认地址也没有被上面的失败请求清掉
         assertThat(row(aliceAddress)).isEqualTo(before);

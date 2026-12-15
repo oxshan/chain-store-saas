@@ -1,12 +1,12 @@
 package com.chainstore.auth.internal.customer;
 
-import com.chainstore.auth.api.AuthErrorCode;
 import com.chainstore.common.error.BizException;
+import com.chainstore.platform.api.PlatformErrorCode;
 import com.chainstore.platform.api.ShopDirectory;
 import com.chainstore.platform.api.ShopRef;
 import org.springframework.stereotype.Component;
 
-/** C 端接口进入店铺：把路径里的 shopCode 解析成商户。店铺不存在和已停用对外是同一个结果。 */
+/** C 端接口进入店铺：把路径里的 shopCode 解析成商户，只放行营业中的店铺。 */
 @Component
 class ShopAccess {
 
@@ -16,10 +16,15 @@ class ShopAccess {
         this.shops = shops;
     }
 
-    /** @throws BizException {@code 123001} 店铺不存在或已停用 */
+    /**
+     * @throws BizException {@code 113001} 店铺不存在；{@code 111001} 店铺暂停营业（已停用）
+     */
     ShopRef require(String shopCode) {
-        return shops.findByShopCode(shopCode)
-                .filter(ShopRef::active)
-                .orElseThrow(() -> new BizException(AuthErrorCode.SHOP_NOT_FOUND));
+        ShopRef shop = shops.findByShopCode(shopCode)
+                .orElseThrow(() -> new BizException(PlatformErrorCode.SHOP_NOT_FOUND));
+        if (!shop.active()) {
+            throw new BizException(PlatformErrorCode.MERCHANT_SUSPENDED);
+        }
+        return shop;
     }
 }

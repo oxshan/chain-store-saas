@@ -19,8 +19,7 @@ public enum AuthErrorCode implements ErrorCode {
     ADDRESS_LIMIT_EXCEEDED(122005, "收货地址最多保存 {0} 个"),
 
     // 类别 3：资源不存在 / 状态冲突
-    SHOP_NOT_FOUND(123001, "店铺不存在或已停业"),
-    ADDRESS_NOT_FOUND(123002, "收货地址不存在"),
+    ADDRESS_NOT_FOUND(123001, "收货地址不存在"),
 
     // 类别 9：系统 / 第三方
     SMS_SEND_FAILED(129001, "短信发送失败，请稍后再试");

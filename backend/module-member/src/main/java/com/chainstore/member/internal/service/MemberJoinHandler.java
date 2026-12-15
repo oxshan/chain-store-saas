@@ -1,4 +1,4 @@
-package com.chainstore.member.internal;
+package com.chainstore.member.internal.service;
 
 import com.chainstore.auth.api.CustomerLoggedInShop;
 import com.chainstore.common.tenant.MerchantContext;

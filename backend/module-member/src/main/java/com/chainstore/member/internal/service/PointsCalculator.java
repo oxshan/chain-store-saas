@@ -1,4 +1,4 @@
-package com.chainstore.member.internal;
+package com.chainstore.member.internal.service;
 
 import com.chainstore.member.api.PointsApi.PointsQuote;
 

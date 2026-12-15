@@ -1,13 +1,15 @@
-package com.chainstore.member.internal;
+package com.chainstore.member.internal.controller;
 
 import com.chainstore.common.idempotent.Idempotent;
 import com.chainstore.common.web.ApiResponse;
 import com.chainstore.common.web.PageQuery;
 import com.chainstore.common.web.PageResult;
-import com.chainstore.member.internal.MemberDtos.AdjustRequest;
-import com.chainstore.member.internal.MemberDtos.LedgerView;
-import com.chainstore.member.internal.MemberDtos.MemberQuery;
-import com.chainstore.member.internal.MemberDtos.MemberView;
+import com.chainstore.member.internal.dto.AdjustRequest;
+import com.chainstore.member.internal.dto.LedgerView;
+import com.chainstore.member.internal.dto.MemberQuery;
+import com.chainstore.member.internal.dto.MemberView;
+import com.chainstore.member.internal.service.MemberQueryService;
+import com.chainstore.member.internal.service.PointsService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;

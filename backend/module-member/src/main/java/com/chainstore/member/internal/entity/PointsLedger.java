@@ -1,4 +1,4 @@
-package com.chainstore.member.internal;
+package com.chainstore.member.internal.entity;
 
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.chainstore.common.data.MerchantEntity;

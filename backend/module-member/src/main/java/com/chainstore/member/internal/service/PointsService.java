@@ -1,6 +1,5 @@
-package com.chainstore.member.internal;
+package com.chainstore.member.internal.service;
 
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chainstore.common.audit.AuditLogger;
 import com.chainstore.common.error.BizException;
 import com.chainstore.common.id.SnowflakeIdGenerator;
@@ -8,6 +7,10 @@ import com.chainstore.common.security.LoginUser;
 import com.chainstore.member.api.MemberErrorCode;
 import com.chainstore.member.api.PointsApi;
 import com.chainstore.member.api.PointsBizType;
+import com.chainstore.member.internal.entity.Member;
+import com.chainstore.member.internal.entity.PointsLedger;
+import com.chainstore.member.internal.mapper.MemberMapper;
+import com.chainstore.member.internal.mapper.PointsLedgerMapper;
 import com.chainstore.platform.api.MerchantSettingApi;
 import com.chainstore.platform.api.MerchantSettings;
 import java.time.Clock;
@@ -147,7 +150,7 @@ public class PointsService implements PointsApi {
 
     private PointsChange post(long memberId, PointsBizType type, String bizNo, Long operatorId, Posting posting) {
         requireBizNo(bizNo);
-        Member member = members.selectOne(Wrappers.<Member>lambdaQuery().eq(Member::getId, memberId).last("FOR UPDATE"));
+        Member member = members.selectByIdForUpdate(memberId);
         if (member == null) {
             throw new BizException(MemberErrorCode.MEMBER_NOT_FOUND);
         }
@@ -196,13 +199,7 @@ public class PointsService implements PointsApi {
     }
 
     private PointsLedger findLedger(PointsBizType type, String bizNo, boolean currentRead) {
-        var query = Wrappers.<PointsLedger>lambdaQuery()
-                .eq(PointsLedger::getBizType, type)
-                .eq(PointsLedger::getBizNo, bizNo);
-        if (currentRead) {
-            query.last("FOR SHARE");
-        }
-        return ledgers.selectOne(query);
+        return currentRead ? ledgers.selectByBizForShare(type, bizNo) : ledgers.selectByBiz(type, bizNo);
     }
 
     private static PointsChange duplicate(PointsLedger existing, long memberId) {

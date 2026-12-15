@@ -1,6 +1,7 @@
-package com.chainstore.member.internal;
+package com.chainstore.member.internal.mq;
 
 import com.chainstore.auth.api.CustomerLoggedInShop;
+import com.chainstore.member.internal.service.MemberJoinHandler;
 import java.nio.charset.StandardCharsets;
 import org.apache.rocketmq.client.annotation.RocketMQMessageListener;
 import org.apache.rocketmq.client.apis.consumer.ConsumeResult;
@@ -17,7 +18,7 @@ import org.springframework.stereotype.Component;
 @RocketMQMessageListener(topic = CustomerLoggedInShop.TOPIC, consumerGroup = CustomerLoggedInShopListener.GROUP, tag = "*")
 public class CustomerLoggedInShopListener implements RocketMQListener {
 
-    static final String GROUP = "member-customer-logged-in-shop";
+    public static final String GROUP = "member-customer-logged-in-shop";
     private static final Logger log = LoggerFactory.getLogger(CustomerLoggedInShopListener.class);
 
     private final MemberJoinHandler handler;

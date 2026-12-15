@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 积分流水。merchant_id 条件由多租户插件自动加，这里不写。 -->
+<mapper namespace="com.chainstore.member.internal.mapper.PointsLedgerMapper">
+
+    <sql id="columns">
+        id, merchant_id, member_id, change_points, balance_after, biz_type, biz_no, remark, operator_id,
+        created_at, updated_at, created_by, updated_by
+    </sql>
+
+    <select id="selectByBiz" resultType="com.chainstore.member.internal.entity.PointsLedger">
+        SELECT <include refid="columns"/> FROM mbr_points_ledger WHERE biz_type = #{bizType} AND biz_no = #{bizNo}
+    </select>
+
+    <select id="selectByBizForShare" resultType="com.chainstore.member.internal.entity.PointsLedger">
+        SELECT <include refid="columns"/> FROM mbr_points_ledger WHERE biz_type = #{bizType} AND biz_no = #{bizNo} FOR SHARE
+    </select>
+
+    <select id="selectPageByMember" resultType="com.chainstore.member.internal.entity.PointsLedger">
+        SELECT <include refid="columns"/> FROM mbr_points_ledger WHERE member_id = #{memberId}
+    </select>
+
+    <select id="selectVisibleByMember" resultType="com.chainstore.member.internal.entity.PointsLedger">
+        SELECT <include refid="columns"/> FROM mbr_points_ledger
+        WHERE member_id = #{memberId} AND change_points &lt;&gt; 0
+        <if test="beforeId != null">AND id &lt; #{beforeId}</if>
+        ORDER BY id DESC
+        LIMIT #{limit}
+    </select>
+</mapper>

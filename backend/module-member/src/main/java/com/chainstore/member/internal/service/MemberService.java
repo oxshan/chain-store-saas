@@ -1,8 +1,9 @@
-package com.chainstore.member.internal;
+package com.chainstore.member.internal.service;
 
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.chainstore.common.tenant.MerchantContext;
 import com.chainstore.member.api.MemberApi;
+import com.chainstore.member.internal.entity.Member;
+import com.chainstore.member.internal.mapper.MemberMapper;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import org.springframework.dao.DuplicateKeyException;
@@ -29,7 +30,7 @@ public class MemberService implements MemberApi {
     @Transactional
     public long ensureMember(long customerId) {
         MerchantContext.require();
-        Member existing = members.selectOne(Wrappers.<Member>lambdaQuery().eq(Member::getCustomerId, customerId));
+        Member existing = members.selectByCustomerId(customerId);
         if (existing != null) {
             return existing.getId();
         }
@@ -44,8 +45,7 @@ public class MemberService implements MemberApi {
             members.insert(member);
             return member.getId();
         } catch (DuplicateKeyException e) {
-            Member winner = members.selectOne(Wrappers.<Member>lambdaQuery()
-                    .eq(Member::getCustomerId, customerId).last("FOR SHARE"));
+            Member winner = members.selectByCustomerIdForShare(customerId);
             if (winner == null) {
                 throw e;
             }

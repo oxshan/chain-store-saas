@@ -1,7 +1,5 @@
-package com.chainstore.member.internal;
+package com.chainstore.member.internal.service;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.chainstore.auth.api.CustomerDirectory;
 import com.chainstore.auth.api.CustomerDirectory.CustomerBrief;
@@ -13,12 +11,17 @@ import com.chainstore.common.web.PageQuery;
 import com.chainstore.common.web.PageResult;
 import com.chainstore.common.web.SortOrder;
 import com.chainstore.member.api.MemberErrorCode;
-import com.chainstore.member.internal.MemberDtos.LedgerCursor;
-import com.chainstore.member.internal.MemberDtos.LedgerView;
-import com.chainstore.member.internal.MemberDtos.MemberQuery;
-import com.chainstore.member.internal.MemberDtos.MemberView;
-import com.chainstore.member.internal.MemberDtos.MyLedgerView;
-import com.chainstore.member.internal.MemberDtos.MyMemberView;
+import com.chainstore.member.internal.dto.LedgerCursor;
+import com.chainstore.member.internal.dto.LedgerView;
+import com.chainstore.member.internal.dto.MemberQuery;
+import com.chainstore.member.internal.dto.MemberView;
+import com.chainstore.member.internal.dto.MyLedgerView;
+import com.chainstore.member.internal.dto.MyMemberView;
+import com.chainstore.member.internal.entity.Member;
+import com.chainstore.member.internal.entity.PointsLedger;
+import com.chainstore.member.internal.mapper.MemberMapper;
+import com.chainstore.member.internal.mapper.PointsLedgerMapper;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import org.springframework.stereotype.Service;
@@ -45,22 +48,17 @@ public class MemberQueryService {
     // ---------- 商户后台 ----------
 
     public PageResult<MemberView> page(MemberQuery query) {
-        LambdaQueryWrapper<Member> where = Wrappers.lambdaQuery();
+        List<Long> customerIds = null;
         if (query.getPhone() != null) {
-            List<Long> customerIds = customerIdsByPhone(query.getPhone());
+            customerIds = customerIdsByPhone(query.getPhone());
             if (customerIds.isEmpty()) {
                 return PageResult.empty(query);
             }
-            where.in(Member::getCustomerId, customerIds);
         }
-        if (query.getJoinedFrom() != null) {
-            where.ge(Member::getJoinedAt, query.getJoinedFrom().atStartOfDay());
-        }
-        if (query.getJoinedTo() != null) {
-            where.lt(Member::getJoinedAt, query.getJoinedTo().plusDays(1).atStartOfDay());
-        }
-        Page<Member> page = members.selectPage(
-                query.toPage(MEMBER_SORT, SortOrder.desc("joinedAt"), SortOrder.desc("id")), where);
+        LocalDateTime joinedFrom = query.getJoinedFrom() == null ? null : query.getJoinedFrom().atStartOfDay();
+        LocalDateTime joinedBefore = query.getJoinedTo() == null ? null : query.getJoinedTo().plusDays(1).atStartOfDay();
+        Page<Member> page = query.toPage(MEMBER_SORT, SortOrder.desc("joinedAt"), SortOrder.desc("id"));
+        members.selectMemberPage(page, customerIds, joinedFrom, joinedBefore);
         Map<Long, CustomerBrief> briefs = customers.findBriefs(
                 page.getRecords().stream().map(Member::getCustomerId).toList());
         return PageResult.of(page, m -> view(m, briefs.get(m.getCustomerId())));
@@ -73,9 +71,8 @@ public class MemberQueryService {
 
     public PageResult<LedgerView> ledger(long memberId, PageQuery query) {
         require(memberId);
-        Page<PointsLedger> page = ledgers.selectPage(
-                query.toPage(LEDGER_SORT, SortOrder.desc("createdAt"), SortOrder.desc("id")),
-                Wrappers.<PointsLedger>lambdaQuery().eq(PointsLedger::getMemberId, memberId));
+        Page<PointsLedger> page = query.toPage(LEDGER_SORT, SortOrder.desc("createdAt"), SortOrder.desc("id"));
+        ledgers.selectPageByMember(page, memberId);
         return PageResult.of(page, LedgerView::of);
     }
 
@@ -99,15 +96,9 @@ public class MemberQueryService {
         if (member == null) {
             return new CursorPageResult<>(List.of(), null, false);
         }
-        LambdaQueryWrapper<PointsLedger> where = Wrappers.<PointsLedger>lambdaQuery()
-                .eq(PointsLedger::getMemberId, member.getId())
-                .ne(PointsLedger::getChangePoints, 0)
-                .orderByDesc(PointsLedger::getId)
-                .last("LIMIT " + (query.getPageSize() + 1));
-        if (cursor != null && cursor.id() != null) {
-            where.lt(PointsLedger::getId, cursor.id());
-        }
-        return CursorPageResult.of(ledgers.selectList(where), query.getPageSize(),
+        List<PointsLedger> fetched = ledgers.selectVisibleByMember(member.getId(), cursor == null ? null : cursor.id(),
+                query.getPageSize() + 1);
+        return CursorPageResult.of(fetched, query.getPageSize(),
                 l -> CursorCodec.encode(new LedgerCursor(l.getId())), MyLedgerView::of);
     }
 
@@ -124,7 +115,7 @@ public class MemberQueryService {
     }
 
     private Member findByCustomer(long customerId) {
-        return members.selectOne(Wrappers.<Member>lambdaQuery().eq(Member::getCustomerId, customerId));
+        return members.selectByCustomerId(customerId);
     }
 
     private Member require(long memberId) {

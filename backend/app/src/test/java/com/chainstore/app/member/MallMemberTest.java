@@ -9,7 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.chainstore.app.customer.CustomerTestSupport;
 import com.chainstore.common.tenant.MerchantContext;
 import com.chainstore.member.api.PointsApi;
-import com.chainstore.member.internal.MemberJoinHandler;
+import com.chainstore.member.internal.service.MemberJoinHandler;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;

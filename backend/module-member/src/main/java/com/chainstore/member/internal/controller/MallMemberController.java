@@ -1,4 +1,4 @@
-package com.chainstore.member.internal;
+package com.chainstore.member.internal.controller;
 
 import com.chainstore.common.error.BizException;
 import com.chainstore.common.security.LoginUser;
@@ -6,8 +6,9 @@ import com.chainstore.common.tenant.MerchantContext;
 import com.chainstore.common.web.ApiResponse;
 import com.chainstore.common.web.CursorPageResult;
 import com.chainstore.common.web.CursorQuery;
-import com.chainstore.member.internal.MemberDtos.MyLedgerView;
-import com.chainstore.member.internal.MemberDtos.MyMemberView;
+import com.chainstore.member.internal.dto.MyLedgerView;
+import com.chainstore.member.internal.dto.MyMemberView;
+import com.chainstore.member.internal.service.MemberQueryService;
 import com.chainstore.platform.api.PlatformErrorCode;
 import com.chainstore.platform.api.ShopDirectory;
 import com.chainstore.platform.api.ShopRef;

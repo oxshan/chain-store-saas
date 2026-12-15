@@ -13,7 +13,7 @@ import com.chainstore.member.api.PointsApi;
 import com.chainstore.member.api.PointsApi.PointsChange;
 import com.chainstore.member.api.PointsApi.PointsQuote;
 import com.chainstore.member.api.PointsBizType;
-import com.chainstore.member.internal.MemberJoinHandler;
+import com.chainstore.member.internal.service.MemberJoinHandler;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;

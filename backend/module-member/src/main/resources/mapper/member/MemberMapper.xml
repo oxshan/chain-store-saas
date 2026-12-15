@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 会员。merchant_id 条件由多租户插件自动加，这里不写。 -->
+<mapper namespace="com.chainstore.member.internal.mapper.MemberMapper">
+
+    <sql id="columns">
+        id, merchant_id, customer_id, points_balance, total_paid_amount, order_count, joined_at, last_order_at, version,
+        created_at, updated_at, created_by, updated_by
+    </sql>
+
+    <select id="selectByCustomerId" resultType="com.chainstore.member.internal.entity.Member">
+        SELECT <include refid="columns"/> FROM mbr_member WHERE customer_id = #{customerId}
+    </select>
+
+    <select id="selectByCustomerIdForShare" resultType="com.chainstore.member.internal.entity.Member">
+        SELECT <include refid="columns"/> FROM mbr_member WHERE customer_id = #{customerId} FOR SHARE
+    </select>
+
+    <select id="selectByIdForUpdate" resultType="com.chainstore.member.internal.entity.Member">
+        SELECT <include refid="columns"/> FROM mbr_member WHERE id = #{id} FOR UPDATE
+    </select>
+
+    <select id="selectMemberPage" resultType="com.chainstore.member.internal.entity.Member">
+        SELECT <include refid="columns"/> FROM mbr_member
+        <where>
+            <if test="customerIds != null">
+                customer_id IN
+                <foreach collection="customerIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+            </if>
+            <if test="joinedFrom != null">AND joined_at &gt;= #{joinedFrom}</if>
+            <if test="joinedBefore != null">AND joined_at &lt; #{joinedBefore}</if>
+        </where>
+    </select>
+</mapper>

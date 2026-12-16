@@ -68,7 +68,7 @@ async function submit() {
 
 <style scoped>
 label { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); align-items: center; margin-bottom: 12px; }
-input, select { background: var(--fill); border-radius: 8px; border: 0; padding: 0 10px; height: 44px; color: var(--text); }
+input, select { background: var(--fill); border-radius: 8px; border: 0; padding: 0 10px; height: 44px; color: var(--text); font: inherit; }
 input::placeholder { color: var(--sub); }
 p { color: var(--danger); }
 </style>

@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { getAfterSale } from '@/api/afterSale'
 import { useOrderLoad } from '@/composables/useOrderLoad'
 import { saleStatus, saleType } from '@/utils/afterSale'
+import { validOrderId } from '@/utils/order'
 import { formatDateTime } from '@/utils/orderDisplay'
 import { formatFenFixed, isValidShopCode } from '@/utils/payment'
 import ReturnForm from './ReturnForm.vue'
@@ -11,7 +12,7 @@ import ReturnForm from './ReturnForm.vue'
 const props = defineProps<{ shopCode: string; id: string }>()
 const router = useRouter()
 const { data: detail, loading, error, retry } = useOrderLoad(
-  () => isValidShopCode(props.shopCode) && /^\d+$/.test(props.id) ? { ...props } : null,
+  () => isValidShopCode(props.shopCode) && validOrderId(props.id) ? { ...props } : null,
   ({ shopCode, id }, signal) => getAfterSale(shopCode, id, signal),
 )
 const sale = computed(() => detail.value?.summary)

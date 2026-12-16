@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -16,6 +17,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.JsonNode;
 
 /** 入驻申请 → 审核：提交、进度查询、驳回与重新提交、审核通过后自动开通。 */
@@ -31,13 +34,14 @@ class MerchantOnboardingTest extends PlatformTestSupport {
         return jdbc.sql(sql).params(params).query(Long.class).single();
     }
 
-    @Test
-    void approvingASingleStoreApplicationOpensTheMerchantWithStoreOwnerAndSettings() throws Exception {
+    @ParameterizedTest
+    @ValueSource(ints = {0, 37})
+    void approvingASingleStoreApplicationOpensTheMerchantWithStoreOwnerAndSettings(int second) throws Exception {
         ensureAdmin();
         String phone = randomPhone();
         long planId = createPlan(unique("单店基础版"), 1, 100);
         long applicationId = submitApplication(phone, "木棉法式甜品屋", "SINGLE");
-        String expireAt = oneYearLater();
+        String expireAt = oneYearLater(second);
 
         JsonNode approved = data(asPlatform(jsonBody(post(APPLICATIONS + "/" + applicationId + "/approve"),
                 "{\"planId\":\"%d\",\"planExpireAt\":\"%s\"}".formatted(planId, expireAt))));
@@ -56,7 +60,7 @@ class MerchantOnboardingTest extends PlatformTestSupport {
                 .containsEntry("plan_id", planId)
                 .containsEntry("wx_sub_mchid", "MOCK-" + shopCode)
                 .containsEntry("application_id", applicationId);
-        assertThat(merchant.get("plan_expire_at").toString()).startsWith(expireAt.substring(0, 19));
+        assertThat(merchant.get("plan_expire_at")).isEqualTo(OffsetDateTime.parse(expireAt).toLocalDateTime());
 
         // 商户配置：默认值
         assertThat(row("SELECT * FROM plat_merchant_setting WHERE merchant_id = ?", merchantId))

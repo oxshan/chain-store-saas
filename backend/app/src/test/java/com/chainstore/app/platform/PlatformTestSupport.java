@@ -6,8 +6,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.chainstore.app.support.IntegrationTest;
 import com.chainstore.app.support.RecordingSmsConfig;
-import java.time.OffsetDateTime;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicLong;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,6 +35,8 @@ abstract class PlatformTestSupport extends IntegrationTest {
     JsonMapper json;
     @Autowired
     RecordingSmsConfig.Recorder sms;
+    @Autowired
+    private Clock clock;
 
     static final String PROGRESS = "/api/mall/v1/merchant-applications/status-query";
     static final String SMS_CODE = "/api/mall/v1/merchant-applications/sms-code";
@@ -61,8 +65,14 @@ abstract class PlatformTestSupport extends IntegrationTest {
         return prefix + SEQ.incrementAndGet();
     }
 
-    static String oneYearLater() {
-        return OffsetDateTime.now(ZoneOffset.ofHours(8)).plusYears(1).withNano(0).toString();
+    String oneYearLater() {
+        return oneYearLater(0);
+    }
+
+    String oneYearLater(int second) {
+        ZoneOffset offset = ZoneOffset.ofHours(8);
+        return LocalDate.now(clock.withZone(offset)).plusYears(1).atTime(16, 30, second)
+                .atOffset(offset).format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
     }
 
     ResultActions asPlatform(MockHttpServletRequestBuilder request) throws Exception {

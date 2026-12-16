@@ -19,6 +19,8 @@ import com.chainstore.platform.api.ShopDirectory;
 import com.chainstore.platform.api.ShopRef;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import tools.jackson.databind.JsonNode;
 
@@ -208,14 +210,15 @@ class MerchantLifecycleTest extends PlatformTestSupport {
         assertThat(shops.findByShopCode(m.shopCode())).contains(new ShopRef(m.id(), m.shopCode(), "目录里的店", false));
     }
 
-    @Test
-    void changingPlanUpdatesLimitsAndIsAudited() throws Exception {
+    @ParameterizedTest
+    @ValueSource(ints = {0, 37})
+    void changingPlanUpdatesLimitsAndIsAudited(int second) throws Exception {
         ensureAdmin();
         Opened m = open("麦田手作吐司", "CHAIN");
         String smallName = unique("连锁入门版");
         long small = createPlan(smallName, 1, 20);
         assertThat(merchantApi.planLimits(m.id())).isEqualTo(new PlanLimits(3, 200));
-        String expireAt = oneYearLater();
+        String expireAt = oneYearLater(second);
 
         asPlatform(jsonBody(put(MERCHANTS + "/" + m.id() + "/plan"), "{\"planId\":\"%d\",\"planExpireAt\":\"%s\"}".formatted(small, expireAt)))
                 .andExpect(jsonPath("$.code").value(0))

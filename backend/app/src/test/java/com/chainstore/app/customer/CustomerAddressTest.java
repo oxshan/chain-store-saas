@@ -9,6 +9,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.chainstore.auth.api.CustomerApi;
+import com.chainstore.auth.api.dto.CustomerAddressSnapshotDTO;
+import com.chainstore.common.tenant.MerchantContext;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -20,6 +23,7 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
@@ -37,6 +41,9 @@ class CustomerAddressTest extends CustomerTestSupport {
 
     private String shopA;
     private String shopB;
+
+    @Autowired
+    private CustomerApi customers;
 
     @BeforeAll
     void createShops() {
@@ -144,6 +151,63 @@ class CustomerAddressTest extends CustomerTestSupport {
                 .andExpect(jsonPath("$.code").value(0));
         mvc.perform(get(mall(shopA, "/addresses")).header("Authorization", me.bearer()))
                 .andExpect(jsonPath("$.data[0].receiverName").value("在 B 店改的"));
+    }
+
+    @Test
+    void snapshotReadsOnlyTheSelectedAddressAcrossMerchantsWithoutChangingDefaults() throws Exception {
+        Session owner = login(shopA, newPhone());
+        long first = createOk(owner, shanghai("默认地址", null));
+        long selected = createOk(owner, shanghai("收货人", false));
+        Map<String, Object> before = row(selected);
+
+        CustomerAddressSnapshotDTO snapshot = MerchantContext.callAs(MERCHANT_A,
+                () -> customers.findAddressSnapshot(owner.customerId(), selected)).orElseThrow();
+
+        assertThat(snapshot.getName()).isEqualTo("收货人");
+        assertThat(snapshot.getPhone()).isEqualTo("13800138000");
+        assertThat(snapshot.getProvinceCode()).isEqualTo("310000");
+        assertThat(snapshot.getCityCode()).isEqualTo("310100");
+        assertThat(snapshot.getDistrictCode()).isEqualTo("310106");
+        assertThat(snapshot.getProvince()).isEqualTo("上海市");
+        assertThat(snapshot.getCity()).isEqualTo("市辖区");
+        assertThat(snapshot.getDistrict()).isEqualTo("静安区");
+        assertThat(snapshot.getDetail()).isEqualTo("南京西路 1 号");
+        assertThat(MerchantContext.callAs(MERCHANT_B, () -> customers.findAddressSnapshot(owner.customerId(), selected)))
+                .contains(snapshot);
+        assertThat(customers.findAddressSnapshot(owner.customerId(), selected)).contains(snapshot);
+        assertThat(row(selected)).isEqualTo(before);
+        assertThat(defaultIds(owner)).containsExactly(first);
+    }
+
+    @Test
+    void snapshotHidesOtherCustomersMissingAndDeletedAddresses() throws Exception {
+        Session owner = login(shopA, newPhone());
+        Session other = login(shopB, newPhone());
+        long addressId = createOk(owner, shanghai("收货人", null));
+        Map<String, Object> before = row(addressId);
+
+        for (long merchantId : List.of(MERCHANT_A, MERCHANT_B)) {
+            assertThat(MerchantContext.callAs(merchantId, () -> customers.findAddressSnapshot(other.customerId(), addressId)))
+                    .isEmpty();
+        }
+        assertThat(customers.findAddressSnapshot(owner.customerId(), Long.MAX_VALUE)).isEmpty();
+        assertThat(row(addressId)).isEqualTo(before);
+
+        mvc.perform(delete(mall(shopA, "/addresses/" + addressId)).header("Authorization", owner.bearer()))
+                .andExpect(jsonPath("$.code").value(0));
+        Map<String, Object> deleted = row(addressId);
+        assertThat(customers.findAddressSnapshot(owner.customerId(), addressId)).isEmpty();
+        assertThat(row(addressId)).isEqualTo(deleted);
+    }
+
+    @Test
+    void snapshotRequiresAnActiveCustomer() throws Exception {
+        Session owner = login(shopA, newPhone());
+        long addressId = createOk(owner, shanghai("收货人", null));
+        jdbc.sql("UPDATE auth_customer SET status = 'DISABLED' WHERE id = ?").param(owner.customerId()).update();
+        assertThat(customers.findAddressSnapshot(owner.customerId(), addressId)).isEmpty();
+        jdbc.sql("UPDATE auth_customer SET status = 'ACTIVE', deleted = 1 WHERE id = ?").param(owner.customerId()).update();
+        assertThat(customers.findAddressSnapshot(owner.customerId(), addressId)).isEmpty();
     }
 
     // ---------- 隔离：只能看到和修改自己的 ----------

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.chainstore.auth.internal.customer.CustomerAddressMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.auth.internal.customer.CustomerAddress">
+        <result column="receiver_name" property="receiverName"/>
+        <result column="receiver_phone" property="receiverPhone"/>
+        <result column="province_code" property="provinceCode"/>
+        <result column="city_code" property="cityCode"/>
+        <result column="district_code" property="districtCode"/>
+        <result column="detail" property="detail"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        addr.receiver_name, addr.receiver_phone, addr.province_code, addr.city_code, addr.district_code, addr.detail
+    </sql>
+
+    <select id="selectOwnedAddress" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM auth_customer_address addr
+        JOIN auth_customer customer ON customer.id = addr.customer_id
+        WHERE addr.customer_id = #{customerId} AND addr.id = #{addressId} AND addr.deleted = 0
+          AND customer.status = 'ACTIVE' AND customer.deleted = 0
+    </select>
+</mapper>

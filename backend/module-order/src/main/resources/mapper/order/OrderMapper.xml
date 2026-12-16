@@ -73,6 +73,12 @@
         WHERE ord.level = 'PAY' AND ord.id = #{id}
     </select>
 
+    <select id="selectPayOrderByIdForUpdate" resultMap="BaseResultMap" useCache="false" flushCache="true">
+        SELECT <include refid="Base_Column_List"/> FROM ord_order ord
+        WHERE ord.level = 'PAY' AND ord.id = #{id}
+        FOR UPDATE
+    </select>
+
     <select id="selectShopOrderById" resultMap="BaseResultMap">
         SELECT <include refid="Base_Column_List"/> FROM ord_order ord
         WHERE ord.level = 'SHOP' AND ord.id = #{id} AND ord.location_id = #{locationId}

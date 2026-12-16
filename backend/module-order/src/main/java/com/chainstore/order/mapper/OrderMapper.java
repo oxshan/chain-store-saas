@@ -17,6 +17,8 @@ public interface OrderMapper {
 
     Order selectPayOrderById(@Param("id") long id);
 
+    Order selectPayOrderByIdForUpdate(@Param("id") long id);
+
     Order selectShopOrderById(@Param("id") long id, @Param("locationId") long locationId);
 
     Order selectItemOrderById(@Param("id") long id, @Param("locationId") long locationId);

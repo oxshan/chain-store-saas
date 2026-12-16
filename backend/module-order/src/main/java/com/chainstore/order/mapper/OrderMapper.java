@@ -1,6 +1,9 @@
 package com.chainstore.order.mapper;
 
+import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.chainstore.order.api.dto.OrderStatus;
+import com.chainstore.order.bo.MerchantOrderQueryBO;
+import com.chainstore.order.enums.MallOrderTab;
 import com.chainstore.order.model.Order;
 import java.util.Collection;
 import java.util.List;
@@ -49,4 +52,16 @@ public interface OrderMapper {
     int updateShopFulfillment(@Param("order") Order order, @Param("expectedStatus") OrderStatus expectedStatus);
 
     int updateItemFulfillment(@Param("order") Order order, @Param("expectedStatus") OrderStatus expectedStatus);
+
+    IPage<Order> selectShopOrdersPage(IPage<Order> page, @Param("query") MerchantOrderQueryBO query);
+
+    List<Order> selectShopOrdersForMall(
+            @Param("customerId") long customerId,
+            @Param("tab") MallOrderTab tab,
+            @Param("cursorId") Long cursorId,
+            @Param("limit") int limit);
+
+    int updateShopSellerRemark(@Param("order") Order order);
+
+    int updateShopVisible(@Param("order") Order order);
 }

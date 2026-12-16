@@ -202,4 +202,112 @@
             version = version + 1
         WHERE level = 'ITEM' AND location_id = #{order.locationId} AND <include refid="ExpectedOrder"/>
     </update>
+
+    <select id="selectShopOrdersPage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM ord_order ord
+        WHERE ord.level = 'SHOP'
+        <if test="query.status != null">
+            AND ord.status = #{query.status}
+        </if>
+        <if test="query.fulfillmentType != null and query.fulfillmentType != ''">
+            AND ord.fulfillment_type = #{query.fulfillmentType}
+        </if>
+        <if test="query.requestedLocationId != null">
+            AND (ord.location_id = #{query.requestedLocationId} OR ord.pickup_location_id = #{query.requestedLocationId})
+        </if>
+        <if test="query.scopeLocationIds != null and !query.scopeLocationIds.isEmpty()">
+            AND ord.location_id IN
+            <foreach collection="query.scopeLocationIds" item="locId" open="(" separator="," close=")">#{locId}</foreach>
+            AND (ord.pickup_location_id IS NULL OR ord.pickup_location_id IN
+            <foreach collection="query.scopeLocationIds" item="locId" open="(" separator="," close=")">#{locId}</foreach>)
+        </if>
+        <if test="query.orderNoPrefix != null and query.orderNoPrefix != ''">
+            AND ord.order_no LIKE CONCAT(#{query.orderNoPrefix}, '%')
+        </if>
+        <if test="query.customerIds != null and !query.customerIds.isEmpty()">
+            AND ord.customer_id IN
+            <foreach collection="query.customerIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+        </if>
+        <if test="query.createdFrom != null">
+            AND ord.created_at &gt;= #{query.createdFrom}
+        </if>
+        <if test="query.createdTo != null">
+            AND ord.created_at &lt;= #{query.createdTo}
+        </if>
+        <if test="query.pickupOverdue != null and query.pickupOverdue">
+            AND ord.fulfillment_type = 'PICKUP'
+            AND ord.status = 'PAID'
+            AND ord.pickup_date IS NOT NULL
+            AND ord.pickup_slot_end IS NOT NULL
+            AND (ord.pickup_date &lt; #{query.nowDate}
+                 OR (ord.pickup_date = #{query.nowDate} AND ord.pickup_slot_end &lt; #{query.nowTime}))
+        </if>
+        <if test="query.pickupOverdue != null and !query.pickupOverdue">
+            AND NOT (
+                ord.fulfillment_type = 'PICKUP'
+                AND ord.status = 'PAID'
+                AND ord.pickup_date IS NOT NULL
+                AND ord.pickup_slot_end IS NOT NULL
+                AND (ord.pickup_date &lt; #{query.nowDate}
+                     OR (ord.pickup_date = #{query.nowDate} AND ord.pickup_slot_end &lt; #{query.nowTime}))
+            )
+        </if>
+    </select>
+
+    <select id="selectShopOrdersForMall" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM ord_order ord
+        WHERE ord.level = 'SHOP'
+          AND ord.customer_id = #{customerId}
+          AND ord.visible = 1
+        <if test="tab != null">
+            <choose>
+                <when test="tab.name() == 'PENDING_PAY'">
+                    AND ord.status = 'CREATED'
+                </when>
+                <when test="tab.name() == 'PENDING_SHIP'">
+                    AND ord.fulfillment_type = 'EXPRESS' AND ord.status = 'PAID'
+                </when>
+                <when test="tab.name() == 'PENDING_RECEIVE'">
+                    AND ord.status = 'SHIPPED'
+                </when>
+                <when test="tab.name() == 'PENDING_PICKUP'">
+                    AND ord.fulfillment_type = 'PICKUP' AND ord.status = 'PAID'
+                </when>
+                <when test="tab.name() == 'COMPLETED'">
+                    AND ord.status IN ('RECEIVED', 'COMPLETED')
+                </when>
+            </choose>
+        </if>
+        <if test="cursorId != null">
+            AND ord.id &lt; #{cursorId}
+        </if>
+        ORDER BY ord.id DESC
+        LIMIT #{limit}
+    </select>
+
+    <update id="updateShopSellerRemark">
+        UPDATE ord_order
+        SET seller_remark = #{order.sellerRemark},
+            updated_at = #{order.updatedAt},
+            updated_by = #{order.updatedBy},
+            version = version + 1
+        WHERE level = 'SHOP'
+          AND id = #{order.id}
+          AND location_id = #{order.locationId}
+          AND version = #{order.version}
+    </update>
+
+    <update id="updateShopVisible">
+        UPDATE ord_order
+        SET visible = #{order.visible},
+            updated_at = #{order.updatedAt},
+            updated_by = #{order.updatedBy},
+            version = version + 1
+        WHERE level = 'SHOP'
+          AND id = #{order.id}
+          AND location_id = #{order.locationId}
+          AND version = #{order.version}
+    </update>
 </mapper>

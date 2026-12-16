@@ -379,4 +379,50 @@
           AND <include refid="ExpectedOrder"/>
           AND (status_ex IS NULL OR status_ex &lt;&gt; #{order.statusEx})
     </update>
+
+    <select id="selectPayExpiredUnpaidAcrossMerchants" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM ord_order ord
+        WHERE ord.level = 'PAY'
+          AND ord.status = 'CREATED'
+          AND ord.expired_at IS NOT NULL
+          AND ord.expired_at &lt;= #{now}
+        ORDER BY ord.expired_at ASC, ord.id ASC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectShopExpiredShippedAcrossMerchants" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM ord_order ord
+        WHERE ord.level = 'SHOP'
+          AND ord.status = 'SHIPPED'
+          AND ord.expired_at IS NOT NULL
+          AND ord.expired_at &lt;= #{now}
+        ORDER BY ord.expired_at ASC, ord.id ASC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectShopExpiredReceivedAcrossMerchants" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM ord_order ord
+        WHERE ord.level = 'SHOP'
+          AND ord.status = 'RECEIVED'
+          AND ord.expired_at IS NOT NULL
+          AND ord.expired_at &lt;= #{now}
+        ORDER BY ord.expired_at ASC, ord.id ASC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectShopPickupOverdueCandidateMerchantIdsAcrossMerchants" resultType="java.lang.Long">
+        SELECT DISTINCT ord.merchant_id
+        FROM ord_order ord
+        WHERE ord.level = 'SHOP'
+          AND ord.fulfillment_type = 'PICKUP'
+          AND ord.status = 'PAID'
+          AND (ord.status_ex IS NULL OR ord.status_ex &lt;&gt; 'PICKUP_OVERDUE')
+          AND ord.pickup_date IS NOT NULL
+          AND ord.pickup_date &lt;= #{today}
+        ORDER BY ord.merchant_id ASC
+        LIMIT #{limit}
+    </select>
 </mapper>

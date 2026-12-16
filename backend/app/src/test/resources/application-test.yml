@@ -20,6 +20,10 @@ chainstore:
     reconcile:
       # 测试环境关闭后台定时查单，由集成测试显式调用服务方法验证
       enabled: false
+  order:
+    timer:
+      # 测试环境关闭后台定时兜底扫描，由集成测试显式调用服务方法验证
+      enabled: false
   logistics:
     kuaidi100:
       # 只是让客户端能装配；对接物流模拟服务的端到端测试自己建客户端（见 LogisticsMockEndToEndTest）

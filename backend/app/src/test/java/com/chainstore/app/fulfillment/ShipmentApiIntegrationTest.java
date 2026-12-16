@@ -112,7 +112,7 @@ class ShipmentApiIntegrationTest extends IntegrationTest {
 
         Map<Long, Integer> shippedQty = MerchantContext.callAs(
                 MERCHANT_A, () -> shipmentApi.sumShippedQtyByShopOrderId(shopOrderId));
-        assertThat(shippedQty).containsExactlyEntriesOf(Map.of(item1, 5, item2, 1));
+        assertThat(shippedQty).containsExactlyInAnyOrderEntriesOf(Map.of(item1, 5, item2, 1));
     }
 
     @Test

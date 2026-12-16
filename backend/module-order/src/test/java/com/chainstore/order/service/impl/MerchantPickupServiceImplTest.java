@@ -207,6 +207,48 @@ class MerchantPickupServiceImplTest {
                 Map.of("storeName", "静安店", "verifiedTime", "2026-12-16 12:00"));
     }
 
+    @Test
+    void verifyClearsPickupOverdueStatusEx() {
+        StaffContext.set(new StaffAccess(88L, 88L, "CLERK", false, Set.of(201L), Set.of("pickup:verify")));
+        LocalDateTime now = LocalDateTime.now(clock);
+        PickupCodeDTO found = PickupCodeDTO.builder()
+                .id(12L).shopOrderId(100L).locationId(201L).code("222233334444")
+                .status(PickupCodeStatus.UNUSED).build();
+        PickupCodeDTO verified = PickupCodeDTO.builder()
+                .id(12L).shopOrderId(100L).locationId(201L).code("222233334444")
+                .status(PickupCodeStatus.USED).verifiedBy(88L).verifiedAt(now).build();
+        when(pickupCodeApi.findByCode("222233334444")).thenReturn(Optional.of(found));
+        when(pickupCodeApi.verify("222233334444", 201L, 88L)).thenReturn(verified);
+
+        Order shop = shopOrder(100L, 50L, 201L, LocalDate.of(2026, 12, 15),
+                LocalTime.of(10, 0), LocalTime.of(11, 0));
+        shop.setStatusEx("PICKUP_OVERDUE");
+        Order item = itemOrder(101L, 100L, 50L, 201L, 701L);
+        Order pay = new Order();
+        pay.setId(50L);
+        pay.setLevel(OrderLevel.PAY);
+        pay.setStatus(OrderStatus.PAID);
+        pay.setVersion(1);
+
+        when(orderMapper.selectShopOrderByIdForUpdate(100L)).thenReturn(shop);
+        when(orderMapper.selectItemsByShopIdForUpdate(100L, 201L)).thenReturn(List.of(item));
+        when(orderMapper.updateItemFulfillment(item, OrderStatus.PAID)).thenReturn(1);
+        when(orderMapper.updateShopFulfillment(shop, OrderStatus.PAID)).thenReturn(1);
+        when(orderMapper.selectPayOrderByIdForUpdate(50L)).thenReturn(pay);
+        when(orderMapper.selectShopOrdersByPayId(50L)).thenReturn(List.of(shop));
+        when(orderMapper.updatePayFulfillment(pay, OrderStatus.PAID)).thenReturn(1);
+        when(orderOperateLogMapper.insertItemLog(any(), eq(201L))).thenReturn(1);
+        when(orderOperateLogMapper.insertShopLog(any(), eq(201L))).thenReturn(1);
+        when(orderOperateLogMapper.insertPayLog(any())).thenReturn(1);
+        when(customerApi.findNotificationPhone(301L)).thenReturn(Optional.empty());
+
+        PickupVerifyRspDTO rsp = service.verify(new PickupVerifyReqDTO("222233334444"));
+
+        assertThat(rsp.getOrderStatus()).isEqualTo(OrderStatus.RECEIVED);
+        assertThat(shop.getStatusEx()).isNull();
+        assertThat(item.getStatusEx()).isNull();
+    }
+
     private static Order shopOrder(long id, long payId, long locationId, LocalDate date, LocalTime start, LocalTime end) {
         Order shop = new Order();
         shop.setId(id);

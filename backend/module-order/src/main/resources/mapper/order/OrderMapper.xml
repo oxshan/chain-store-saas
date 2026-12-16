@@ -310,4 +310,73 @@
           AND location_id = #{order.locationId}
           AND version = #{order.version}
     </update>
+
+    <update id="updatePayComplete">
+        UPDATE ord_order
+        SET status = #{order.status},
+            complete_time = #{order.completeTime},
+            expired_at = #{order.expiredAt},
+            updated_at = #{order.updatedAt},
+            updated_by = #{order.updatedBy},
+            version = version + 1
+        WHERE level = 'PAY' AND <include refid="ExpectedOrder"/>
+    </update>
+
+    <update id="updateShopComplete">
+        UPDATE ord_order
+        SET status = #{order.status},
+            status_ex = #{order.statusEx},
+            complete_time = #{order.completeTime},
+            expired_at = #{order.expiredAt},
+            updated_at = #{order.updatedAt},
+            updated_by = #{order.updatedBy},
+            version = version + 1
+        WHERE level = 'SHOP' AND location_id = #{order.locationId} AND <include refid="ExpectedOrder"/>
+    </update>
+
+    <update id="updateItemComplete">
+        UPDATE ord_order
+        SET status = #{order.status},
+            status_ex = #{order.statusEx},
+            complete_time = #{order.completeTime},
+            updated_at = #{order.updatedAt},
+            updated_by = #{order.updatedBy},
+            version = version + 1
+        WHERE level = 'ITEM' AND location_id = #{order.locationId} AND <include refid="ExpectedOrder"/>
+    </update>
+
+    <select id="selectShopOverduePickupCandidates" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM ord_order ord
+        WHERE ord.level = 'SHOP'
+          AND ord.fulfillment_type = 'PICKUP'
+          AND ord.status = 'PAID'
+          AND (ord.status_ex IS NULL OR ord.status_ex &lt;&gt; 'PICKUP_OVERDUE')
+          AND ord.pickup_date IS NOT NULL
+        <choose>
+            <when test="nowTime != null">
+                AND (ord.pickup_date &lt; #{cutoffDate}
+                     OR (ord.pickup_date = #{cutoffDate}
+                         AND ord.pickup_slot_end IS NOT NULL
+                         AND ord.pickup_slot_end &lt;= #{nowTime}))
+            </when>
+            <otherwise>
+                AND ord.pickup_date &lt; #{cutoffDate}
+            </otherwise>
+        </choose>
+        ORDER BY ord.id ASC
+        LIMIT #{limit}
+    </select>
+
+    <update id="updateShopStatusEx">
+        UPDATE ord_order
+        SET status_ex = #{order.statusEx},
+            updated_at = #{order.updatedAt},
+            updated_by = #{order.updatedBy},
+            version = version + 1
+        WHERE level = 'SHOP'
+          AND location_id = #{order.locationId}
+          AND <include refid="ExpectedOrder"/>
+          AND (status_ex IS NULL OR status_ex &lt;&gt; #{order.statusEx})
+    </update>
 </mapper>

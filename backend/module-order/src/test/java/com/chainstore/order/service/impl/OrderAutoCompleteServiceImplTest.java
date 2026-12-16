@@ -1,16 +1,21 @@
 package com.chainstore.order.service.impl;
 
+import static com.chainstore.order.api.OrderErrorCode.ORDER_STATUS_CONFLICT;
 import static com.chainstore.order.api.dto.OrderStatus.CANCELED;
+import static com.chainstore.order.api.dto.OrderStatus.CLOSED;
 import static com.chainstore.order.api.dto.OrderStatus.COMPLETED;
 import static com.chainstore.order.api.dto.OrderStatus.RECEIVED;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.chainstore.common.error.BizException;
 import com.chainstore.common.id.SnowflakeIdGenerator;
 import com.chainstore.common.tenant.MerchantContext;
 import com.chainstore.order.api.dto.OrderStatus;
@@ -27,6 +32,10 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 
 class OrderAutoCompleteServiceImplTest {
@@ -59,11 +68,13 @@ class OrderAutoCompleteServiceImplTest {
         verify(orderMapper, never()).updateShopComplete(any(), any());
     }
 
-    @Test
-    void autoCompleteSkipsWhenAnyItemHasActiveAfterSale() {
+    @ParameterizedTest
+    @CsvSource({"NONE, APPLIED", "NONE, IN_PROGRESS", "IN_PROGRESS, NONE", "UNKNOWN, NONE", "NONE, UNKNOWN"})
+    void autoCompleteBlocksActiveOrUnknownAfterSale(String shopReverse, String itemReverse) {
         Order shop = shopOrder(200L, 50L, RECEIVED, now.minusMinutes(5));
+        shop.setReverseStatus(shopReverse);
         Order normalItem = itemOrder(201L, 200L, 50L, RECEIVED, "NONE");
-        Order activeAfterSaleItem = itemOrder(202L, 200L, 50L, RECEIVED, "APPLIED");
+        Order activeAfterSaleItem = itemOrder(202L, 200L, 50L, RECEIVED, itemReverse);
 
         when(orderMapper.selectShopOrderByIdForUpdate(200L)).thenReturn(shop);
         when(orderMapper.selectItemsByShopIdForUpdate(200L, 10L)).thenReturn(List.of(normalItem, activeAfterSaleItem));
@@ -73,13 +84,59 @@ class OrderAutoCompleteServiceImplTest {
         assertThat(changed).isFalse();
         verify(orderMapper, never()).updateItemComplete(any(), any());
         verify(orderMapper, never()).updateShopComplete(any(), any());
+        verifyNoInteractions(logMapper);
     }
 
     @Test
-    void autoCompleteAdvancesThreeLevelsWhenTerminalReverseStatusAndAllShopsDone() {
+    void allRefundedClosedItemsDoNotCompleteShopOrPay() {
+        Order shop = shopOrder(210L, 50L, RECEIVED, now);
+        shop.setReverseStatus("REFUNDED");
+        Order item = itemOrder(211L, 210L, 50L, CLOSED, "REFUNDED");
+        when(orderMapper.selectShopOrderByIdForUpdate(210L)).thenReturn(shop);
+        when(orderMapper.selectItemsByShopIdForUpdate(210L, 10L)).thenReturn(List.of(item));
+
+        assertThat(MerchantContext.callAs(1L, () -> service.autoCompleteIfExpired(210L))).isFalse();
+        verify(orderMapper, never()).updateItemComplete(any(), any());
+        verify(orderMapper, never()).updateShopComplete(any(), any());
+        verify(orderMapper, never()).updatePayComplete(any(), any());
+        verifyNoInteractions(logMapper);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"CLOSED, PARTIAL_REFUNDED", "CANCELED, REFUNDED", "SHIPPED, REFUNDED"})
+    void otherForwardStatesStillConflict(OrderStatus status, String reverseStatus) {
+        Order shop = shopOrder(220L, 50L, RECEIVED, now);
+        Order item = itemOrder(221L, 220L, 50L, status, reverseStatus);
+        when(orderMapper.selectShopOrderByIdForUpdate(220L)).thenReturn(shop);
+        when(orderMapper.selectItemsByShopIdForUpdate(220L, 10L)).thenReturn(List.of(item));
+
+        assertThatThrownBy(() -> MerchantContext.callAs(1L, () -> service.autoCompleteIfExpired(220L)))
+                .isInstanceOfSatisfying(BizException.class,
+                        error -> assertThat(error.errorCode()).isEqualTo(ORDER_STATUS_CONFLICT));
+        verify(orderMapper, never()).updateItemComplete(any(), any());
+        verifyNoInteractions(logMapper);
+    }
+
+    @Test
+    void closedRefundedShopStaysClosedEvenWithExpiredDeadline() {
+        Order shop = shopOrder(250L, 50L, CLOSED, now.minusMinutes(1));
+        shop.setReverseStatus("REFUNDED");
+        when(orderMapper.selectShopOrderByIdForUpdate(250L)).thenReturn(shop);
+
+        assertThat(MerchantContext.callAs(1L, () -> service.autoCompleteIfExpired(250L))).isFalse();
+        assertThat(shop.getStatus()).isEqualTo(CLOSED);
+        verify(orderMapper, never()).updateShopComplete(any(), any());
+        verifyNoInteractions(logMapper);
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"NONE", "CLOSED", "REJECTED", "COMPLETED", "PARTIAL_REFUNDED", "REFUNDED"})
+    void autoCompleteAdvancesThreeLevelsWhenTerminalReverseStatusAndAllShopsDone(String reverseStatus) {
         Order shop = shopOrder(300L, 60L, RECEIVED, now);
+        shop.setReverseStatus(reverseStatus);
         Order canceledSibling = shopOrder(301L, 60L, CANCELED, null);
-        Order item1 = itemOrder(302L, 300L, 60L, RECEIVED, "REJECTED");
+        Order item1 = itemOrder(302L, 300L, 60L, RECEIVED, reverseStatus);
         Order item2 = itemOrder(303L, 300L, 60L, RECEIVED, "COMPLETED");
         Order pay = payOrder(60L, RECEIVED);
 

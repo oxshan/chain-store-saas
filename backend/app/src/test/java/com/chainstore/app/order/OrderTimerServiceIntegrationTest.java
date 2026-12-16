@@ -40,6 +40,8 @@ import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -232,8 +234,12 @@ class OrderTimerServiceIntegrationTest extends IntegrationTest {
         });
     }
 
-    @Test
-    void autoCompleteRespectsActiveAfterSaleAndSyncsPayOrder() {
+    @ParameterizedTest
+    @CsvSource({"NONE, APPLIED, REJECTED", "IN_PROGRESS, NONE, PARTIAL_REFUNDED",
+            "UNKNOWN, NONE, PARTIAL_REFUNDED", "NONE, IN_PROGRESS, PARTIAL_REFUNDED",
+            "NONE, UNKNOWN, PARTIAL_REFUNDED"})
+    void autoCompleteRespectsActiveAfterSaleAndSyncsPayOrder(
+            String shopReverse, String itemReverse, String terminalReverse) {
         long merchantId = newMerchant();
         long otherMerchantId = newMerchant();
         long locationId = SEQ.incrementAndGet();
@@ -243,17 +249,13 @@ class OrderTimerServiceIntegrationTest extends IntegrationTest {
                 merchantId, locationId, null, OrderFulfillmentType.EXPRESS, OrderStatus.RECEIVED,
                 now.minusMinutes(1), null, null, null);
 
-        // 模拟存在进行中售后 -> 阻断自动完结
-        jdbc.sql("UPDATE ord_order SET reverse_status = 'APPLIED' WHERE merchant_id = ? AND id = ?")
-                .params(merchantId, order.itemId())
-                .update();
+        setReverseStatus(merchantId, order.shopId(), shopReverse);
+        setReverseStatus(merchantId, order.itemId(), itemReverse);
         assertThat(MerchantContext.callAs(merchantId,
                 () -> autoCompleteService.autoCompleteIfExpired(order.shopId()))).isFalse();
 
-        // 售后终结（REJECTED）且跨商户 B 隔离验证
-        jdbc.sql("UPDATE ord_order SET reverse_status = 'REJECTED' WHERE merchant_id = ? AND id = ?")
-                .params(merchantId, order.itemId())
-                .update();
+        setReverseStatus(merchantId, order.shopId(), "PARTIAL_REFUNDED");
+        setReverseStatus(merchantId, order.itemId(), terminalReverse);
         assertThat(MerchantContext.callAs(otherMerchantId,
                 () -> autoCompleteService.autoCompleteIfExpired(order.shopId()))).isFalse();
 
@@ -269,6 +271,8 @@ class OrderTimerServiceIntegrationTest extends IntegrationTest {
             Order shop = orderMapper.selectShopOrderByIdOnly(order.shopId());
             Order pay = orderMapper.selectPayOrderById(order.payId());
             assertThat(item.getStatus()).isEqualTo(OrderStatus.COMPLETED);
+            assertThat(item.getReverseStatus()).isEqualTo(terminalReverse);
+            assertThat(shop.getReverseStatus()).isEqualTo("PARTIAL_REFUNDED");
             assertThat(item.getCompleteTime()).isNotNull();
             assertThat(shop.getStatus()).isEqualTo(OrderStatus.COMPLETED);
             assertThat(shop.getCompleteTime()).isNotNull();
@@ -280,6 +284,45 @@ class OrderTimerServiceIntegrationTest extends IntegrationTest {
             assertThat(logMapper.selectShopLogs(order.shopId(), locationId)).hasSize(1);
             assertThat(logMapper.selectItemLogs(order.itemId(), locationId)).hasSize(1);
         });
+    }
+
+    @Test
+    void mixedRefundKeepsClosedItemUntouchedAndCompletesRemainingItemOnce() {
+        long merchantId = newMerchant();
+        long locationId = SEQ.incrementAndGet();
+        OrderIds order = seedSimpleOrder(merchantId, locationId, null, OrderFulfillmentType.EXPRESS,
+                OrderStatus.RECEIVED, LocalDateTime.now(clock).minusMinutes(1), null, null, null);
+        setReverseStatus(merchantId, order.shopId(), "PARTIAL_REFUNDED");
+        MerchantContext.runAs(merchantId, () -> {
+            Order closed = orderMapper.selectItemOrderById(order.itemId(), locationId);
+            closed.setId(idGenerator.nextId());
+            closed.setOrderNo(orderNoGenerator.next());
+            closed.setSkuId(SEQ.incrementAndGet());
+            closed.setStatus(OrderStatus.CLOSED);
+            assertThat(orderMapper.insertItemOrder(closed)).isOne();
+            setReverseStatus(merchantId, closed.getId(), "REFUNDED");
+
+            assertThat(autoCompleteService.autoCompleteIfExpired(order.shopId())).isTrue();
+            assertThat(autoCompleteService.autoCompleteIfExpired(order.shopId())).isFalse();
+            Order unchanged = orderMapper.selectItemOrderById(closed.getId(), locationId);
+            assertThat(unchanged.getStatus()).isEqualTo(OrderStatus.CLOSED);
+            assertThat(unchanged.getReverseStatus()).isEqualTo("REFUNDED");
+            assertThat(unchanged.getVersion()).isZero();
+            assertThat(unchanged.getCompleteTime()).isNull();
+            assertThat(logMapper.selectItemLogs(closed.getId(), locationId)).isEmpty();
+            assertThat(orderMapper.selectItemOrderById(order.itemId(), locationId).getStatus())
+                    .isEqualTo(OrderStatus.COMPLETED);
+            assertThat(orderMapper.selectShopOrderByIdOnly(order.shopId()).getStatus()).isEqualTo(OrderStatus.COMPLETED);
+            assertThat(orderMapper.selectPayOrderById(order.payId()).getStatus()).isEqualTo(OrderStatus.COMPLETED);
+            assertThat(logMapper.selectItemLogs(order.itemId(), locationId)).hasSize(1);
+            assertThat(logMapper.selectShopLogs(order.shopId(), locationId)).hasSize(1);
+            assertThat(logMapper.selectPayLogs(order.payId())).hasSize(1);
+        });
+    }
+
+    private void setReverseStatus(long merchantId, long orderId, String reverseStatus) {
+        assertThat(jdbc.sql("UPDATE ord_order SET reverse_status = ? WHERE merchant_id = ? AND id = ?")
+                .params(reverseStatus, merchantId, orderId).update()).isOne();
     }
 
     @Test

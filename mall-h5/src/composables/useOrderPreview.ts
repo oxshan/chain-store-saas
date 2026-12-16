@@ -1,7 +1,7 @@
 import { computed, ref } from 'vue'
 import { previewOrder } from '@/api/order'
 import type { OrderPreview, PreviewAmounts } from '@/types/order-preview'
-import { groupSources, previewRequest, supports, type Delivery, type OrderSource } from '@/utils/order'
+import { couponAvailable, groupSources, previewRequest, supports, type Delivery, type OrderSource } from '@/utils/order'
 import { OrderDataError, useOrderLoad } from './useOrderLoad'
 
 interface Context {
@@ -34,7 +34,8 @@ function checkPreview(data: OrderPreview, source: OrderSource, couponId?: string
       throw new OrderDataError('报价信息不完整，请重试')
     }
     const rejected = data.unusableCoupons.find(coupon => coupon.memberCouponId === couponId)
-    if ((couponId ?? null) !== data.memberCouponId || rejected) {
+    const selected = data.usableCoupons.find(coupon => coupon.memberCouponId === couponId)
+    if ((couponId ?? null) !== data.memberCouponId || rejected || (selected && !couponAvailable(selected))) {
       throw new OrderDataError(rejected?.unusableReason || '优惠券已失效或发生变化，请重新选券')
     }
   }

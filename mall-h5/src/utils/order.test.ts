@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { OrderPreview } from '@/types/order-preview'
-import { cartSource, groupSources, previewRequest, supports, type OrderSource } from './order'
+import { cartSource, couponAvailable, groupSources, previewRequest, supports, type OrderSource } from './order'
 
 const ids = ['9007199254740993', '2', '3']
 const selection = { shopCode: 'shop', storeId: '11', itemIds: ids, fulfillmentType: null }
@@ -23,6 +23,20 @@ const conflict: OrderPreview = {
 }
 
 describe('结算来源和履约范围', () => {
+  it('券过期、未生效、失效时均不能确认', () => {
+    const coupon = {
+      name: '蛋糕券', memberCouponId: ids[0], templateId: '11', type: 'AMOUNT_OFF' as const,
+      thresholdAmount: 100, discountAmount: 30, discountRate: null, maxDiscountAmount: null,
+      validStart: '2026-12-16T00:00:00+08:00', validEnd: '2026-12-17T00:00:00+08:00',
+      usable: true, estimatedDiscountAmount: 30, unusableReason: null,
+    }
+    const start = Date.parse(coupon.validStart)
+    expect(couponAvailable(coupon, start)).toBe(true)
+    expect(couponAvailable(coupon, start - 1)).toBe(false)
+    expect(couponAvailable(coupon, Date.parse(coupon.validEnd))).toBe(false)
+    expect(couponAvailable({ ...coupon, usable: false }, start)).toBe(false)
+  })
+
   it('只取选择的有效行，无分组时合并商品限制', () => {
     const subset = { ...selection, itemIds: [ids[1], ids[0]] }
     const source = cartSource(subset, [{ ...lines[0], fulfillmentType: 'PICKUP_ONLY' }, ...lines.slice(1)])!

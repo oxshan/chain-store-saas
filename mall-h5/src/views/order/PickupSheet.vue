@@ -89,7 +89,7 @@ function confirm() {
 <style scoped>
 h2 { margin: 0; padding: 17px; font-size: 17px; }
 .hint { padding: 9px 14px; font-size: 13px; background: var(--warning-soft); color: var(--warning-text); }
-button { background: transparent; color: inherit; border: 0; font-size: 13px; }
+:where(button:not(.van-button)) { background: transparent; color: inherit; border: 0; font-size: 13px; }
 .week, .slots button { display: flex; justify-content: space-between; align-items: center; gap: 5px; }
 .week { padding: 6px 10px; border-bottom: 1px solid var(--line); }
 .week button { color: var(--brand); min-height: 32px; flex-shrink: 0; }
@@ -104,6 +104,6 @@ small { display: block; color: var(--sub); margin-top: 4px; }
 .slots small { background: var(--bg); border-radius: 12px; padding: 3px 6px; margin: 0; }
 .slots [aria-pressed=true] { background: var(--brand-soft); color: var(--brand); border-color: var(--brand); font-weight: bold; }
 .slots [aria-pressed=true] small { background: var(--brand); color: var(--on-brand); }
-button:disabled { color: var(--strike); background: var(--fill); }
+button:disabled:not(.van-button) { color: var(--strike); background: var(--fill); }
 .action { border-top: 1px solid var(--line); padding: 12px 15px; }
 </style>

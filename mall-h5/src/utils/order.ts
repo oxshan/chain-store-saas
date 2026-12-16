@@ -1,7 +1,8 @@
 import type { CartAddition, CartItem } from '@/types/cart'
 import type { FulfillmentType, MallShopSummary } from '@/types/mall'
-import type { PreviewGroup, PreviewRequest } from '@/types/order-preview'
+import type { PreviewCoupon, PreviewGroup, PreviewRequest } from '@/types/order-preview'
 import type { CartSelection } from './cart'
+import { shanghaiTime } from './pickup'
 
 export type Delivery = PreviewRequest['fulfillmentType']
 type ProductLine = Pick<CartItem, 'title' | 'mainImageUrl' | 'specText' | 'qty'> & { extras?: string }
@@ -17,6 +18,10 @@ export interface Checkout {
 
 export function supports(restriction: FulfillmentType, mode: Delivery) {
   return restriction === 'BOTH' || restriction === `${mode}_ONLY`
+}
+
+export function couponAvailable(coupon: PreviewCoupon, now = Date.now()) {
+  return coupon.usable && shanghaiTime(coupon.validStart) <= now && now < shanghaiTime(coupon.validEnd)
 }
 
 export function cartSource(
@@ -46,7 +51,8 @@ export function groupSources(source: OrderSource, groups: PreviewGroup[]): Order
   const restrictions = new Set<FulfillmentType>()
   const choices: OrderSource[] = []
   for (const { itemIndexes, itemIds, fulfillmentType: restriction } of groups) {
-    if (!itemIndexes.length || restrictions.has(restriction)) return []
+    if (!itemIndexes.length || restrictions.has(restriction) ||
+      !['EXPRESS_ONLY', 'PICKUP_ONLY', 'BOTH'].includes(restriction)) return []
     restrictions.add(restriction)
     for (const index of itemIndexes) {
       if (!Number.isInteger(index) || !source.lines[index] || seen.has(index)) return []

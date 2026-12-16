@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import type { OrderPreview, PreviewCoupon } from '@/types/order-preview'
 import { formatCouponValue, formatDotDate, formatThreshold } from '@/utils/coupon'
 import { formatFen } from '@/utils/mall'
-import { shanghaiTime } from '@/utils/pickup'
+import { couponAvailable } from '@/utils/order'
 
 const props = defineProps<{ quote: OrderPreview; selected?: string }>()
 const emit = defineEmits<{ confirm: [id?: string] }>()
@@ -19,7 +19,7 @@ function face(coupon: PreviewCoupon) {
 }
 
 function confirm() {
-  if (choice.value && (!selected.value?.usable || shanghaiTime(selected.value.validEnd) <= Date.now())) {
+  if (choice.value && (!selected.value || !couponAvailable(selected.value))) {
     error.value = '这张券已失效，请重新选择或不使用优惠券'
     return
   }
@@ -67,7 +67,7 @@ function confirm() {
 <style scoped>
 h2 { margin: 0; padding: 17px; font-size: 17px; }
 nav { display: flex; border-top: 1px solid var(--line); }
-button { background: var(--card); border: 0; color: var(--text2); }
+:where(button:not(.van-button)) { background: var(--card); border: 0; color: var(--text2); }
 nav button { flex: 1; padding: 14px 0; position: relative; }
 nav [aria-pressed=true] { color: var(--brand); font-weight: 700; }
 nav [aria-pressed=true]::after { content: ''; position: absolute; inset: auto 40% 0; height: 3px; background: var(--brand); border-radius: 3px; }

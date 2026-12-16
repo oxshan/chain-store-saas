@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { showSuccessToast } from 'vant'
 import { computed, onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { useCheckoutStore } from '@/stores/useCheckoutStore'
 import { customerApi, fetchRegions } from '@/api/customer'
 import {
   emptyAddressForm,
@@ -17,6 +18,8 @@ import { phoneError } from '@/utils/validators'
 // 新增 / 编辑收货地址。省市区用级联选择，逐级按需加载。
 const props = defineProps<{ shopCode: string; id?: string }>()
 const router = useRouter()
+const route = useRoute()
+const checkout = useCheckoutStore()
 const api = computed(() => customerApi(props.shopCode))
 const isEdit = computed(() => !!props.id)
 
@@ -36,6 +39,10 @@ const regionLabel = computed(() =>
 )
 
 function back() {
+  if (!isEdit.value && checkout.find(props.shopCode, route.query.checkout)) {
+    router.back()
+    return
+  }
   void router.replace({ name: 'address-list', params: { shopCode: props.shopCode } })
 }
 

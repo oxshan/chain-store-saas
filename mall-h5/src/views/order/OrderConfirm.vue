@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { customerApi } from '@/api/customer'
 import { mallBrowseApi } from '@/api/mall'
 import { useOrderLoad } from '@/composables/useOrderLoad'
@@ -16,6 +17,7 @@ import PickupSheet from './PickupSheet.vue'
 const props = defineProps<{ order: Checkout }>()
 const { shop, source: original } = props.order
 const { shopCode } = shop
+const route = useRoute()
 const modes = { EXPRESS: '快递配送', PICKUP: '到店自提' } as const
 const storeId = ref(props.order.storeId)
 const addressId = ref('')
@@ -91,7 +93,7 @@ function chooseSlot(value: PickupSlotItem) {
           <span>
             <small>自提门店</small>
             <strong>{{ store?.pickupEnabled ? store.name : pickupStores.length ? '请选择自提门店' : '暂无可自提门店' }}</strong>
-            <span v-if="store?.pickupEnabled">{{ store.address }}</span>
+            <span v-if="store?.pickupEnabled" class="address">{{ store.address }}</span>
           </span>
           <van-icon name="arrow" />
         </button>
@@ -108,15 +110,18 @@ function chooseSlot(value: PickupSlotItem) {
         <span>
           <strong>{{ address.receiverName }}</strong> {{ address.receiverPhone }}
           <van-tag v-if="address.isDefault" plain type="primary">默认</van-tag>
-          <span>{{ fullAddressText(address) }}</span>
+          <span class="address">{{ fullAddressText(address) }}</span>
         </span>
         <van-icon name="arrow" />
       </button>
-      <router-link v-else class="row accent" :to="{ name: 'address-new', params: { shopCode } }">请添加收货地址 <van-icon name="plus" /></router-link>
+      <router-link
+        v-else class="row accent"
+        :to="{ name: 'address-new', params: { shopCode }, query: { checkout: route.query.checkout } }"
+      >请添加收货地址 <van-icon name="plus" /></router-link>
       <p v-if="!pickup && preview?.expectedShipDate" class="hint">预计 {{ preview.expectedShipDate }} 发货</p>
     </section>
 
-    <section v-if="source !== original" class="row">
+    <section v-if="source !== original" class="row group">
       {{ fulfillmentNames[source.restriction] }}组 · 仅预览所选商品
       <button class="accent" @click="chooseGroup(original)">重新分组</button>
     </section>
@@ -212,8 +217,8 @@ function chooseSlot(value: PickupSlotItem) {
 
 <style scoped>
 main { padding: 10px 12px calc(80px + env(safe-area-inset-bottom)); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
-button { font: inherit; padding: 0; background: transparent; color: inherit; text-align: left; border: 0; }
-button:disabled { color: var(--strike); }
+:where(button:not(.van-button)) { font: inherit; padding: 0; background: transparent; color: inherit; text-align: left; border: 0; }
+button:disabled:not(.van-button) { color: var(--strike); }
 section { margin-bottom: 10px; border-radius: 13px; background: var(--card); padding: 0 14px; overflow: hidden; }
 nav { display: flex; margin: 0 -14px; background: var(--fill); }
 nav button { flex: 1; text-align: center; padding: 11px; font-weight: 700; color: var(--text2); }
@@ -221,9 +226,10 @@ nav [aria-pressed=true] { background: var(--card); color: var(--brand); border-r
 .express::after { content: ''; display: block; margin: 0 -14px; height: 3px; background: repeating-linear-gradient(-45deg,var(--brand) 0 12px,transparent 12px 20px,var(--link) 20px 32px,transparent 32px 40px); }
 .row, footer { display: flex; align-items: center; justify-content: space-between; gap: 9px; }
 .row { width: 100%; padding: 11px 0; border-top: 1px solid var(--line); }
+.group { padding: 11px 14px; box-sizing: border-box; }
 .row:first-child, nav + .row, [role=alert] .row { border: 0; }
 .location { padding: 14px 0; }
-.location span span { display: block; margin-top: 4px; color: var(--text2); font-size: 13px; }
+.location .address { display: block; margin-top: 4px; color: var(--text2); font-size: 13px; }
 .hint { padding: 6px 10px; font-size: 12px; color: var(--warning-text); background: var(--warning-soft); border-radius: 6px; margin: 0 0 12px; }
 h3 { margin: 0; font-size: 14px; padding: 12px 0; }
 .list { padding: 5px 16px 16px; max-height: 65vh; overflow-y: auto; }

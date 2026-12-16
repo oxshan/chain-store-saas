@@ -31,6 +31,8 @@ public enum OrderErrorCode implements ErrorCode {
     SHIPMENT_ITEM_INVALID(162018, "发货商品明细不属于当前订单"),
     SHIPMENT_QUANTITY_EXCEEDED(162019, "商品发货数量超过剩余待发数量"),
     ORDER_NOT_VERIFIABLE(162020, "当前订单状态不允许核销"),
+    ORDER_NOT_RECEIVABLE(162021, "当前订单状态不允许确认收货"),
+    ORDER_NOT_DELETABLE(162022, "仅已完成、已取消或已关闭的订单支持删除"),
 
     ORDER_NOT_FOUND(163001, "订单不存在"),
     CART_ITEM_NOT_FOUND(163002, "购物车商品不存在"),

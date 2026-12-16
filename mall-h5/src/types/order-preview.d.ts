@@ -107,6 +107,8 @@ export interface components {
             fulfillmentConflict: boolean;
             items: {
                 itemIndex: number;
+                cartItemId?: string | null;
+                hqSkuId?: string;
                 title?: string;
                 specText?: string | null;
                 mainImageUrl?: string | null;

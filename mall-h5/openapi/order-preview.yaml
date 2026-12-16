@@ -140,6 +140,8 @@ components:
             required: [itemIndex, amounts]
             properties:
               itemIndex: { type: integer }
+              cartItemId: { type: [string, 'null'] }
+              hqSkuId: { type: string }
               title: { type: string }
               specText: { type: [string, 'null'] }
               mainImageUrl: { type: [string, 'null'] }

@@ -84,7 +84,7 @@ export function previewRequest(
 ): PreviewRequest {
   return {
     storeId, fulfillmentType,
-    ...(source.kind === 'cart' ? { cartItemIds: source.ids } : {
+    ...(source.kind === 'cart' ? { cartItemIds: [...source.ids] } : {
       items: source.items.map(({ hqSkuId, qty, options }) => ({
         hqSkuId, qty, options: options.map(({ optionId, value }) => ({ optionId, value })),
       })),

@@ -5,7 +5,7 @@ import { couponAvailable, groupSources, previewRequest, supports, type Delivery,
 import { shanghaiTime } from '@/utils/pickup'
 import { OrderDataError, useOrderLoad } from './useOrderLoad'
 
-interface Context {
+export interface OrderContext {
   shopCode: string
   source: OrderSource
   storeId: string
@@ -61,7 +61,11 @@ function checkPreview(data: OrderPreview, source: OrderSource, request: PreviewR
   return { ...data, lines, choices: groups }
 }
 
-export function useOrderPreview(context: () => Context | null) {
+export function quoteIdentity({ shopCode, source, storeId, mode, address }: OrderContext) {
+  return JSON.stringify([shopCode, source, storeId, mode, address?.id, address?.provinceCode])
+}
+
+export function useOrderPreview(context: () => OrderContext | null) {
   const couponId = ref<string>()
   const points = ref(false)
   const query = computed(() => {
@@ -70,7 +74,7 @@ export function useOrderPreview(context: () => Context | null) {
     const { source, storeId, mode, address, shopCode } = value
     if (!storeId || !source.lines.length || (mode === 'EXPRESS' && !address?.provinceCode)) return null
     const request = previewRequest(source, storeId, mode, address?.provinceCode, couponId.value)
-    return { request, source, shopCode }
+    return { request, source, shopCode, identity: quoteIdentity(value) }
   })
   let limit: { input: typeof query.value; value: number } | undefined
   const { data: preview, ...status } = useOrderLoad(
@@ -82,7 +86,7 @@ export function useOrderPreview(context: () => Context | null) {
         const result = await previewOrder(shopCode, body, signal)
         const checked = checkPreview(result, source, body)
         if (!signal.aborted) limit = { input, value: checked.usablePoints }
-        return checked
+        return { ...checked, identity: input.identity, requestedPoints }
       }
       const currentLimit = limit?.input === input ? limit.value : 0
       limit = undefined

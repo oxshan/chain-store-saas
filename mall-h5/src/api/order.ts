@@ -10,10 +10,10 @@ function validOrderNo(value: string) {
   return typeof value === 'string' && /^\d{18}$/.test(value)
 }
 
-export async function createOrder(shopCode: string, request: OrderCreateRequest, idempotencyKey: string) {
+export async function createOrder(shopCode: string, request: OrderCreateRequest, idempotencyKey: string, signal: AbortSignal) {
   if (!idempotencyKey?.trim()) throw new Error('缺少下单请求标识')
   const result = await mallHttp(shopCode).post<OrderCreateResult>('/orders', request, {
-    idempotent: true, idempotencyKey, silent: true,
+    idempotent: true, idempotencyKey, silent: true, signal,
   })
   if (!validOrderId(result?.payOrderId) || !validOrderId(result.shopOrderId) ||
       !validOrderNo(result.payOrderNo) || !validOrderNo(result.shopOrderNo) ||

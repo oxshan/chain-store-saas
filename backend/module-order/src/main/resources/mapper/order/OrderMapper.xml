@@ -68,16 +68,23 @@
           AND EXISTS (SELECT 1 FROM ord_item_snapshot snap WHERE snap.id = #{snapshotId})
     </insert>
 
-    <update id="updateReverseStatus">
-        UPDATE ord_order
-        SET reverse_status = #{order.reverseStatus},
-            <if test="order.level.name() == 'ITEM'">
-                refunded_quantity = #{order.refundedQuantity}, refunded_amount = #{order.refundedAmount},
-            </if>
-            updated_at = #{now}, version = version + 1
-        WHERE id = #{order.id} AND level = #{order.level} AND level IN ('SHOP', 'ITEM')
+    <sql id="ExpectedReverseOrder">
+        id = #{order.id} AND level = #{order.level}
           AND location_id = #{order.locationId} AND parent_order_id = #{order.parentOrderId}
           AND status = #{order.status} AND version = #{order.version}
+    </sql>
+
+    <update id="updateShopReverseStatus">
+        UPDATE ord_order
+        SET reverse_status = #{order.reverseStatus}, updated_at = #{now}, version = version + 1
+        WHERE level = 'SHOP' AND <include refid="ExpectedReverseOrder"/>
+    </update>
+
+    <update id="updateItemReverseStatus">
+        UPDATE ord_order
+        SET reverse_status = #{order.reverseStatus}, updated_at = #{now}, version = version + 1,
+            refunded_quantity = #{order.refundedQuantity}, refunded_amount = #{order.refundedAmount}
+        WHERE level = 'ITEM' AND <include refid="ExpectedReverseOrder"/>
     </update>
 
     <select id="selectPayOrderById" resultMap="BaseResultMap">

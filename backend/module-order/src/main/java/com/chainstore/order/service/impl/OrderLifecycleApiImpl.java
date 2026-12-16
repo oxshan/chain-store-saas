@@ -11,6 +11,7 @@ import static com.chainstore.order.api.dto.OrderStatus.CREATED;
 import com.chainstore.common.error.BizException;
 import com.chainstore.common.id.SnowflakeIdGenerator;
 import com.chainstore.common.tenant.MerchantContext;
+import com.chainstore.fulfillment.api.PickupCodeApi;
 import com.chainstore.inventory.api.StockApi;
 import com.chainstore.inventory.api.dto.StockBizType;
 import com.chainstore.inventory.api.dto.StockLine;
@@ -43,6 +44,7 @@ public class OrderLifecycleApiImpl implements OrderLifecycleApi {
     private final OrderOperateLogMapper logs;
     private final StockApi stock;
     private final PickupSlotApi slots;
+    private final PickupCodeApi pickupCodes;
     private final MemberCouponApi coupons;
     private final PointsApi points;
     private final SnowflakeIdGenerator ids;
@@ -140,6 +142,7 @@ public class OrderLifecycleApiImpl implements OrderLifecycleApi {
         stock.restore(shop.getLocationId(), lines, StockBizType.ORDER_CANCEL_RETURN, orderNo);
         if ("PICKUP".equals(shop.getFulfillmentType())) {
             slots.release(orderNo);
+            pickupCodes.voidByShopOrderId(shop.getId());
         }
         Long couponId = OrderPromotionConvert.memberCouponId(json, shop.getPromotionDetail());
         if (couponId != null) {

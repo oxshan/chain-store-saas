@@ -84,6 +84,32 @@
         WHERE ord.level = 'SHOP' AND ord.id = #{id} AND ord.location_id = #{locationId}
     </select>
 
+    <select id="selectShopOrderByIdOnly" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM ord_order ord
+        WHERE ord.level = 'SHOP' AND ord.id = #{id}
+    </select>
+
+    <select id="selectShopOrderByIdForUpdate" resultMap="BaseResultMap" useCache="false" flushCache="true">
+        SELECT <include refid="Base_Column_List"/> FROM ord_order ord
+        WHERE ord.level = 'SHOP' AND ord.id = #{id}
+        FOR UPDATE
+    </select>
+
+    <select id="selectShopOrdersByIds" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM ord_order ord
+        WHERE ord.level = 'SHOP'
+        <choose>
+            <when test="ids != null and !ids.isEmpty()">
+                AND ord.id IN
+                <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+            </when>
+            <otherwise>
+                AND 1 = 0
+            </otherwise>
+        </choose>
+        ORDER BY ord.id
+    </select>
+
     <select id="selectItemOrderById" resultMap="BaseResultMap">
         SELECT <include refid="Base_Column_List"/> FROM ord_order ord
         WHERE ord.level = 'ITEM' AND ord.id = #{id} AND ord.location_id = #{locationId}
@@ -101,6 +127,28 @@
         JOIN ord_order shop ON shop.id = ord.parent_order_id AND shop.level = 'SHOP'
         WHERE ord.level = 'ITEM' AND ord.parent_order_id = #{shopId} AND ord.pay_order_id = shop.pay_order_id
           AND ord.location_id = #{locationId} AND shop.location_id = #{locationId}
+        ORDER BY ord.id
+    </select>
+
+    <select id="selectItemsByShopIdForUpdate" resultMap="BaseResultMap" useCache="false" flushCache="true">
+        SELECT <include refid="Base_Column_List"/> FROM ord_order ord
+        WHERE ord.level = 'ITEM' AND ord.parent_order_id = #{shopId} AND ord.location_id = #{locationId}
+        ORDER BY ord.id
+        FOR UPDATE
+    </select>
+
+    <select id="selectItemsByShopIds" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM ord_order ord
+        WHERE ord.level = 'ITEM'
+        <choose>
+            <when test="shopIds != null and !shopIds.isEmpty()">
+                AND ord.parent_order_id IN
+                <foreach collection="shopIds" item="shopId" open="(" separator="," close=")">#{shopId}</foreach>
+            </when>
+            <otherwise>
+                AND 1 = 0
+            </otherwise>
+        </choose>
         ORDER BY ord.id
     </select>
 
@@ -126,6 +174,32 @@
 
     <update id="updateItemStatus">
         <include refid="UpdateStatus"/>
+        WHERE level = 'ITEM' AND location_id = #{order.locationId} AND <include refid="ExpectedOrder"/>
+    </update>
+
+    <update id="updatePayFulfillment">
+        UPDATE ord_order
+        SET status = #{order.status}, ship_time = #{order.shipTime}, receive_time = #{order.receiveTime},
+            expired_at = #{order.expiredAt}, updated_at = #{order.updatedAt}, updated_by = #{order.updatedBy},
+            version = version + 1
+        WHERE level = 'PAY' AND <include refid="ExpectedOrder"/>
+    </update>
+
+    <update id="updateShopFulfillment">
+        UPDATE ord_order
+        SET status = #{order.status}, status_ex = #{order.statusEx}, ship_time = #{order.shipTime},
+            receive_time = #{order.receiveTime}, receive_type = #{order.receiveType},
+            expired_at = #{order.expiredAt}, updated_at = #{order.updatedAt}, updated_by = #{order.updatedBy},
+            version = version + 1
+        WHERE level = 'SHOP' AND location_id = #{order.locationId} AND <include refid="ExpectedOrder"/>
+    </update>
+
+    <update id="updateItemFulfillment">
+        UPDATE ord_order
+        SET status = #{order.status}, status_ex = #{order.statusEx}, ship_time = #{order.shipTime},
+            receive_time = #{order.receiveTime}, receive_type = #{order.receiveType},
+            updated_at = #{order.updatedAt}, updated_by = #{order.updatedBy},
+            version = version + 1
         WHERE level = 'ITEM' AND location_id = #{order.locationId} AND <include refid="ExpectedOrder"/>
     </update>
 </mapper>

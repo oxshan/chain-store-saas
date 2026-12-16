@@ -26,4 +26,14 @@ public interface CustomerApi {
      * @return 地址不存在、已删除、非本人所有、账号失效或区划无效时均为空
      */
     Optional<CustomerAddressSnapshotDTO> findAddressSnapshot(long customerId, long addressId);
+
+    /**
+     * 查询顾客的明文手机号，<b>仅限服务端履约/短信通知发送使用</b>。
+     *
+     * <p>严禁将返回值透出到任意接口响应体或写入明文日志；页面展示场景一律使用 {@link #findBriefs} 返回的脱敏手机号。
+     *
+     * @param customerId 顾客 ID
+     * @return 顾客未删除且手机号非空时返回明文手机号，否则为空
+     */
+    Optional<String> findNotificationPhone(long customerId);
 }

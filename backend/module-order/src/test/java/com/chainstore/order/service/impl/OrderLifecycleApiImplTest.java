@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 import com.chainstore.common.error.BizException;
 import com.chainstore.common.id.SnowflakeIdGenerator;
 import com.chainstore.common.tenant.MerchantContext;
+import com.chainstore.fulfillment.api.PickupCodeApi;
 import com.chainstore.inventory.api.StockApi;
 import com.chainstore.marketing.api.MemberCouponApi;
 import com.chainstore.member.api.PointsApi;
@@ -38,10 +39,11 @@ class OrderLifecycleApiImplTest {
     private final OrderOperateLogMapper logs = mock(OrderOperateLogMapper.class);
     private final StockApi stock = mock(StockApi.class);
     private final PickupSlotApi slots = mock(PickupSlotApi.class);
+    private final PickupCodeApi pickupCodes = mock(PickupCodeApi.class);
     private final MemberCouponApi coupons = mock(MemberCouponApi.class);
     private final PointsApi points = mock(PointsApi.class);
-    private final OrderLifecycleApiImpl lifecycle = new OrderLifecycleApiImpl(orders, logs, stock, slots, coupons,
-            points, mock(SnowflakeIdGenerator.class), clock, JsonMapper.builder().build());
+    private final OrderLifecycleApiImpl lifecycle = new OrderLifecycleApiImpl(orders, logs, stock, slots, pickupCodes,
+            coupons, points, mock(SnowflakeIdGenerator.class), clock, JsonMapper.builder().build());
 
     @ParameterizedTest
     @CsvSource({"BUYER_CANCEL,SYSTEM,1", "BUYER_CANCEL,CUSTOMER,", "BUYER_CANCEL,CUSTOMER,0",

@@ -58,6 +58,7 @@ public class AfterSaleRefundExecutionServiceImpl implements AfterSaleRefundExecu
         if (refundNo == null || refundNo.isBlank() || payOrderId <= 0 || afterSaleId <= 0 || amount <= 0) {
             throw new BizException(PaymentErrorCode.INVALID_REFUND_REQUEST);
         }
+        PayPayment payment = payments.selectSuccessByPayOrderId(payOrderId);
         PayRefund refund = refunds.selectByRefundNo(refundNo);
         if (refund == null || !refundNo.equals(refund.getRefundNo())) {
             throw new BizException(PaymentErrorCode.CHANNEL_REFUND_NOT_FOUND);
@@ -66,8 +67,7 @@ public class AfterSaleRefundExecutionServiceImpl implements AfterSaleRefundExecu
                 || refund.getPayOrderId() != payOrderId || refund.getAmount() != amount) {
             throw new BizException(PaymentErrorCode.REFUND_CONFLICT);
         }
-        PayPayment payment = payments.selectById(refund.getPaymentId());
-        if (payment == null || payment.getStatus() != PaymentStatus.SUCCESS || payment.getPayOrderId() != payOrderId
+        if (payment == null || payment.getStatus() != PaymentStatus.SUCCESS || !refund.getPaymentId().equals(payment.getId())
                 || !refund.getSubMchid().equals(payment.getSubMchid())) {
             throw new BizException(PaymentErrorCode.PAYMENT_NOT_FOUND);
         }
@@ -99,9 +99,9 @@ public class AfterSaleRefundExecutionServiceImpl implements AfterSaleRefundExecu
             }
             result = send(channel, payment, refund);
         }
-        if (result == null || result.channelRefundNo() == null || result.channelRefundNo().isBlank()
-                || !PaymentSettlementServiceImpl.matchesPayment(payment, result)
-                || !PaymentSettlementServiceImpl.matchesRefund(payment, refund, result)) {
+        if (result == null || result.status() == null || result.channelRefundNo() == null || result.channelRefundNo().isBlank()
+                || !RefundResultValidator.matchesPayment(payment, result)
+                || !RefundResultValidator.matchesRefund(payment, refund, result)) {
             throw new BizException(PaymentErrorCode.REFUND_CONFLICT);
         }
         if (result.status() == ChannelRefundStatus.SUCCESS || result.status() == ChannelRefundStatus.CLOSED) {

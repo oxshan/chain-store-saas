@@ -49,6 +49,7 @@ class AfterSaleRefundExecutionServiceImplTest {
         refund.setSubMchid("sub");
         when(refunds.selectByRefundNo("refund")).thenReturn(refund);
         PayPayment payment = new PayPayment();
+        payment.setId(4L);
         payment.setPayOrderId(1L);
         payment.setSubMchid("sub");
         payment.setStatus(PaymentStatus.SUCCESS);
@@ -56,7 +57,7 @@ class AfterSaleRefundExecutionServiceImplTest {
         payment.setPaidAmount(3L);
         payment.setRefundedAmount(0L);
         payment.setChannel(type);
-        when(payments.selectById(4L)).thenReturn(payment);
+        when(payments.selectSuccessByPayOrderId(1L)).thenReturn(payment);
         when(properties.mockSubMerchant()).thenReturn(enabled);
         when(properties.baseUrl()).thenReturn(url);
         MerchantContext.runAs(1L, () -> assertThatThrownBy(() -> execution.execute("refund", 1, 2, 3))

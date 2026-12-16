@@ -228,11 +228,11 @@ public class PaymentSettlementServiceImpl implements PaymentSettlementService {
         }
         return MerchantContext.callAs(merchantId, () -> requiredTx.execute(status -> {
             PayPayment payment = payments.lockByPayNo(channelRefund.payNo());
-            if (payment == null || !matchesPayment(payment, channelRefund)) {
+            if (payment == null || !RefundResultValidator.matchesPayment(payment, channelRefund)) {
                 return SettlementOutcomeBO.failed("退款通知与原支付单不一致");
             }
             PayRefund refund = refunds.lockByRefundNo(channelRefund.refundNo());
-            if (refund == null || !matchesRefund(payment, refund, channelRefund)) {
+            if (refund == null || !RefundResultValidator.matchesRefund(payment, refund, channelRefund)) {
                 return SettlementOutcomeBO.failed("退款通知与退款单不一致");
             }
             if (refund.getStatus() != RefundStatus.PROCESSING) {
@@ -261,29 +261,6 @@ public class PaymentSettlementServiceImpl implements PaymentSettlementService {
                     merchantId, refund.getPayOrderId(), refund.getRefundNo(), refund.getAmount(), targetStatus);
             return SettlementOutcomeBO.of("PROCESSED");
         }));
-    }
-
-    static boolean matchesPayment(PayPayment payment, ChannelRefund result) {
-        return payment.getPayNo().equals(result.payNo())
-                && payment.getSubMchid().equals(result.subMerchantId())
-                && payment.getAmount() == result.totalAmount()
-                && (payment.getChannelTradeNo() == null || payment.getChannelTradeNo().equals(result.channelTradeNo()));
-    }
-
-    static boolean matchesRefund(PayPayment payment, PayRefund refund, ChannelRefund notification) {
-        if (!refund.getRefundNo().equals(notification.refundNo())
-                || !refund.getPaymentId().equals(payment.getId())
-                || !refund.getPayOrderId().equals(payment.getPayOrderId())
-                || !refund.getSubMchid().equals(payment.getSubMchid())
-                || refund.getAmount() <= 0 || refund.getAmount() != notification.refundAmount()) {
-            return false;
-        }
-        if (refund.getRefundType() == RefundType.AFTER_SALE) {
-            return payment.getStatus() == PaymentStatus.SUCCESS && refund.getAfterSaleId() != null
-                    && (refund.getChannelRefundNo() == null
-                            || refund.getChannelRefundNo().equals(notification.channelRefundNo()));
-        }
-        return payment.getStatus() == PaymentStatus.CLOSED && refund.getAfterSaleId() == null;
     }
 
     private static RefundStatus mapRefundStatus(ChannelRefundStatus channelStatus) {

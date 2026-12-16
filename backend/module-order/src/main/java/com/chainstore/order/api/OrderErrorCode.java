@@ -22,6 +22,8 @@ public enum OrderErrorCode implements ErrorCode {
     ORDER_CANCEL_NOT_ALLOWED(162009, "当前订单状态不允许取消"),
     ORDER_NOT_PAYABLE(162010, "订单已过期或无需支付"),
     ORDER_NOT_EXPIRED(162011, "订单尚未到达自动取消时间"),
+    DELIVERY_UNAVAILABLE(162012, "部分商品无法配送到所选地区，请更换地址或商品"),
+    QUOTE_INVALID(162013, "商品优惠信息已变更，请刷新后重试"),
 
     ORDER_NOT_FOUND(163001, "订单不存在"),
     CART_ITEM_NOT_FOUND(163002, "购物车商品不存在"),

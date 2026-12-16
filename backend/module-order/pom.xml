@@ -35,6 +35,18 @@
             <groupId>com.chainstore</groupId>
             <artifactId>module-inventory</artifactId>
         </dependency>
+        <dependency>
+            <groupId>com.chainstore</groupId>
+            <artifactId>module-marketing</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.chainstore</groupId>
+            <artifactId>module-member</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.chainstore</groupId>
+            <artifactId>module-fulfillment</artifactId>
+        </dependency>
 
         <dependency>
             <groupId>org.projectlombok</groupId>

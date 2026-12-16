@@ -7,11 +7,10 @@ export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        PreviewRequest: {
+        OrderInput: {
             storeId: string;
             /** @enum {string} */
             fulfillmentType: "EXPRESS" | "PICKUP";
-            provinceCode?: string;
             memberCouponId?: string;
             requestedPoints?: number;
         } & ({
@@ -25,6 +24,46 @@ export interface components {
                     value: string;
                 }[];
             }[];
+        });
+        PreviewRequest: components["schemas"]["OrderInput"] & {
+            provinceCode?: string;
+        };
+        OrderCreateRequest: components["schemas"]["OrderInput"] & ({
+            buyerRemark?: string;
+            clientExpectedPayAmount?: number;
+        } & ({
+            /** @constant */
+            fulfillmentType: "EXPRESS";
+            addressId: string;
+            pickupDate?: never;
+            pickupSlotStart?: never;
+            pickupSlotEnd?: never;
+        } | {
+            /** @constant */
+            fulfillmentType: "PICKUP";
+            addressId?: never;
+            /** Format: date */
+            pickupDate: string;
+            pickupSlotStart: string;
+            pickupSlotEnd: string;
+        }));
+        OrderCreateResult: {
+            payOrderId: string;
+            payOrderNo: string;
+            shopOrderId: string;
+            shopOrderNo: string;
+        } & ({
+            payAmount: number;
+            /** @constant */
+            status: "CREATED";
+            /** Format: date-time */
+            expiredAt: string;
+        } | {
+            /** @constant */
+            payAmount: 0;
+            /** @constant */
+            status: "PAID";
+            expiredAt: null;
         });
         PreviewCoupon: {
             memberCouponId: string;
@@ -91,7 +130,10 @@ export interface components {
     headers: never;
     pathItems: never;
 }
+export type OrderInput = components['schemas']['OrderInput'];
 export type PreviewRequest = components['schemas']['PreviewRequest'];
+export type OrderCreateRequest = components['schemas']['OrderCreateRequest'];
+export type OrderCreateResult = components['schemas']['OrderCreateResult'];
 export type PreviewCoupon = components['schemas']['PreviewCoupon'];
 export type PreviewAmounts = components['schemas']['PreviewAmounts'];
 export type PreviewGroup = components['schemas']['PreviewGroup'];

@@ -8,6 +8,8 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface AfterSaleItemMapper {
 
+    List<AfterSaleItem> selectHistoryForUpdate(@Param("shopId") long shopId);
+
     int insertForShop(@Param("line") AfterSaleItem line, @Param("shopId") long shopId,
                       @Param("locationId") long locationId);
 

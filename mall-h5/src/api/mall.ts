@@ -28,7 +28,8 @@ export function mallBrowseApi(shopCode: string) {
   const http = mallHttp(shopCode)
   return {
     shopSummary: (signal?: AbortSignal) => http.get<MallShopSummary>('/shop/summary', { signal, silent: !!signal }),
-    listStores: (params?: StoreListParams) => http.get<MallStore[]>('/stores', { params }),
+    listStores: (params?: StoreListParams, signal?: AbortSignal) =>
+      http.get<MallStore[]>('/stores', { params, signal, silent: !!signal }),
     reverseLocation: (lat: number, lng: number) =>
       http.get<MallLocationHint>('/location/reverse', { params: { lat, lng }, silent: true }),
     locateByIp: () => http.get<MallLocationHint>('/location/ip', { silent: true }),

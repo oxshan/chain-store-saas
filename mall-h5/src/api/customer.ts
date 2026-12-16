@@ -71,7 +71,7 @@ export function customerApi(shopCode: string) {
       http.post<LoginResult>('/auth/login-by-sms', { phone, code }, { silent: true }),
     me: () => http.get<Customer>('/me'),
     updateMe: (nickname: string, avatarKey: string | null) => http.put<Customer>('/me', { nickname, avatarKey }),
-    addresses: () => http.get<Address[]>('/addresses'),
+    addresses: (signal?: AbortSignal) => http.get<Address[]>('/addresses', { signal, silent: !!signal }),
     createAddress: (input: AddressInput) => http.post<Address>('/addresses', input),
     updateAddress: (id: string, input: AddressInput) => http.put<Address>(`/addresses/${id}`, input),
     deleteAddress: (id: string) => http.delete<null>(`/addresses/${id}`),

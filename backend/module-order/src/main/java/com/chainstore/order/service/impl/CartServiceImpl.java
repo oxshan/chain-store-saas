@@ -6,6 +6,7 @@ import com.chainstore.common.tenant.MerchantContext;
 import com.chainstore.inventory.api.StockApi;
 import com.chainstore.order.api.OrderErrorCode;
 import com.chainstore.order.convert.CartConvert;
+import com.chainstore.order.convert.OrderImageConvert;
 import com.chainstore.order.dto.CartAddReqDTO;
 import com.chainstore.order.dto.CartItemRspDTO;
 import com.chainstore.order.dto.CartRspDTO;
@@ -22,7 +23,6 @@ import com.chainstore.product.api.SellableSkuApi;
 import com.chainstore.product.api.dto.SellableSku;
 import com.chainstore.store.api.StoreLocationApi;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -152,7 +152,8 @@ public class CartServiceImpl implements CartService {
         return items.stream().map(item -> {
             SellableSku sku = resolved.get(item.getHqSkuId());
             int stock = sku == null ? 0 : available.getOrDefault(sku.getSkuId(), 0);
-            return CartConvert.toResponse(item, sku, stock, sku == null ? null : imageUrl(sku.getImageKey()));
+            return CartConvert.toResponse(item, sku, stock,
+                    sku == null ? null : OrderImageConvert.imageUrl(sku.getImageKey(), storage));
         }).toList();
     }
 
@@ -165,22 +166,6 @@ public class CartServiceImpl implements CartService {
         if (item.getQty() > item.getAvailableStock()) {
             throw new BizException(OrderErrorCode.STOCK_NOT_ENOUGH);
         }
-    }
-
-    private String imageUrl(String key) {
-        if (key == null || key.isBlank()) {
-            return null;
-        }
-        if (key.startsWith("https://") || key.startsWith("http://")) {
-            return key;
-        }
-        long merchantId = MerchantContext.require();
-        if (!key.startsWith("product/" + merchantId + "/") && !key.startsWith("merchants/" + merchantId + "/")
-                && !key.startsWith("public/merchants/" + merchantId + "/")) {
-            return null;
-        }
-        ObjectStorage client = storage.getIfAvailable();
-        return client == null ? null : client.presignDownload(ObjectStorage.Bucket.PUBLIC, key, Duration.ofHours(12));
     }
 
     private LocalDateTime now() {

@@ -29,6 +29,10 @@ public final class CartOptionConvert {
     }
 
     public static String normalize(List<ProductOption> definitions, List<CartOptionReqDTO> choices) {
+        return JSON.writeValueAsString(normalizeOptions(definitions, choices));
+    }
+
+    public static List<CartOptionBO> normalizeOptions(List<ProductOption> definitions, List<CartOptionReqDTO> choices) {
         Map<Long, String> values = new HashMap<>();
         if (choices != null) {
             for (CartOptionReqDTO choice : choices) {
@@ -54,7 +58,7 @@ public final class CartOptionConvert {
             throw invalid("加购项不存在，请刷新商品详情");
         }
         options.sort(ORDER);
-        return JSON.writeValueAsString(options);
+        return options;
     }
 
     public static String hash(String normalized) {

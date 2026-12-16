@@ -9,6 +9,9 @@ const MANAGER = new Set([
   'store:view',
   'inventory:view',
   'inventory:edit',
+  'order:view',
+  'order:manage',
+  'pickup:verify',
   'staff:view',
   'staff:manage',
   'product:store-edit',
@@ -37,6 +40,7 @@ describe('visibleNav', () => {
       ['商品', ['商品列表', '商品分类']],
       ['门店', ['门店列表', '仓库管理']],
       ['库存', ['库存管理']],
+      ['订单', ['订单列表', '自提核销']],
       ['员工', ['员工管理']],
       ['会员', ['会员列表']],
       ['营销', ['优惠券', '满减活动']],
@@ -50,6 +54,7 @@ describe('visibleNav', () => {
       ['商品', ['商品列表', '商品分类', '门店商品', '同步任务']],
       ['门店', ['门店列表', '仓库管理']],
       ['库存', ['库存管理']],
+      ['订单', ['订单列表', '自提核销']],
       ['员工', ['员工管理']],
       ['会员', ['会员列表']],
       ['营销', ['优惠券', '满减活动']],
@@ -60,6 +65,7 @@ describe('visibleNav', () => {
       ['商品', ['门店商品']],
       ['门店', ['门店列表', '仓库管理']],
       ['库存', ['库存管理']],
+      ['订单', ['订单列表', '自提核销']],
       ['员工', ['员工管理']],
       ['会员', ['会员列表']],
       ['营销', ['优惠券', '满减活动']],
@@ -72,6 +78,7 @@ describe('visibleNav', () => {
       ['概况', ['经营概况']],
       ['门店', ['门店列表', '仓库管理']],
       ['库存', ['库存管理']],
+      ['订单', ['订单列表', '自提核销']],
       ['员工', ['员工管理']],
       ['会员', ['会员列表']],
       ['营销', ['优惠券', '满减活动']],
@@ -84,6 +91,7 @@ describe('visibleNav', () => {
       ['概况', ['经营概况']],
       ['门店', ['门店列表', '仓库管理']],
       ['库存', ['库存管理']],
+      ['订单', ['订单列表', '自提核销']],
       ['设置', ['修改密码']],
     ])
   })
@@ -91,6 +99,9 @@ describe('visibleNav', () => {
   it('maps routes to permissions', () => {
     expect(permissionOfRoute(MERCHANT_NAV, 'merchant-staff')).toBe('staff:view')
     expect(permissionOfRoute(MERCHANT_NAV, 'merchant-product-edit')).toBe('product:edit')
+    expect(permissionOfRoute(MERCHANT_NAV, 'merchant-orders')).toBe('order:view')
+    expect(permissionOfRoute(MERCHANT_NAV, 'merchant-order-detail')).toBe('order:view')
+    expect(permissionOfRoute(MERCHANT_NAV, 'merchant-pickup')).toBe('pickup:verify')
     expect(permissionOfRoute(MERCHANT_NAV, 'merchant-password')).toBeUndefined()
     expect(permissionOfRoute(MERCHANT_NAV, 'nope')).toBeUndefined()
   })

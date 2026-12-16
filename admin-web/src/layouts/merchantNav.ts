@@ -61,6 +61,15 @@ export const MERCHANT_NAV: NavGroup[] = [
     items: [{ label: '库存管理', name: 'merchant-inventory', permission: 'inventory:view' }],
   },
   {
+    key: 'order',
+    label: '订单',
+    icon: 'M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2M9 12h6M9 16h4',
+    items: [
+      { label: '订单列表', name: 'merchant-orders', permission: 'order:view', match: ['merchant-order-detail'] },
+      { label: '自提核销', name: 'merchant-pickup', permission: 'pickup:verify' },
+    ],
+  },
+  {
     key: 'staff',
     label: '员工',
     icon: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',

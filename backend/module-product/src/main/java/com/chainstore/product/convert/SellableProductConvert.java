@@ -1,5 +1,7 @@
 package com.chainstore.product.convert;
 
+import com.chainstore.common.error.BizException;
+import com.chainstore.product.api.ProductErrorCode;
 import com.chainstore.product.api.dto.ProductCard;
 import com.chainstore.product.api.dto.ProductDetail;
 import com.chainstore.product.api.dto.ProductOption;
@@ -9,10 +11,12 @@ import com.chainstore.product.bo.SellableSkuBO;
 import com.chainstore.product.dto.MallProductCardRspDTO;
 import com.chainstore.product.dto.MallProductDetailRspDTO;
 import com.chainstore.product.dto.MallSkuRspDTO;
+import com.chainstore.product.enums.OwnerType;
 import com.chainstore.product.model.Option;
 import com.chainstore.product.model.Product;
 import com.chainstore.product.model.Sku;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Function;
 
 /** 门店实际售卖商品（{@link SellableProductBO}）到跨模块 DTO 和 C 端出参的转换。 */
@@ -55,6 +59,17 @@ public final class SellableProductConvert {
 
     public static SellableSku toSellableSku(SellableProductBO bo, Sku sku) {
         Product p = bo.getProduct();
+        if (p.getId() == null || !p.getId().equals(sku.getProductId()) || sku.getId() == null
+                || p.getOwnerType() == null || p.getOwnerType() != sku.getOwnerType()
+                || !Objects.equals(p.getLocationId(), sku.getLocationId())
+                || !Objects.equals(p.getMerchantId(), sku.getMerchantId())) {
+            throw new BizException(ProductErrorCode.PRODUCT_UNAVAILABLE);
+        }
+        if (p.getOwnerType() == OwnerType.BRANCH && (sku.getSourceSkuId() == null || sku.getSourceSkuId() <= 0
+                || bo.getHq() == null || bo.getHq().getOwnerType() != OwnerType.HQ
+                || p.getSourceProductId() == null || !p.getSourceProductId().equals(bo.getHq().getId()))) {
+            throw new BizException(ProductErrorCode.PRODUCT_UNAVAILABLE);
+        }
         return SellableSku.builder()
                 .productId(p.getId())
                 .skuId(sku.getId())
@@ -63,6 +78,7 @@ public final class SellableProductConvert {
                 .categoryId(p.getCategoryId())
                 .title(p.getTitle())
                 .specText(sku.getSpecText())
+                .spec(SpecConvert.sellableSpec(sku))
                 .imageKey(p.getMainImageKey())
                 .price(sku.getPrice())
                 .originalPrice(sku.getOriginalPrice())
@@ -78,12 +94,16 @@ public final class SellableProductConvert {
 
     public static ProductDetail toDetail(SellableProductBO bo) {
         Product p = bo.getProduct();
+        List<SellableSku> skus = bo.getSkus().stream().map(sku -> toSellableSku(bo, sku)).toList();
+        if (skus.stream().map(SellableSku::getHqSkuId).distinct().count() != skus.size()) {
+            throw new BizException(ProductErrorCode.PRODUCT_UNAVAILABLE);
+        }
         return ProductDetail.builder()
                 .card(toCard(bo))
                 .imageKeys(ProductJsonConvert.toStringList(p.getImageKeys()))
                 .detailHtml(p.getDetailHtml())
                 .sevenDayReturn(p.getSevenDayReturn())
-                .skus(bo.getSkus().stream().map(s -> toSellableSku(bo, s)).toList())
+                .skus(skus)
                 .build();
     }
 

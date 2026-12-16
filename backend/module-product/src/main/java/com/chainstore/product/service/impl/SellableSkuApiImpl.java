@@ -1,5 +1,7 @@
 package com.chainstore.product.service.impl;
 
+import com.chainstore.common.error.BizException;
+import com.chainstore.product.api.ProductErrorCode;
 import com.chainstore.product.api.SellableSkuApi;
 import com.chainstore.product.api.dto.SellableSku;
 import com.chainstore.product.bo.SellableSkuBO;
@@ -23,7 +25,10 @@ public class SellableSkuApiImpl implements SellableSkuApi {
     public Map<Long, SellableSku> resolve(Collection<Long> hqSkuIds, long storeId) {
         Map<Long, SellableSku> result = new LinkedHashMap<>();
         for (SellableSkuBO bo : catalog.resolveSkus(hqSkuIds, storeId)) {
-            result.put(bo.getSku().hqSkuId(), SellableProductConvert.toSellableSku(bo));
+            SellableSku sku = SellableProductConvert.toSellableSku(bo);
+            if (result.putIfAbsent(sku.getHqSkuId(), sku) != null) {
+                throw new BizException(ProductErrorCode.PRODUCT_UNAVAILABLE);
+            }
         }
         return result;
     }

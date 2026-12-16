@@ -71,8 +71,11 @@ export function useOrderSubmit(context: () => OrderContext | null, details: () =
   const phase = ref<'idle' | 'submitting' | 'unknown' | 'rejected' | 'created'>('idle')
   const error = ref('')
   const completed = shallowRef<OrderCreateResult | null>(null)
-  let attempt: { shopCode: string; key: string; body: string; expires: number } | undefined
-  const result = computed(() => completed.value && context()?.shopCode === attempt?.shopCode ? completed.value : null)
+  let attempt: { shopCode: string; storeId: string; key: string; body: string; expires: number } | undefined
+  function sameStore(current: OrderContext | null) {
+    return attempt && current?.shopCode === attempt.shopCode && current.storeId === attempt.storeId
+  }
+  const result = computed(() => completed.value && sameStore(context()) ? completed.value : null)
   const session = new AbortController()
   function invalidate() {
     session.abort()
@@ -95,9 +98,12 @@ export function useOrderSubmit(context: () => OrderContext | null, details: () =
     }
     const body = JSON.stringify(request)
     if (!attempt) {
-      attempt = { shopCode: current.shopCode, key: crypto.randomUUID(), body, expires: Date.now() + 86400000 }
+      attempt = {
+        shopCode: current.shopCode, storeId: request.storeId,
+        key: crypto.randomUUID(), body, expires: Date.now() + 86400000,
+      }
     }
-    if (attempt.shopCode !== current.shopCode || attempt.body !== body || Date.now() >= attempt.expires) {
+    if (!sameStore(current) || attempt.body !== body || Date.now() >= attempt.expires) {
       error.value = '上次下单结果未确认，请先核对订单'
       return
     }

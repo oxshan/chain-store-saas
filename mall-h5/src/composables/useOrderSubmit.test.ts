@@ -250,19 +250,44 @@ describe('正式建单', () => {
     expect(state.result.value).toBeNull()
   })
 
-  it('切店期间返回成功不向他店展示，也不允许重新提交', async () => {
+  it.each([{ shopCode: 'other' }, { storeId: '9007199254740998' }])('切换 %j 后迟到成功仅原店可见，禁止再次提交', async change => {
     let finish!: (data: OrderCreateResult) => void
     const response = new Promise<OrderCreateResult>(resolve => { finish = resolve })
     const state = setup(express, () => response)
     await state.ready()
     const pending = state.submit()
-    state.context.value = { ...express, shopCode: 'other' }
+    state.context.value = { ...express, ...change }
     finish(created)
     await pending
     await state.ready()
     await state.submit()
     expect(state.result.value).toBeNull()
+    expect(state.phase.value).toBe('created')
+    state.context.value = express
+    await state.ready()
+    expect(state.result.value).toEqual(created)
+    await state.submit()
     expect(state.posts).toHaveLength(1)
+  })
+
+  it('结果未知时同商户其他门店不可发单，返回原店仅可显式同键同参重试', async () => {
+    const state = setup(express, vi.fn().mockRejectedValueOnce(new Error('timeout')).mockReturnValue(created))
+    await state.ready()
+    await state.submit()
+    state.context.value = { ...express, storeId: '9007199254740998' }
+    await state.ready()
+    await state.submit()
+    await state.retrySubmit()
+    expect(state.phase.value).toBe('unknown')
+    expect(state.result.value).toBeNull()
+    expect(state.posts).toHaveLength(1)
+    state.context.value = express
+    await state.ready()
+    await state.submit()
+    expect(state.posts).toHaveLength(1)
+    await state.retrySubmit()
+    expect(state.posts).toEqual([state.posts[0], state.posts[0]])
+    expect(state.result.value).toEqual(created)
   })
 
   it('同一门店的错误购物车行或分摊不可提交', async () => {

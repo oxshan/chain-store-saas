@@ -52,6 +52,18 @@ describe('orderApi & pickupApi', () => {
 
     await orderApi.listLogisticsCompanies()
     expect(getMock).toHaveBeenCalledWith('/logistics-companies')
+
+    await orderApi.getShipmentTraces('7001')
+    expect(getMock).toHaveBeenCalledWith('/shipments/7001/traces', {
+      params: undefined,
+      silent: true,
+    })
+
+    await orderApi.getShipmentTraces('7001', true)
+    expect(getMock).toHaveBeenCalledWith('/shipments/7001/traces', {
+      params: { refresh: true },
+      silent: true,
+    })
   })
 
   it('calls pickup endpoints with expected paths and idempotency options', async () => {

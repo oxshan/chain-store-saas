@@ -12,13 +12,16 @@ import {
   initShipmentDraft,
   isAbnormalShipment,
   isPartialShipped,
+  isSignedShipment,
   normalizePickupCodeInput,
+  normalizeTrackBasicState,
   operateTypeLabel,
   operatorTypeLabel,
   orderShipSummary,
   orderStatusLabel,
   orderStatusTagType,
   pickupCodeStatusLabel,
+  shipmentTrackLabel,
   shipmentTrackTagType,
   summarizeOrderItems,
   validateBuyerPhoneFilter,
@@ -265,14 +268,32 @@ describe('seller remark, labels, progress, and abnormal shipment', () => {
   })
 
   it('detects abnormal shipments and maps track tag types', () => {
+    expect(normalizeTrackBasicState('301')).toBe('3')
+    expect(normalizeTrackBasicState('14')).toBe('4')
+    expect(normalizeTrackBasicState('205')).toBe('2')
+    expect(normalizeTrackBasicState('1001')).toBe('0')
+
     expect(isAbnormalShipment({ trackState: '2', trackStateName: '疑难件' })).toBe(true)
+    expect(isAbnormalShipment({ trackState: '4', trackStateName: '退签' })).toBe(true)
+    expect(isAbnormalShipment({ trackState: '6', trackStateName: '退回' })).toBe(true)
+    expect(isAbnormalShipment({ trackState: '14', trackStateName: '拒签' })).toBe(true)
+    expect(isAbnormalShipment({ trackState: '201', trackStateName: null })).toBe(true)
     expect(isAbnormalShipment({ trackState: '0', trackStateName: '退回中' })).toBe(true)
     expect(isAbnormalShipment({ trackState: '3', trackStateName: '已签收' })).toBe(false)
 
+    expect(isSignedShipment({ trackState: '301', trackStateName: '本人签收', signedAt: null })).toBe(true)
+    expect(isSignedShipment({ trackState: '4', trackStateName: '退签', signedAt: null })).toBe(false)
+
     expect(shipmentTrackTagType({ trackState: '2', trackStateName: '疑难件', signedAt: null })).toBe('danger')
+    expect(shipmentTrackTagType({ trackState: '6', trackStateName: '退回', signedAt: null })).toBe('danger')
     expect(shipmentTrackTagType({ trackState: '3', trackStateName: '已签收', signedAt: '2026-12-16T11:20:00+08:00' })).toBe('success')
     expect(shipmentTrackTagType({ trackState: '0', trackStateName: '在途', signedAt: null })).toBe('primary')
     expect(shipmentTrackTagType({ trackState: null, trackStateName: null, signedAt: null })).toBe('info')
+
+    expect(shipmentTrackLabel({ trackState: '3', trackStateName: null })).toBe('已签收')
+    expect(shipmentTrackLabel({ trackState: '6', trackStateName: null })).toBe('退回')
+    expect(shipmentTrackLabel({ trackState: '4', trackStateName: '拒签' })).toBe('拒签')
+    expect(shipmentTrackLabel({ trackState: null, trackStateName: null })).toBe('已发货')
   })
 
   it('builds progress steps for express, pickup, and canceled orders', () => {

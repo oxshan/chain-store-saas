@@ -92,6 +92,34 @@ export interface OrderShipmentDetail {
   items: OrderShipmentItem[]
 }
 
+/** 单条物流轨迹节点（对应 ShipmentTraceNodeDTO）。 */
+export interface ShipmentTraceNode {
+  id: string
+  traceTime: string
+  context: string
+  state: string | null
+  areaName: string | null
+}
+
+/** 包裹物流状态摘要与轨迹列表（对应 ShipmentTraceSummaryDTO）。 */
+export interface ShipmentTraceSummary {
+  shipmentId: string
+  shopOrderId: string
+  shipmentType: string | null
+  packageSeq: number
+  companyCode: string
+  companyName: string
+  waybillNo: string
+  trackSubscribed: boolean | null
+  trackState: string | null
+  trackBasicState: string | null
+  trackStateName: string | null
+  abnormal: boolean | null
+  lastTrackAt: string | null
+  signedAt: string | null
+  traces: ShipmentTraceNode[]
+}
+
 /** C 端自提订单核销码与二维码载荷（对应 MallOrderPickupCodeRspDTO）。 */
 export interface MallOrderPickupCode {
   code: string

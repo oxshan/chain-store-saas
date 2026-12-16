@@ -6,9 +6,15 @@ import {
   cancelMallOrder,
   confirmReceiveMallOrder,
   deleteMallOrder,
+  fetchShipmentTraces,
   getMallOrderDetail,
 } from '@/api/orders'
-import type { MallOrderDetail, OrderItemSummary, OrderShipmentDetail } from '@/types/order'
+import type {
+  MallOrderDetail,
+  OrderItemSummary,
+  OrderShipmentDetail,
+  ShipmentTraceSummary,
+} from '@/types/order'
 import { validOrderId } from '@/utils/order'
 import {
   copyText,
@@ -37,6 +43,17 @@ const errorMessage = ref('')
 const detail = ref<MallOrderDetail | null>(null)
 const qrDataUrl = ref('')
 const actionBusy = ref(false)
+
+interface TracePanelState {
+  expanded: boolean
+  loading: boolean
+  refreshing: boolean
+  error: string
+  summary: ShipmentTraceSummary | null
+}
+
+const traceStates = ref<Record<string, TracePanelState>>({})
+const traceControllers = new Map<string, AbortController>()
 
 let activeController: AbortController | null = null
 let unmounted = false
@@ -106,6 +123,10 @@ function abortActive() {
     activeController.abort()
     activeController = null
   }
+  for (const controller of traceControllers.values()) {
+    controller.abort()
+  }
+  traceControllers.clear()
 }
 
 async function refreshQr(order: MallOrderDetail | null) {
@@ -250,14 +271,143 @@ function shipmentItemSummary(shipment: OrderShipmentDetail): string {
     .join('、')
 }
 
-function trackBadgeClass(state: string | null): string {
-  if (state === 'SIGNED' || state === 'DELIVERED') return 'track-signed'
+const ABNORMAL_BASIC_STATES = new Set(['2', '4', '6'])
+const ABNORMAL_KEYWORD = /疑难|退回|退签|拒签|异常/
+
+function normalizeTrackBasicState(state: string | null | undefined): string | null {
+  if (!state) return null
+  const code = state.trim()
+  if (code === '1001' || code === '1002' || code === '1003') return '0'
+  if (code === '101' || code === '102' || code === '103') return '1'
+  if (/^20[1-9]$|^210$/.test(code)) return '2'
+  if (code === '301' || code === '302' || code === '303' || code === '304') return '3'
+  if (code === '401' || code === '14') return '4'
+  if (code === '501') return '5'
+  return code
+}
+
+function isAbnormalShipment(pkg: OrderShipmentDetail): boolean {
+  const basic = normalizeTrackBasicState(pkg.trackState)
+  if (basic && ABNORMAL_BASIC_STATES.has(basic)) return true
+  if (pkg.trackStateName && ABNORMAL_KEYWORD.test(pkg.trackStateName)) return true
+  return false
+}
+
+function isSignedShipment(pkg: OrderShipmentDetail): boolean {
+  if (pkg.signedAt) return true
+  if (pkg.trackState === 'SIGNED' || pkg.trackState === 'DELIVERED') return true
+  return normalizeTrackBasicState(pkg.trackState) === '3'
+}
+
+function trackBadgeClass(pkg: OrderShipmentDetail): string {
+  if (isAbnormalShipment(pkg)) return 'track-abnormal'
+  if (isSignedShipment(pkg)) return 'track-signed'
   return 'track-transit'
+}
+
+function trackBadgeText(pkg: OrderShipmentDetail): string {
+  if (pkg.trackStateName?.trim()) return pkg.trackStateName.trim()
+  const basic = normalizeTrackBasicState(pkg.trackState)
+  if (basic === '3') return '已签收'
+  if (basic === '4') return '退签'
+  if (basic === '6') return '退回'
+  if (basic === '2') return '疑难件'
+  if (basic === '5') return '派件中'
+  if (basic === '1') return '已揽收'
+  if (basic === '0') return '运输中'
+  return '已发货'
+}
+
+function getTraceState(shipmentId: string): TracePanelState {
+  const existing = traceStates.value[shipmentId]
+  if (existing) return existing
+  const created: TracePanelState = {
+    expanded: false,
+    loading: false,
+    refreshing: false,
+    error: '',
+    summary: null,
+  }
+  traceStates.value[shipmentId] = created
+  return created
+}
+
+function isTraceExpanded(shipmentId: string): boolean {
+  return Boolean(traceStates.value[shipmentId]?.expanded)
+}
+
+function syncShipmentSummary(summary: ShipmentTraceSummary) {
+  if (!detail.value) return
+  detail.value = {
+    ...detail.value,
+    shipments: detail.value.shipments.map((pkg) =>
+      pkg.shipmentId === summary.shipmentId
+        ? {
+            ...pkg,
+            trackState: summary.trackState,
+            trackStateName: summary.trackStateName,
+            lastTrackAt: summary.lastTrackAt,
+            signedAt: summary.signedAt,
+          }
+        : pkg,
+    ),
+  }
+}
+
+async function loadShipmentTraces(shipmentId: string, refresh: boolean) {
+  const state = getTraceState(shipmentId)
+  if (state.loading || state.refreshing) return
+
+  const prev = traceControllers.get(shipmentId)
+  if (prev) prev.abort()
+  const controller = new AbortController()
+  traceControllers.set(shipmentId, controller)
+
+  if (refresh) {
+    state.refreshing = true
+  } else {
+    state.loading = true
+  }
+  state.error = ''
+
+  try {
+    const summary = await fetchShipmentTraces(
+      props.shopCode,
+      props.shopOrderId,
+      shipmentId,
+      refresh,
+      controller.signal,
+    )
+    if (unmounted || controller.signal.aborted) return
+    state.summary = summary
+    syncShipmentSummary(summary)
+    if (refresh) {
+      showSuccessToast('已刷新轨迹')
+    }
+  } catch (err) {
+    if (unmounted || controller.signal.aborted) return
+    state.error = err instanceof Error && err.message ? err.message : '轨迹加载失败，请稍后重试'
+  } finally {
+    if (!unmounted && traceControllers.get(shipmentId) === controller) {
+      traceControllers.delete(shipmentId)
+      state.loading = false
+      state.refreshing = false
+    }
+  }
+}
+
+function toggleShipmentTrace(pkg: OrderShipmentDetail) {
+  const state = getTraceState(pkg.shipmentId)
+  state.expanded = !state.expanded
+  if (state.expanded && !state.summary && !state.loading) {
+    void loadShipmentTraces(pkg.shipmentId, false)
+  }
 }
 
 watch(
   () => [props.shopCode, props.shopOrderId] as const,
   () => {
+    traceStates.value = {}
     void loadDetail()
   },
   { immediate: true },
@@ -385,6 +535,7 @@ onBeforeUnmount(() => {
               v-for="pkg in detail.shipments"
               :key="pkg.shipmentId"
               class="package-box"
+              :class="{ 'package-box-abnormal': isAbnormalShipment(pkg) }"
               :data-shipment-id="pkg.shipmentId"
             >
               <div class="pkg-top">
@@ -392,8 +543,8 @@ onBeforeUnmount(() => {
                   <span class="pkg-seq">包裹 {{ pkg.packageSeq }}</span>
                   <strong class="pkg-company">{{ pkg.companyName }}</strong>
                 </div>
-                <span class="track-pill" :class="trackBadgeClass(pkg.trackState)">
-                  {{ pkg.trackStateName || '已发货' }}
+                <span class="track-pill" :class="trackBadgeClass(pkg)">
+                  {{ isAbnormalShipment(pkg) ? `异常 · ${trackBadgeText(pkg)}` : trackBadgeText(pkg) }}
                 </span>
               </div>
 
@@ -410,11 +561,90 @@ onBeforeUnmount(() => {
 
               <div class="pkg-items">商品：{{ shipmentItemSummary(pkg) }}</div>
 
-              <div v-if="pkg.signedAt" class="pkg-signed-strip">
+              <div v-if="isAbnormalShipment(pkg)" class="pkg-abnormal-strip" data-testid="pkg-abnormal-strip">
+                物流异常（{{ trackBadgeText(pkg) }}），请及时关注轨迹或联系客服
+              </div>
+              <div v-else-if="pkg.signedAt" class="pkg-signed-strip">
                 已签收 · {{ formatDateTime(pkg.signedAt, false) }}
               </div>
               <div v-else-if="pkg.lastTrackAt || pkg.shippedAt" class="pkg-time">
                 {{ pkg.lastTrackAt ? `最新轨迹：${formatDateTime(pkg.lastTrackAt, false)}` : `发货时间：${formatDateTime(pkg.shippedAt, false)}` }}
+              </div>
+
+              <div class="pkg-trace-actions">
+                <button
+                  type="button"
+                  class="trace-toggle-btn"
+                  :data-testid="`toggle-trace-${pkg.shipmentId}`"
+                  @click="toggleShipmentTrace(pkg)"
+                >
+                  {{ isTraceExpanded(pkg.shipmentId) ? '收起物流轨迹' : '查看物流轨迹' }}
+                </button>
+                <van-button
+                  v-if="isTraceExpanded(pkg.shipmentId)"
+                  size="mini"
+                  round
+                  plain
+                  type="primary"
+                  :loading="getTraceState(pkg.shipmentId).refreshing"
+                  :disabled="getTraceState(pkg.shipmentId).loading || getTraceState(pkg.shipmentId).refreshing"
+                  :data-testid="`refresh-trace-${pkg.shipmentId}`"
+                  @click="loadShipmentTraces(pkg.shipmentId, true)"
+                >
+                  刷新轨迹
+                </van-button>
+              </div>
+
+              <div
+                v-if="isTraceExpanded(pkg.shipmentId)"
+                class="trace-timeline-box"
+                :data-testid="`trace-panel-${pkg.shipmentId}`"
+              >
+                <div
+                  v-if="getTraceState(pkg.shipmentId).loading && !getTraceState(pkg.shipmentId).summary"
+                  class="trace-loading"
+                >
+                  <van-loading size="18">正在加载物流轨迹...</van-loading>
+                </div>
+
+                <div v-else-if="getTraceState(pkg.shipmentId).error" class="trace-error-box">
+                  <span class="trace-error-text">{{ getTraceState(pkg.shipmentId).error }}</span>
+                  <van-button
+                    size="mini"
+                    round
+                    @click="loadShipmentTraces(pkg.shipmentId, false)"
+                  >
+                    重试
+                  </van-button>
+                </div>
+
+                <ul
+                  v-else-if="(getTraceState(pkg.shipmentId).summary?.traces.length ?? 0) > 0"
+                  class="trace-list"
+                >
+                  <li
+                    v-for="(node, idx) in getTraceState(pkg.shipmentId).summary?.traces ?? []"
+                    :key="node.id"
+                    class="trace-item"
+                    :class="{
+                      'trace-item-latest': idx === 0,
+                      'trace-item-abnormal': idx === 0 && isAbnormalShipment(pkg),
+                    }"
+                  >
+                    <span class="trace-dot" aria-hidden="true" />
+                    <div class="trace-body">
+                      <div class="trace-meta-row">
+                        <span class="trace-time">{{ formatDateTime(node.traceTime, false) }}</span>
+                        <span v-if="node.areaName" class="trace-area">{{ node.areaName }}</span>
+                      </div>
+                      <div class="trace-desc">{{ node.context }}</div>
+                    </div>
+                  </li>
+                </ul>
+
+                <div v-else class="trace-empty">
+                  暂无物流轨迹，可点击「刷新轨迹」同步最新状态
+                </div>
               </div>
             </div>
           </section>
@@ -798,6 +1028,11 @@ onBeforeUnmount(() => {
   color: var(--text);
 }
 
+.package-box-abnormal {
+  border-color: var(--brand-border);
+  background: var(--danger-soft);
+}
+
 .track-pill {
   padding: 2px 8px;
   border-radius: 10px;
@@ -813,6 +1048,11 @@ onBeforeUnmount(() => {
 .track-transit {
   background: var(--link-soft);
   color: var(--link);
+}
+
+.track-abnormal {
+  background: var(--danger);
+  color: var(--on-brand);
 }
 
 .waybill-bar {
@@ -839,6 +1079,16 @@ onBeforeUnmount(() => {
   line-height: 18px;
 }
 
+.pkg-abnormal-strip {
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--card);
+  border: 1px solid var(--brand-border);
+  color: var(--danger);
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .pkg-signed-strip {
   padding: 6px 10px;
   border-radius: 6px;
@@ -851,6 +1101,141 @@ onBeforeUnmount(() => {
 .pkg-time {
   font-size: 12px;
   color: var(--sub);
+}
+
+.pkg-trace-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--line);
+}
+
+.trace-toggle-btn {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--brand);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.trace-timeline-box {
+  background: var(--card);
+  border-radius: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+}
+
+.trace-loading {
+  padding: 8px 0;
+  text-align: center;
+}
+
+.trace-error-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.trace-error-text {
+  font-size: 12px;
+  color: var(--danger);
+}
+
+.trace-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.trace-item {
+  position: relative;
+  padding-left: 16px;
+}
+
+.trace-item::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 12px;
+  bottom: -14px;
+  width: 1px;
+  background: var(--line);
+}
+
+.trace-item:last-child::before {
+  display: none;
+}
+
+.trace-dot {
+  position: absolute;
+  left: 0;
+  top: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--strike);
+}
+
+.trace-item-latest .trace-dot {
+  background: var(--brand);
+  box-shadow: 0 0 0 3px var(--brand-soft);
+}
+
+.trace-item-abnormal .trace-dot {
+  background: var(--danger);
+  box-shadow: 0 0 0 3px var(--danger-soft);
+}
+
+.trace-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.trace-meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--sub);
+}
+
+.trace-area {
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--fill);
+  color: var(--text2);
+}
+
+.trace-desc {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--text2);
+}
+
+.trace-item-latest .trace-desc {
+  color: var(--brand);
+  font-weight: 600;
+}
+
+.trace-item-abnormal .trace-desc {
+  color: var(--danger);
+}
+
+.trace-empty {
+  text-align: center;
+  font-size: 12px;
+  color: var(--sub);
+  padding: 8px 0;
 }
 
 /* 收货地址 */

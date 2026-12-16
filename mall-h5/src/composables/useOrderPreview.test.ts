@@ -54,6 +54,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   scope.stop()
+  vi.useRealTimers()
   clearToken()
   vi.unstubAllGlobals()
 })
@@ -131,6 +132,47 @@ describe('顾客订单预览', () => {
     expect(state.preview.value).toBeNull()
     expect(state.couponId.value).toBe(id)
     expect(state.seen).toHaveLength(2)
+  })
+
+  it('已选券到期即清空旧报价，保留选择直到顾客明确不用券重算', async () => {
+    vi.useFakeTimers()
+    const expires = Date.now() + 5000
+    const state = setup(async request => request.memberCouponId ? {
+      ...baseline, memberCouponId: id, availableCoupons: [{ ...coupon, validEnd: new Date(expires).toISOString() }],
+      totals: { ...amounts, couponAmount: 500, promotionAmount: 1500, payAmount: 13300 },
+    } : baseline)
+    await state.ready()
+    state.couponId.value = id
+    await state.ready()
+    vi.advanceTimersByTime(expires - Date.now() - 1)
+    expect(state.preview.value?.totals?.payAmount).toBe(13300)
+    vi.advanceTimersByTime(1)
+    expect(state.preview.value).toBeNull()
+    expect(state.error.value).toContain('已过期')
+    expect(state.couponId.value).toBe(id)
+    expect(state.seen).toHaveLength(2)
+    state.couponId.value = undefined
+    await state.ready()
+    expect(state.preview.value?.totals?.payAmount).toBe(13800)
+    expect(state.error.value).toBe('')
+  })
+
+  it('切换门店后原券到期不影响新报价', async () => {
+    vi.useFakeTimers()
+    const validEnd = new Date(Date.now() + 5000).toISOString()
+    const state = setup(async request => ({
+      ...baseline, storeId: request.storeId, memberCouponId: request.memberCouponId ?? null,
+      availableCoupons: [{ ...coupon, validEnd }],
+    }))
+    await state.ready()
+    state.couponId.value = id
+    await state.ready()
+    state.couponId.value = undefined
+    state.context.value = { ...initial, storeId: '12' }
+    await state.ready()
+    vi.advanceTimersByTime(5000)
+    expect(state.preview.value?.storeId).toBe('12')
+    expect(state.error.value).toBe('')
   })
 
   it('选券后按新上限请求积分，显示实际值，券失效不替换', async () => {

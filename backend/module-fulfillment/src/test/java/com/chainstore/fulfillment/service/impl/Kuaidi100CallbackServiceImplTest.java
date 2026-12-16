@@ -100,7 +100,7 @@ class Kuaidi100CallbackServiceImplTest {
         AtomicReference<Long> capturedMerchant = new AtomicReference<>();
         Mockito.doAnswer(invocation -> {
             capturedMerchant.set(MerchantContext.get());
-            return null;
+            return true;
         }).when(ingestionService).applyTrackResult(eq(5001L), any(TrackResult.class));
 
         Kuaidi100CallbackRspDTO rsp = service.handlePush(param, sign);
@@ -111,6 +111,23 @@ class Kuaidi100CallbackServiceImplTest {
         assertThat(capturedMerchant.get()).isEqualTo(888L);
         assertThat(MerchantContext.get()).isNull();
         verify(notifyLogService).record("KUAIDI100_MOCK", "SF", "SF2001", param, true, "PROCESSED");
+    }
+
+    @Test
+    void ambiguousPushAcrossProviderAliasesIsAcknowledgedWithoutDispatch() throws Exception {
+        String param = """
+                {"status":"polling","lastResult":{"com":"shunfeng","nu":"SF2002","state":"3","ischeck":"1","data":[]}}
+                """.trim();
+        when(companyMapper.selectByProviderCode("shunfeng"))
+                .thenReturn(List.of(company("SF", "shunfeng"), company("SF2", "shunfeng")));
+        when(shipmentMapper.selectByCompanyAndWaybillAcrossMerchants("SF", "SF2002"))
+                .thenReturn(List.of(new Shipment()));
+        when(shipmentMapper.selectByCompanyAndWaybillAcrossMerchants("SF2", "SF2002"))
+                .thenReturn(List.of(new Shipment()));
+        Kuaidi100CallbackRspDTO rsp = service.handlePush(param, md5Upper(param + SALT));
+        assertThat(rsp).isEqualTo(Kuaidi100CallbackRspDTO.ok());
+        verify(ingestionService, never()).applyTrackResult(any(), any());
+        verify(notifyLogService).record("KUAIDI100_MOCK", "SF", "SF2002", param, true, "AMBIGUOUS");
     }
 
     @Test

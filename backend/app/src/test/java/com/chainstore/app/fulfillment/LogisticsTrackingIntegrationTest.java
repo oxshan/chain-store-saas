@@ -39,6 +39,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -65,10 +67,14 @@ class LogisticsTrackingIntegrationTest extends IntegrationTest {
     static class FakeLogisticsTracker implements LogisticsTracker {
         final List<TrackSubscription> subscriptions = new CopyOnWriteArrayList<>();
         final Map<String, TrackResult> queryResults = new ConcurrentHashMap<>();
+        final List<String> queriedWaybills = new CopyOnWriteArrayList<>();
+        Runnable duringQuery;
 
         void reset() {
             subscriptions.clear();
             queryResults.clear();
+            queriedWaybills.clear();
+            duringQuery = null;
         }
 
         void stubQuery(String providerCode, String waybillNo, TrackResult result) {
@@ -82,6 +88,10 @@ class LogisticsTrackingIntegrationTest extends IntegrationTest {
 
         @Override
         public Optional<TrackResult> query(String providerCompanyCode, String waybillNo, String phone) {
+            queriedWaybills.add(waybillNo);
+            if (duringQuery != null) {
+                duringQuery.run();
+            }
             return Optional.ofNullable(queryResults.get(providerCompanyCode + ":" + waybillNo));
         }
     }
@@ -157,6 +167,96 @@ class LogisticsTrackingIntegrationTest extends IntegrationTest {
         });
         assertThat(jdbc.sql("SELECT COUNT(*) FROM sys_mq_outbox WHERE merchant_id = ? AND topic = ?")
                 .params(MERCHANT_A, ShipmentSignedEvent.TOPIC).query(Integer.class).single()).isZero();
+    }
+
+    @Test
+    void independentWaybillStillRefreshesWhenAnotherWaybillIsAmbiguous() {
+        createShipment(MERCHANT_A, 760_501L, "SF", "F16-SHARED");
+        createReturn("F16-SHARED");
+        ShipmentDTO independent = createShipment(MERCHANT_A, 760_503L, "SF", "F16-INDEPENDENT");
+        stubSigned("F16-INDEPENDENT");
+        ShipmentTraceSummaryDTO summary = MerchantContext.callAs(MERCHANT_A, () ->
+                shipmentTraceApi.refreshAndListTraces(independent.getId()));
+        assertThat(summary.getSignedAt()).isNotNull();
+        assertThat(summary.getTraces()).hasSize(1);
+        assertThat(signedKeys()).containsExactly("shipment-signed:" + independent.getId());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void overlappingReturnAndDeliveryCannotReceiveEachOthersPushOrRefresh(boolean returnFirst) throws Exception {
+        String waybill = "F16-SHARED";
+        ShipmentDTO returned = returnFirst ? createReturn(waybill) : null;
+        ShipmentDTO delivery = createShipment(MERCHANT_A, 760_501L, "SF", waybill);
+        if (!returnFirst) {
+            returned = createReturn(waybill);
+        }
+        assertThat(createReturn(waybill).getId()).isEqualTo(returned.getId());
+        stubSigned(waybill);
+        String param = """
+                {"status":"shutdown","lastResult":{"com":"shunfeng","nu":"F16-SHARED","state":"301","ischeck":"1","data":[
+                  {"ftime":"2026-12-16 16:45:00","context":"收件人签收","status":"本人签收","statusCode":"301","areaName":"上海"}
+                ]}}
+                """.trim();
+        for (int attempt = 0; attempt < 2; attempt++) {
+            mvc.perform(post("/api/callback/v1/logistics/kuaidi100")
+                            .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                            .param("param", param).param("sign", sign(param)))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.result").value(true))
+                    .andExpect(jsonPath("$.message").value("成功"));
+        }
+        assertThat(signedKeys()).isEmpty();
+        assertNoSharedTrace(MERCHANT_A, delivery.getId());
+        assertNoSharedTrace(MERCHANT_B, returned.getId());
+        assertThat(fakeTracker.queriedWaybills).isEmpty();
+        assertThat(signedKeys()).isEmpty();
+        assertThat(jdbc.sql("SELECT process_result FROM ful_track_notify_log WHERE waybill_no = ?")
+                .param(waybill).query(String.class).list()).containsExactly("AMBIGUOUS", "AMBIGUOUS");
+    }
+
+    @Test
+    void refreshRechecksOwnershipAfterProviderCall() {
+        String waybill = "F16-CHANGED";
+        ShipmentDTO delivery = createShipment(MERCHANT_A, 760_504L, "SF", waybill);
+        stubSigned(waybill);
+        fakeTracker.duringQuery = () -> createReturn(waybill);
+        ShipmentTraceSummaryDTO summary = MerchantContext.callAs(MERCHANT_A, () ->
+                shipmentTraceApi.refreshAndListTraces(delivery.getId()));
+        assertThat(fakeTracker.queriedWaybills).containsExactly(waybill);
+        assertThat(summary.getTraces()).isEmpty();
+        assertThat(summary.getSignedAt()).isNull();
+        assertThat(signedKeys()).isEmpty();
+    }
+
+    private void assertNoSharedTrace(long merchantId, long shipmentId) throws Exception {
+        mvc.perform(get("/api/merchant/v1/shipments/{id}/traces", shipmentId)
+                        .param("refresh", "true").header("Authorization", merchantToken(merchantId)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.traces").isEmpty())
+                .andExpect(jsonPath("$.data.trackState").isEmpty())
+                .andExpect(jsonPath("$.data.signedAt").isEmpty());
+        ShipmentTraceSummaryDTO stored = MerchantContext.callAs(merchantId, () ->
+                shipmentTraceApi.getTracesByShipmentId(shipmentId));
+        assertThat(stored.getTraces()).isEmpty();
+        assertThat(stored.getSignedAt()).isNull();
+        assertThat(stored.getLastTrackAt()).isNull();
+    }
+
+    private List<String> signedKeys() {
+        return jdbc.sql("SELECT msg_key FROM sys_mq_outbox WHERE merchant_id IN (?, ?) AND topic = ?")
+                .params(MERCHANT_A, MERCHANT_B, ShipmentSignedEvent.TOPIC).query(String.class).list();
+    }
+
+    private ShipmentDTO createReturn(String waybill) {
+        return MerchantContext.callAs(MERCHANT_B, () -> tx.execute(status ->
+                shipmentApi.createReturnShipment(CreateReturnShipmentCmd.builder()
+                        .shopOrderId(760_502L).afterSaleId(760_502_1L).companyCode("SF").waybillNo(waybill)
+                        .items(List.of(new ShipmentItemCmd(760_502_2L, 1))).build())));
+    }
+
+    private void stubSigned(String waybill) {
+        fakeTracker.stubQuery("shunfeng", waybill, new TrackResult("shunfeng", waybill, "301", true,
+                List.of(new TrackNode(LocalDateTime.of(2026, 12, 16, 16, 45), "收件人签收", "301", "本人签收", "上海"))));
     }
 
     @Test

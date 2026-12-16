@@ -48,6 +48,21 @@
         FOR UPDATE
     </select>
 
+    <select id="findVisibleShopId" resultType="long">
+        SELECT shop.id FROM ord_after_sale sale
+        JOIN ord_order shop ON shop.id = sale.shop_order_id AND shop.location_id = sale.location_id
+        WHERE sale.id = #{id} AND shop.level = 'SHOP' AND shop.visible = 1 AND shop.customer_id = #{customerId}
+    </select>
+
+    <update id="registerReturn">
+        UPDATE ord_after_sale
+        SET status = 'PENDING_RECEIVE', return_company_code = #{companyCode}, return_waybill_no = #{waybillNo},
+            updated_by = #{customerId}, updated_at = #{now}
+        WHERE id = #{sale.id} AND shop_order_id = #{sale.shopOrderId} AND location_id = #{sale.locationId}
+          AND type = 'RETURN_REFUND' AND status = 'PENDING_RETURN'
+          AND return_company_code IS NULL AND return_waybill_no IS NULL
+    </update>
+
     <update id="markRefunded">
         UPDATE ord_after_sale
         SET status = 'REFUNDED', refunded_at = #{refundedAt}, updated_at = #{refundedAt}, updated_by = #{updatedBy}

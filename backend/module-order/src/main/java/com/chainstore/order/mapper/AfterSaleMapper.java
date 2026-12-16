@@ -9,6 +9,12 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface AfterSaleMapper {
 
+    Long findVisibleShopId(@Param("id") long id, @Param("customerId") long customerId);
+
+    int registerReturn(@Param("sale") AfterSale sale, @Param("companyCode") String companyCode,
+                       @Param("waybillNo") String waybillNo, @Param("now") LocalDateTime now,
+                       @Param("customerId") long customerId);
+
     List<AfterSale> selectHistoryForUpdate(@Param("shopId") long shopId);
 
     int insertForShop(@Param("sale") AfterSale sale, @Param("customerId") long customerId);

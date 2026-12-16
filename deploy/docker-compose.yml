@@ -112,6 +112,10 @@ services:
         group product-sync
         topic order-unpaid-timeout
         topic order-paid
+        # F14：支付成功后生成自提核销码与短信通知
+        group order-paid-pickup
+        # F14：包裹发货事件（供 F16 物流轨迹订阅）
+        topic shipment-created
         # F19：顾客侧短信通知（即时 + 延时）
         topic notification-sms
         group notification-sms

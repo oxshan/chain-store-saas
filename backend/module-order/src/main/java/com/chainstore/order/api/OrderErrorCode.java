@@ -25,6 +25,12 @@ public enum OrderErrorCode implements ErrorCode {
     DELIVERY_UNAVAILABLE(162012, "部分商品无法配送到所选地区，请更换地址或商品"),
     QUOTE_INVALID(162013, "商品优惠信息已变更，请刷新后重试"),
     PICKUP_SLOT_UNAVAILABLE(162014, "所选取货时段不可预约，请重新选择"),
+    ORDER_NOT_PICKUP(162015, "该订单不是门店自提订单"),
+    ORDER_NOT_EXPRESS(162016, "该订单不是快递发货订单"),
+    ORDER_NOT_SHIPPABLE(162017, "当前订单状态不允许发货"),
+    SHIPMENT_ITEM_INVALID(162018, "发货商品明细不属于当前订单"),
+    SHIPMENT_QUANTITY_EXCEEDED(162019, "商品发货数量超过剩余待发数量"),
+    ORDER_NOT_VERIFIABLE(162020, "当前订单状态不允许核销"),
 
     ORDER_NOT_FOUND(163001, "订单不存在"),
     CART_ITEM_NOT_FOUND(163002, "购物车商品不存在"),

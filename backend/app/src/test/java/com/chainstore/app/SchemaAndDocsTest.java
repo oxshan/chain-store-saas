@@ -60,7 +60,32 @@ class SchemaAndDocsTest extends IntegrationTest {
                 "V202612160200__marketing_create_coupon_and_full_reduction.sql",
                 "V202612160210__common_create_notification_log.sql",
                 "V202612161000__mall_create_home_config.sql",
-                "V202612161105__order_create_cart_item.sql");
+                "V202612161105__order_create_cart_item.sql",
+                "V202612161212__order_create_item_snapshot.sql");
+    }
+
+    @Test
+    void itemSnapshotsAreUniquePerMerchantAndDigest() {
+        assertThat(columns("ord_item_snapshot"))
+                .hasSize(17)
+                .containsEntry("id", "bigint")
+                .containsEntry("merchant_id", "bigint")
+                .containsEntry("md5", "char(32)")
+                .containsEntry("title", "varchar(128)")
+                .containsEntry("image_key", "varchar(255)")
+                .containsEntry("spec_text", "varchar(255)")
+                .containsEntry("spec_json", "json")
+                .containsEntry("options_json", "json")
+                .containsEntry("original_price", "bigint")
+                .containsEntry("price", "bigint")
+                .containsEntry("seven_day_return", "tinyint(1)")
+                .containsEntry("presale_lead_minutes", "int")
+                .containsEntry("detail", "json")
+                .containsEntry("created_at", "datetime(3)")
+                .containsEntry("updated_at", "datetime(3)")
+                .containsEntry("created_by", "bigint")
+                .containsEntry("updated_by", "bigint");
+        assertThat(uniqueIndexColumns("ord_item_snapshot")).containsExactly("id", "merchant_id", "md5");
     }
 
     @Test
@@ -341,7 +366,7 @@ class SchemaAndDocsTest extends IntegrationTest {
                 + "FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name <> 'flyway_schema_history'")
                 .query().listOfRows();
 
-        assertThat(tables).hasSize(43).allSatisfy(row -> {
+        assertThat(tables).hasSize(44).allSatisfy(row -> {
             assertThat(row.get("e")).isEqualTo("InnoDB");
             assertThat(row.get("c")).isEqualTo("utf8mb4_0900_ai_ci");
         });

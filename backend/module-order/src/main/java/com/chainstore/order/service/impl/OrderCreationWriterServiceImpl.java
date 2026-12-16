@@ -94,6 +94,9 @@ public class OrderCreationWriterServiceImpl implements OrderCreationWriterServic
             throw new BizException(OrderErrorCode.FULFILLMENT_CONFLICT);
         }
         boolean pickup = creation.getFulfillmentType() == OrderFulfillmentType.PICKUP;
+        if (pickup ? checkout.getExpectedShipDate() != null : checkout.getEarliestPickupTime() != null) {
+            throw new BizException(OrderErrorCode.FULFILLMENT_CONFLICT);
+        }
         if (pickup) {
             if (checkout.getEarliestPickupTime() == null) {
                 throw new BizException(OrderErrorCode.PICKUP_SLOT_REQUIRED);

@@ -76,6 +76,20 @@ class OrderCreationWriterServiceImplTest {
     }
 
     @Test
+    void rejectsOverflowWhenSummingQuantitiesAcrossValidLines() {
+        var creation = creation(List.of(VALID), VALID);
+        var sku = creation.getCheckout().getItems().getFirst().getSku();
+        long goods = 100L * Integer.MAX_VALUE;
+        var maximum = new PricingAmounts(Integer.MAX_VALUE, goods, 0L, 0L, 0, 0L, 0L, goods);
+        var checkout = CheckoutBO.builder().stockLocationId(8L)
+                .items(List.of(new CheckoutItemBO(null, sku, Integer.MAX_VALUE, List.of()),
+                        creation.getCheckout().getItems().getFirst()))
+                .quote(new OrderQuoteBO(List.of(maximum, VALID), VALID, List.of(), null, "{}")).build();
+        rejects(creation.toBuilder().checkout(checkout).build(), QUOTE_INVALID);
+        verifyNoInteractions(orders, logs, addresses, snapshots);
+    }
+
+    @Test
     void requiresFulfillmentAndPreallocatedReferences() {
         var creation = creation(List.of(VALID), VALID);
         rejects(creation.toBuilder().shippingAddress(null).build(), OrderErrorCode.SHIPPING_ADDRESS_REQUIRED);

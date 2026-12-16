@@ -1,0 +1,105 @@
+openapi: 3.1.0
+info: { title: Mall order preview payloads, version: e651 }
+paths: {}
+components:
+  schemas:
+    PreviewRequest:
+      type: object
+      required: [storeId, fulfillmentType]
+      properties:
+        storeId: { type: string }
+        fulfillmentType: { type: string, enum: [EXPRESS, PICKUP] }
+        provinceCode: { type: string }
+        memberCouponId: { type: string }
+        requestedPoints: { type: integer }
+      oneOf:
+        - type: object
+          required: [cartItemIds]
+          properties:
+            cartItemIds: { type: array, minItems: 1, uniqueItems: true, items: { type: string } }
+        - type: object
+          required: [items]
+          properties:
+            items:
+              type: array
+              minItems: 1
+              items:
+                type: object
+                required: [hqSkuId, qty]
+                properties:
+                  hqSkuId: { type: string }
+                  qty: { type: integer }
+                  options:
+                    type: array
+                    items:
+                      type: object
+                      required: [optionId, value]
+                      properties:
+                        optionId: { type: string }
+                        value: { type: string }
+    PreviewCoupon:
+      type: object
+      required: [memberCouponId, templateId, name, type, thresholdAmount, discountAmount, discountRate, maxDiscountAmount, validStart, validEnd, usable, estimatedDiscountAmount, unusableReason]
+      properties:
+        memberCouponId: { type: string }
+        templateId: { type: string }
+        name: { type: string }
+        type: { type: string, enum: [AMOUNT_OFF, DISCOUNT] }
+        thresholdAmount: { type: integer }
+        discountAmount: { type: [integer, 'null'] }
+        discountRate: { type: [integer, 'null'] }
+        maxDiscountAmount: { type: [integer, 'null'] }
+        validStart: { type: string }
+        validEnd: { type: string }
+        usable: { type: boolean }
+        estimatedDiscountAmount: { type: integer }
+        unusableReason: { type: [string, 'null'] }
+    PreviewAmounts:
+      type: object
+      required: [goodsAmount, fullReductionAmount, couponAmount, promotionAmount, pointsUsed, pointsAmount, freightAmount, payAmount]
+      properties:
+        goodsAmount: { type: integer }
+        fullReductionAmount: { type: integer }
+        couponAmount: { type: integer }
+        promotionAmount: { type: integer, description: 满减与优惠券抵扣合计（分） }
+        pointsUsed: { type: integer }
+        pointsAmount: { type: integer }
+        freightAmount: { type: integer }
+        payAmount: { type: integer }
+    PreviewGroup:
+      type: object
+      required: [fulfillmentType, itemIds, itemIndexes, selectedQty, selectedAmount]
+      properties:
+        fulfillmentType: { type: string, enum: [EXPRESS_ONLY, PICKUP_ONLY, BOTH] }
+        itemIds: { type: array, items: { type: string } }
+        itemIndexes: { type: array, items: { type: integer } }
+        selectedQty: { type: integer, minimum: 1 }
+        selectedAmount: { type: integer, minimum: 0 }
+    OrderPreview:
+      type: object
+      required: [storeId, fulfillmentType, fulfillmentConflict, items, totals, groups, availableCoupons, unavailableCoupons, memberCouponId, usablePoints, maxPointsAmount, earliestPickupTime, expectedShipDate]
+      properties:
+        storeId: { type: string }
+        fulfillmentType: { type: string, enum: [EXPRESS, PICKUP] }
+        fulfillmentConflict: { type: boolean }
+        items:
+          type: array
+          items:
+            type: object
+            required: [itemIndex, amounts]
+            properties:
+              itemIndex: { type: integer }
+              title: { type: string }
+              specText: { type: [string, 'null'] }
+              mainImageUrl: { type: [string, 'null'] }
+              qty: { type: integer }
+              amounts: { oneOf: [{ $ref: '#/components/schemas/PreviewAmounts' }, { type: 'null' }] }
+        totals: { oneOf: [{ $ref: '#/components/schemas/PreviewAmounts' }, { type: 'null' }] }
+        groups: { type: array, items: { $ref: '#/components/schemas/PreviewGroup' } }
+        availableCoupons: { type: array, items: { $ref: '#/components/schemas/PreviewCoupon' } }
+        unavailableCoupons: { type: array, items: { $ref: '#/components/schemas/PreviewCoupon' } }
+        memberCouponId: { type: [string, 'null'] }
+        usablePoints: { type: integer }
+        maxPointsAmount: { type: integer }
+        earliestPickupTime: { type: [string, 'null'] }
+        expectedShipDate: { type: [string, 'null'] }

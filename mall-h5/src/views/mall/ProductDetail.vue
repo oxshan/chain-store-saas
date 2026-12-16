@@ -7,12 +7,14 @@ import { isLoggedIn } from '@/api/session'
 import { useCart } from '@/composables/useCart'
 import { useCartStore } from '@/composables/useCartStore'
 import { cartAddition, maxQty } from '@/utils/cart'
+import { useCheckoutStore } from '@/stores/useCheckoutStore'
 import type { MallProductDetail, MallSku } from '@/types/mall'
 import { formatFen } from '@/utils/mall'
 
 const props = defineProps<{ shopCode: string; hqProductId: string }>()
 const router = useRouter()
 const route = useRoute()
+const checkout = useCheckoutStore()
 const { summary, storeId, failed, reload } = useCartStore(() => props.shopCode)
 const { cart, change, pending, retry, dismiss, busy, error } =
   useCart(() => props.shopCode, () => storeId.value, () => props.hqProductId)
@@ -82,21 +84,6 @@ function selectSku(sku: MallSku) {
   initDefaultOptions(sku)
 }
 
-function validateBeforeAction(): boolean {
-  const sku = selectedSku.value
-  if (!sku || sku.soldOut) {
-    showToast('当前规格已售罄，请选择其他规格')
-    return false
-  }
-  for (const opt of sku.options) {
-    if (opt.required && !(optionValues[opt.id] ?? '').trim()) {
-      showToast(`请填写或选择「${opt.name}」`)
-      return false
-    }
-  }
-  return true
-}
-
 function handleAddToCart() {
   if (!selectedSku.value || locked.value) return
   if (!storeId.value) return showToast('暂无可用门店')
@@ -115,9 +102,20 @@ watch(cart, data => {
 })
 
 function handleBuyNow() {
-  if (!validateBeforeAction()) return
+  if (!selectedSku.value || !detail.value || !summary.value || locked.value) return
+  if (!storeId.value) return showToast('暂无可用门店')
+  const item = cartAddition(selectedSku.value, quantity.value, optionValues)
+  if (typeof item === 'string') return showToast(item)
+  const { title, mainImageUrl, fulfillmentType } = detail.value
+  const extras = item.options.map(option => option.value).join(' · ')
   showSkuSheet.value = false
-  showToast('已选好规格，下单功能将在下一期上线')
+  void router.push(checkout.start({
+    shop: summary.value, storeId: storeId.value,
+    source: {
+      kind: 'direct', items: [item], restriction: fulfillmentType,
+      lines: [{ title, mainImageUrl, specText: selectedSku.value.specText, qty: item.qty, extras }],
+    },
+  }))
 }
 
 function goBack() {

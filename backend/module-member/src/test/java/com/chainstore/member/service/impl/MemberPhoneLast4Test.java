@@ -38,6 +38,7 @@ class MemberPhoneLast4Test {
         MemberMapper mapper = mock(MemberMapper.class);
         CustomerApi customers = mock(CustomerApi.class);
         when(mapper.selectByCustomerId(101L)).thenReturn(null);
+        when(mapper.acquireEnrollmentLock("mbr:enroll:1:101")).thenReturn(1);
         when(customers.findBriefs(List.of(101L)))
                 .thenReturn(Map.of(101L, new CustomerBriefDTO(101L, "138****8821", "林知夏")));
         when(mapper.insert(any(Member.class))).thenAnswer(inv -> {
@@ -60,6 +61,7 @@ class MemberPhoneLast4Test {
         MemberMapper mapper = mock(MemberMapper.class);
         CustomerApi customers = mock(CustomerApi.class);
         when(mapper.selectByCustomerId(102L)).thenReturn(null);
+        when(mapper.acquireEnrollmentLock("mbr:enroll:1:102")).thenReturn(1);
         when(customers.findBriefs(List.of(102L))).thenReturn(Map.of(102L, new CustomerBriefDTO(102L, "****", null)));
         when(mapper.insert(any(Member.class))).thenAnswer(inv -> {
             Member m = inv.getArgument(0);

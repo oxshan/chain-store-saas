@@ -147,6 +147,34 @@ export interface OrderShipmentDetail {
   items: OrderShipmentItem[]
 }
 
+/** 单条物流轨迹节点（ShipmentTraceNodeRspDTO）。 */
+export interface ShipmentTraceNode {
+  id: string
+  traceTime: string
+  context: string
+  state: string | null
+  areaName: string | null
+}
+
+/** 包裹物流状态摘要与轨迹时间线（ShipmentTraceSummaryRspDTO）。 */
+export interface ShipmentTraceSummary {
+  shipmentId: string
+  shopOrderId: string
+  shipmentType: string | null
+  packageSeq: number
+  companyCode: string
+  companyName: string
+  waybillNo: string
+  trackSubscribed: boolean | null
+  trackState: string | null
+  trackBasicState: string | null
+  trackStateName: string | null
+  abnormal: boolean | null
+  lastTrackAt: string | null
+  signedAt: string | null
+  traces: ShipmentTraceNode[]
+}
+
 /** 订单操作日志条目（OrderOperateLogRspDTO）。 */
 export interface OrderOperateLog {
   id: string

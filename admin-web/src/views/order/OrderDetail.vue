@@ -5,7 +5,13 @@ import { useRouter } from 'vue-router'
 import { ApiError } from '@/api'
 import { orderApi } from '@/api/order'
 import { useMerchantContextStore } from '@/stores/useMerchantContextStore'
-import type { LogisticsCompany, MerchantOrderDetail, OrderItemSummary } from '@/types/order'
+import type {
+  LogisticsCompany,
+  MerchantOrderDetail,
+  OrderItemSummary,
+  OrderShipmentDetail,
+  ShipmentTraceSummary,
+} from '@/types/order'
 import { formatDate, formatDateTime } from '@/utils/format'
 import ShipmentDialog from './ShipmentDialog.vue'
 import {
@@ -17,12 +23,14 @@ import {
   FULFILLMENT_LABEL,
   isAbnormalShipment,
   isPartialShipped,
+  isSignedShipment,
   operateTypeLabel,
   operatorTypeLabel,
   orderShipSummary,
   orderStatusLabel,
   orderStatusTagType,
   pickupCodeStatusLabel,
+  shipmentTrackLabel,
   shipmentTrackTagType,
   validateSellerRemark,
 } from './order'
@@ -48,6 +56,104 @@ const remarkError = ref('')
 
 // 分包发货弹窗
 const shipDialogVisible = ref(false)
+
+// 包裹物流轨迹展开与加载状态（按 shipmentId 独立维护，支持多包裹同时展开）
+interface ShipmentTracePanelState {
+  expanded: boolean
+  loading: boolean
+  refreshing: boolean
+  error: string
+  summary: ShipmentTraceSummary | null
+}
+
+const traceStates = ref<Record<string, ShipmentTracePanelState>>({})
+
+function getTraceState(shipmentId: string): ShipmentTracePanelState {
+  const existing = traceStates.value[shipmentId]
+  if (existing) {
+    return existing
+  }
+  const initial: ShipmentTracePanelState = {
+    expanded: false,
+    loading: false,
+    refreshing: false,
+    error: '',
+    summary: null,
+  }
+  traceStates.value[shipmentId] = initial
+  return initial
+}
+
+function isTraceExpanded(shipmentId: string): boolean {
+  return Boolean(traceStates.value[shipmentId]?.expanded)
+}
+
+function syncShipmentFromSummary(summary: ShipmentTraceSummary) {
+  if (!detail.value) {
+    return
+  }
+  detail.value = {
+    ...detail.value,
+    shipments: detail.value.shipments.map((pkg) =>
+      pkg.shipmentId === summary.shipmentId
+        ? {
+            ...pkg,
+            trackState: summary.trackState,
+            trackStateName: summary.trackStateName,
+            lastTrackAt: summary.lastTrackAt,
+            signedAt: summary.signedAt,
+          }
+        : pkg,
+    ),
+  }
+}
+
+async function fetchShipmentTrace(shipmentId: string, refresh: boolean) {
+  const state = getTraceState(shipmentId)
+  if (state.loading || state.refreshing) {
+    return
+  }
+  if (refresh) {
+    state.refreshing = true
+  } else {
+    state.loading = true
+  }
+  state.error = ''
+  try {
+    const summary = await orderApi.getShipmentTraces(shipmentId, refresh)
+    state.summary = summary
+    syncShipmentFromSummary(summary)
+    if (refresh) {
+      ElMessage.success('已刷新最新物流轨迹')
+    }
+  } catch (e) {
+    state.error = e instanceof ApiError || e instanceof Error ? e.message : '物流轨迹加载失败，请稍后重试'
+  } finally {
+    state.loading = false
+    state.refreshing = false
+  }
+}
+
+function toggleShipmentTrace(pkg: OrderShipmentDetail) {
+  const state = getTraceState(pkg.shipmentId)
+  state.expanded = !state.expanded
+  if (state.expanded && !state.summary && !state.loading) {
+    void fetchShipmentTrace(pkg.shipmentId, false)
+  }
+}
+
+function traceNodeType(pkg: OrderShipmentDetail, index: number): 'danger' | 'success' | 'primary' | 'info' {
+  if (index > 0) {
+    return 'info'
+  }
+  if (isAbnormalShipment(pkg)) {
+    return 'danger'
+  }
+  if (isSignedShipment(pkg)) {
+    return 'success'
+  }
+  return 'primary'
+}
 
 const progress = computed(() => (detail.value ? buildOrderProgress(detail.value) : { activeIndex: 0, steps: [] }))
 const shipSummary = computed(() => (detail.value ? orderShipSummary(detail.value.items) : { totalQty: 0, shippedQty: 0, remainingQty: 0 }))
@@ -141,6 +247,7 @@ function shipmentItemLabel(itemOrderId: string, quantity: number): string {
 watch(
   () => props.id,
   () => {
+    traceStates.value = {}
     void loadDetail()
   },
 )
@@ -358,10 +465,29 @@ onMounted(() => {
                 <strong>包裹 {{ pkg.packageSeq }}</strong>
                 <span>· {{ pkg.companyName }}</span>
                 <span class="mono">· {{ pkg.waybillNo }}</span>
+                <el-tag
+                  v-if="isAbnormalShipment(pkg)"
+                  type="danger"
+                  effect="dark"
+                  size="small"
+                  class="abnormal-pill"
+                >
+                  物流异常
+                </el-tag>
               </div>
-              <el-tag :type="shipmentTrackTagType(pkg)" size="small" effect="light">
-                {{ pkg.trackStateName || '已发货' }}
-              </el-tag>
+              <div class="shipment-top-actions">
+                <el-tag :type="shipmentTrackTagType(pkg)" size="small" effect="light">
+                  {{ shipmentTrackLabel(pkg) }}
+                </el-tag>
+                <el-button
+                  size="small"
+                  plain
+                  :data-testid="`toggle-trace-${pkg.shipmentId}`"
+                  @click="toggleShipmentTrace(pkg)"
+                >
+                  {{ isTraceExpanded(pkg.shipmentId) ? '收起物流轨迹' : '查看物流轨迹' }}
+                </el-button>
+              </div>
             </div>
             <div class="shipment-items">
               商品：{{ pkg.items.map((i) => shipmentItemLabel(i.itemOrderId, i.quantity)).join('；') }}
@@ -369,7 +495,89 @@ onMounted(() => {
             <div class="shipment-times">
               <span>发货时间：{{ formatDateTime(pkg.shippedAt) }}</span>
               <span v-if="pkg.lastTrackAt">最近轨迹：{{ formatDateTime(pkg.lastTrackAt) }}</span>
-              <span v-if="pkg.signedAt">签收时间：{{ formatDateTime(pkg.signedAt) }}</span>
+              <span v-if="pkg.signedAt" class="signed-time">签收时间：{{ formatDateTime(pkg.signedAt) }}</span>
+            </div>
+
+            <!-- 包裹物流轨迹时间线 -->
+            <div
+              v-if="isTraceExpanded(pkg.shipmentId)"
+              class="trace-panel"
+              :data-testid="`trace-panel-${pkg.shipmentId}`"
+            >
+              <div class="trace-toolbar">
+                <span class="trace-meta">
+                  <template v-if="getTraceState(pkg.shipmentId).summary?.lastTrackAt">
+                    最近更新：{{ formatDateTime(getTraceState(pkg.shipmentId).summary?.lastTrackAt) }}
+                  </template>
+                  <template v-else>物流轨迹按时间倒序展示</template>
+                </span>
+                <el-button
+                  size="small"
+                  type="primary"
+                  plain
+                  :loading="getTraceState(pkg.shipmentId).refreshing"
+                  :disabled="getTraceState(pkg.shipmentId).loading || getTraceState(pkg.shipmentId).refreshing"
+                  :data-testid="`refresh-trace-${pkg.shipmentId}`"
+                  @click="fetchShipmentTrace(pkg.shipmentId, true)"
+                >
+                  刷新最新轨迹
+                </el-button>
+              </div>
+
+              <el-skeleton
+                v-if="getTraceState(pkg.shipmentId).loading && !getTraceState(pkg.shipmentId).summary"
+                :rows="3"
+                animated
+              />
+
+              <div v-else-if="getTraceState(pkg.shipmentId).error" class="trace-error">
+                <el-alert
+                  :title="getTraceState(pkg.shipmentId).error"
+                  type="error"
+                  show-icon
+                  :closable="false"
+                />
+                <el-button
+                  size="small"
+                  class="trace-retry-btn"
+                  @click="fetchShipmentTrace(pkg.shipmentId, false)"
+                >
+                  重试
+                </el-button>
+              </div>
+
+              <el-timeline
+                v-else-if="(getTraceState(pkg.shipmentId).summary?.traces.length ?? 0) > 0"
+                class="trace-timeline"
+              >
+                <el-timeline-item
+                  v-for="(node, idx) in getTraceState(pkg.shipmentId).summary?.traces ?? []"
+                  :key="node.id"
+                  :timestamp="formatDateTime(node.traceTime)"
+                  :type="traceNodeType(pkg, idx)"
+                  :hollow="idx > 0"
+                  placement="top"
+                >
+                  <div class="trace-node-head">
+                    <el-tag
+                      v-if="node.state"
+                      size="small"
+                      :type="idx === 0 ? shipmentTrackTagType(pkg) : 'info'"
+                      effect="plain"
+                    >
+                      {{ node.state }}
+                    </el-tag>
+                    <span v-if="node.areaName" class="trace-area">{{ node.areaName }}</span>
+                  </div>
+                  <div class="trace-context" :class="{ latest: idx === 0, abnormal: idx === 0 && isAbnormalShipment(pkg) }">
+                    {{ node.context }}
+                  </div>
+                </el-timeline-item>
+              </el-timeline>
+
+              <div v-else class="trace-empty">
+                暂无物流轨迹，可点击「刷新最新轨迹」主动同步
+              </div>
             </div>
           </div>
         </div>
@@ -612,8 +820,18 @@ onMounted(() => {
 .shipment-title {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
   font-size: 14px;
+}
+.shipment-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.abnormal-pill {
+  font-weight: 600;
 }
 .shipment-items {
   margin-top: 6px;
@@ -627,6 +845,67 @@ onMounted(() => {
   gap: 16px;
   font-size: 12px;
   color: var(--el-text-color-secondary);
+}
+.signed-time {
+  color: var(--el-color-success);
+  font-weight: 500;
+}
+.trace-panel {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--el-border-color);
+}
+.trace-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.trace-meta {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.trace-error {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.trace-retry-btn {
+  flex-shrink: 0;
+}
+.trace-timeline {
+  padding-left: 4px;
+}
+.trace-node-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.trace-area {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.trace-context {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--el-text-color-regular);
+}
+.trace-context.latest {
+  color: var(--el-text-color-primary);
+  font-weight: 500;
+}
+.trace-context.latest.abnormal {
+  color: var(--el-color-danger);
+}
+.trace-empty {
+  padding: 14px 12px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+  background: var(--el-fill-color-light);
+  border-radius: 6px;
 }
 .remaining-bar {
   margin-top: 12px;

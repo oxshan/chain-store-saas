@@ -5,7 +5,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mallHttp } from '@/api'
 import { clearToken, setToken } from '@/api/session'
-import type { MallOrderDetail } from '@/types/order'
+import type { MallOrderDetail, ShipmentTraceSummary } from '@/types/order'
 import OrderDetailPage from './OrderDetailPage.vue'
 
 vi.mock('@/router', () => ({ default: {} }))
@@ -170,7 +170,16 @@ interface Mounted {
 
 const mountedApps: Mounted[] = []
 
-async function mountDetail(detailPayload: MallOrderDetail, onPost?: (url: string) => unknown): Promise<Mounted> {
+interface TraceHandlerArgs {
+  shipmentId: string
+  refresh: boolean
+}
+
+async function mountDetail(
+  detailPayload: MallOrderDetail,
+  onPost?: (url: string) => unknown,
+  onTrace?: (args: TraceHandlerArgs) => ShipmentTraceSummary,
+): Promise<Mounted> {
   mallHttp(shopCode).axios.defaults.adapter = async (config) => {
     const method = (config.method ?? 'get').toUpperCase()
     const url = config.url ?? ''
@@ -181,6 +190,22 @@ async function mountDetail(detailPayload: MallOrderDetail, onPost?: (url: string
         status: 200,
         statusText: 'OK',
         data: { code: 0, msg: '', data: detailPayload, traceId: null },
+      }
+    }
+    const traceMatch = method === 'GET' ? url.match(/^\/orders\/([^/]+)\/shipments\/([^/]+)\/traces$/) : null
+    if (traceMatch && onTrace) {
+      const params = (config.params ?? {}) as { refresh?: boolean }
+      return {
+        config,
+        headers: {},
+        status: 200,
+        statusText: 'OK',
+        data: {
+          code: 0,
+          msg: '',
+          data: onTrace({ shipmentId: traceMatch[2], refresh: Boolean(params.refresh) }),
+          traceId: null,
+        },
       }
     }
     if (method === 'POST' && onPost) {
@@ -335,5 +360,113 @@ describe('OrderDetailPage 06 快递详情 & 07 自提详情', () => {
     })
     expect(view.host.textContent).toContain('已核销')
     expect(view.host.textContent).toContain('2026-12-16 10:35')
+  })
+
+  it('快递多包裹：支持逐个包裹独立展开物流轨迹、刷新轨迹与异常态高亮', async () => {
+    const calls: TraceHandlerArgs[] = []
+    const view = await mountDetail(makeExpressDetail(), undefined, ({ shipmentId, refresh }) => {
+      calls.push({ shipmentId, refresh })
+      if (shipmentId === '7001') {
+        return {
+          shipmentId: '7001',
+          shopOrderId,
+          shipmentType: 'DELIVERY',
+          packageSeq: 1,
+          companyCode: 'SF',
+          companyName: '顺丰冷链',
+          waybillNo: 'SF1682930485120',
+          trackSubscribed: true,
+          trackState: '3',
+          trackBasicState: '3',
+          trackStateName: '已签收',
+          abnormal: false,
+          lastTrackAt: '2026-12-16T11:20:00+08:00',
+          signedAt: '2026-12-16T11:20:00+08:00',
+          traces: [
+            {
+              id: '101',
+              traceTime: '2026-12-16T11:20:00+08:00',
+              context: '快件已由前台代收签收',
+              state: '签收',
+              areaName: '上海市静安区',
+            },
+            {
+              id: '100',
+              traceTime: '2026-12-16T08:40:00+08:00',
+              context: '顺丰冷链已揽收快件',
+              state: '揽收',
+              areaName: '上海市青浦区',
+            },
+          ],
+        }
+      }
+      return {
+        shipmentId: '7002',
+        shopOrderId,
+        shipmentType: 'DELIVERY',
+        packageSeq: 2,
+        companyCode: 'JD',
+        companyName: '京东快递',
+        waybillNo: 'JD0094827165320',
+        trackSubscribed: true,
+        trackState: refresh ? '6' : '5',
+        trackBasicState: refresh ? '6' : '5',
+        trackStateName: refresh ? '退回' : '派件中',
+        abnormal: refresh,
+        lastTrackAt: refresh ? '2026-12-16T15:00:00+08:00' : '2026-12-16T10:12:00+08:00',
+        signedAt: null,
+        traces: refresh
+          ? [
+              {
+                id: '202',
+                traceTime: '2026-12-16T15:00:00+08:00',
+                context: '多次派送未果，快件正在退回寄件人',
+                state: '退回',
+                areaName: '上海市静安区',
+              },
+            ]
+          : [
+              {
+                id: '201',
+                traceTime: '2026-12-16T10:12:00+08:00',
+                context: '快递员正在派件，请保持电话畅通',
+                state: '派件',
+                areaName: '上海市静安区',
+              },
+            ],
+      }
+    })
+
+    await vi.waitFor(() => expect(view.host.textContent).toContain('顺丰冷链'), { interval: 5 })
+
+    // 展开包裹 1 轨迹
+    const toggle1 = view.host.querySelector('[data-testid="toggle-trace-7001"]') as HTMLButtonElement
+    toggle1.click()
+    await vi.waitFor(
+      () => expect(view.host.querySelector('[data-testid="trace-panel-7001"]')?.textContent).toContain('快件已由前台代收签收'),
+      { interval: 5 },
+    )
+    expect(calls).toEqual([{ shipmentId: '7001', refresh: false }])
+
+    // 独立展开包裹 2 轨迹并刷新为异常退回态
+    const toggle2 = view.host.querySelector('[data-testid="toggle-trace-7002"]') as HTMLButtonElement
+    toggle2.click()
+    await vi.waitFor(
+      () => expect(view.host.querySelector('[data-testid="trace-panel-7002"]')?.textContent).toContain('快递员正在派件'),
+      { interval: 5 },
+    )
+
+    const refresh2 = view.host.querySelector('[data-testid="refresh-trace-7002"]') as HTMLButtonElement
+    refresh2.click()
+    await vi.waitFor(
+      () => expect(view.host.querySelector('[data-testid="trace-panel-7002"]')?.textContent).toContain('快件正在退回寄件人'),
+      { interval: 5 },
+    )
+    expect(calls).toEqual([
+      { shipmentId: '7001', refresh: false },
+      { shipmentId: '7002', refresh: false },
+      { shipmentId: '7002', refresh: true },
+    ])
+    expect(view.host.querySelector('[data-testid="pkg-abnormal-strip"]')?.textContent).toContain('物流异常（退回）')
   })
 })

@@ -220,11 +220,32 @@ export function summarizeOrderItems(items: OrderItemSummary[]): string {
     .join(' + ')
 }
 
-const ABNORMAL_TRACK_STATES = new Set(['2', '4', '6', '14'])
+const ABNORMAL_BASIC_STATES = new Set(['2', '4', '6'])
 const ABNORMAL_TRACK_KEYWORD = /疑难|退回|退签|拒签|异常/
 
-export function isAbnormalShipment(shipment: Pick<OrderShipmentDetail, 'trackState' | 'trackStateName'>): boolean {
-  if (shipment.trackState && ABNORMAL_TRACK_STATES.has(shipment.trackState)) {
+/** 将快递 100 高级状态码归并为大类（与后端 TrackStates.basicOf 保持一致）。 */
+export function normalizeTrackBasicState(state: string | null | undefined): string | null {
+  if (!state) {
+    return null
+  }
+  const code = state.trim()
+  if (code === '1001' || code === '1002' || code === '1003') return '0'
+  if (code === '101' || code === '102' || code === '103') return '1'
+  if (/^20[1-9]$|^210$/.test(code)) return '2'
+  if (code === '301' || code === '302' || code === '303' || code === '304') return '3'
+  if (code === '401' || code === '14') return '4'
+  if (code === '501') return '5'
+  return code
+}
+
+export function isAbnormalShipment(
+  shipment: Pick<OrderShipmentDetail, 'trackState' | 'trackStateName'> & { abnormal?: boolean | null },
+): boolean {
+  if (shipment.abnormal === true) {
+    return true
+  }
+  const basic = normalizeTrackBasicState(shipment.trackState)
+  if (basic && ABNORMAL_BASIC_STATES.has(basic)) {
     return true
   }
   if (shipment.trackStateName && ABNORMAL_TRACK_KEYWORD.test(shipment.trackStateName)) {
@@ -233,19 +254,63 @@ export function isAbnormalShipment(shipment: Pick<OrderShipmentDetail, 'trackSta
   return false
 }
 
-export function shipmentTrackTagType(
+export function isSignedShipment(
   shipment: Pick<OrderShipmentDetail, 'trackState' | 'trackStateName' | 'signedAt'>,
+): boolean {
+  if (shipment.signedAt) {
+    return true
+  }
+  const basic = normalizeTrackBasicState(shipment.trackState)
+  if (basic === '3') {
+    return true
+  }
+  return Boolean(shipment.trackStateName?.includes('签收') && !isAbnormalShipment(shipment))
+}
+
+export function shipmentTrackTagType(
+  shipment: Pick<OrderShipmentDetail, 'trackState' | 'trackStateName' | 'signedAt'> & { abnormal?: boolean | null },
 ): 'danger' | 'success' | 'primary' | 'info' {
   if (isAbnormalShipment(shipment)) {
     return 'danger'
   }
-  if (shipment.signedAt || shipment.trackState === '3' || shipment.trackStateName?.includes('签收')) {
+  if (isSignedShipment(shipment)) {
     return 'success'
   }
   if (shipment.trackStateName) {
     return 'primary'
   }
   return 'info'
+}
+
+export function shipmentTrackLabel(
+  shipment: Pick<OrderShipmentDetail, 'trackState' | 'trackStateName'>,
+): string {
+  if (shipment.trackStateName?.trim()) {
+    return shipment.trackStateName.trim()
+  }
+  const basic = normalizeTrackBasicState(shipment.trackState)
+  switch (basic) {
+    case '0':
+      return '在途'
+    case '1':
+      return '已揽收'
+    case '2':
+      return '疑难件'
+    case '3':
+      return '已签收'
+    case '4':
+      return '退签'
+    case '5':
+      return '派件中'
+    case '6':
+      return '退回'
+    case '7':
+      return '转投'
+    case '8':
+      return '清关'
+    default:
+      return '已发货'
+  }
 }
 
 export const PICKUP_CODE_STATUS_LABEL: Record<string, string> = {

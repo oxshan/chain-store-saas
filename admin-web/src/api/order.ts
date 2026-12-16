@@ -13,6 +13,7 @@ import type {
   PickupVerifyRsp,
   SellerRemarkRsp,
   SellerRemarkUpdateReq,
+  ShipmentTraceSummary,
 } from '@/types/order'
 
 export const orderApi = {
@@ -44,6 +45,13 @@ export const orderApi = {
 
   listLogisticsCompanies(): Promise<LogisticsCompany[]> {
     return merchantHttp.get<LogisticsCompany[]>('/logistics-companies')
+  },
+
+  getShipmentTraces(shipmentId: string, refresh = false): Promise<ShipmentTraceSummary> {
+    return merchantHttp.get<ShipmentTraceSummary>(`/shipments/${encodeURIComponent(shipmentId)}/traces`, {
+      params: refresh ? { refresh: true } : undefined,
+      silent: true,
+    })
   },
 }
 

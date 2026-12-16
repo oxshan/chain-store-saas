@@ -3,6 +3,7 @@ import type {
   MallOrderDetail,
   MallOrderListItem,
   MallOrderTab,
+  ShipmentTraceSummary,
 } from '@/types/order'
 import { mallHttp, type CursorPageResult } from './index'
 
@@ -72,4 +73,22 @@ export function cancelMallOrder(
 /** 删除（软隐藏）终态订单（DELETE /api/mall/v1/{shopCode}/orders/{shopOrderId}）。 */
 export function deleteMallOrder(shopCode: string, shopOrderId: string): Promise<void> {
   return mallHttp(shopCode).delete<void>(`/orders/${encodeURIComponent(shopOrderId)}`)
+}
+
+/** 查询我的订单指定包裹物流轨迹（GET /api/mall/v1/{shopCode}/orders/{shopOrderId}/shipments/{shipmentId}/traces）。 */
+export function fetchShipmentTraces(
+  shopCode: string,
+  shopOrderId: string,
+  shipmentId: string,
+  refresh = false,
+  signal?: AbortSignal,
+): Promise<ShipmentTraceSummary> {
+  return mallHttp(shopCode).get<ShipmentTraceSummary>(
+    `/orders/${encodeURIComponent(shopOrderId)}/shipments/${encodeURIComponent(shipmentId)}/traces`,
+    {
+      params: refresh ? { refresh: true } : undefined,
+      signal,
+      silent: true,
+    },
+  )
 }

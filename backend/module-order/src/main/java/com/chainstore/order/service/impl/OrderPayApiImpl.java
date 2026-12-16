@@ -15,6 +15,7 @@ import com.chainstore.common.security.Realm;
 import com.chainstore.common.tenant.MerchantContext;
 import com.chainstore.marketing.api.MemberCouponApi;
 import com.chainstore.order.api.OrderPayApi;
+import com.chainstore.order.api.dto.PayOrderStatusDTO;
 import com.chainstore.order.api.dto.PayOrderSummaryDTO;
 import com.chainstore.order.convert.OrderPayConvert;
 import com.chainstore.order.convert.OrderPromotionConvert;
@@ -24,6 +25,8 @@ import com.chainstore.order.mapper.OrderOperateLogMapper;
 import com.chainstore.order.model.Order;
 import com.chainstore.order.model.OrderOperateLog;
 import com.chainstore.order.service.OrderOutboxService;
+import com.chainstore.store.api.StoreLocationApi;
+import com.chainstore.store.api.dto.LocationInfo;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -41,24 +44,45 @@ public class OrderPayApiImpl implements OrderPayApi {
     private final OrderOperateLogMapper logs;
     private final MemberCouponApi coupons;
     private final OrderOutboxService outbox;
+    private final StoreLocationApi storeLocations;
     private final SnowflakeIdGenerator ids;
     private final Clock clock;
     private final JsonMapper json;
 
     @Override
     public PayOrderSummaryDTO getPayOrderForPayment(long payOrderId) {
-        MerchantContext.require();
-        Order pay = orders.selectPayOrderById(payOrderId);
-        LoginUser user = LoginUser.current().orElse(null);
-        if (pay == null || (user != null && (user.realm() != Realm.CUSTOMER || user.userId() != pay.getCustomerId()))) {
-            throw new BizException(ORDER_NOT_FOUND);
-        }
+        Order pay = requireVisiblePayOrder(payOrderId);
         requireCreated(pay);
         if (pay.getPayAmount() <= 0 || pay.getExpiredAt() == null
                 || !LocalDateTime.now(clock).isBefore(pay.getExpiredAt())) {
             throw new BizException(ORDER_NOT_PAYABLE);
         }
         return OrderPayConvert.summary(pay);
+    }
+
+    @Override
+    public PayOrderStatusDTO getPayOrderStatus(long payOrderId) {
+        Order pay = requireVisiblePayOrder(payOrderId);
+        List<Order> shops = orders.selectShopOrdersByPayId(payOrderId);
+        Order firstShop = shops.isEmpty() ? null : shops.getFirst();
+        String pickupLocationName = null;
+        if (firstShop != null && firstShop.getPickupLocationId() != null) {
+            pickupLocationName = storeLocations.findByIds(List.of(firstShop.getPickupLocationId())).stream()
+                    .findFirst()
+                    .map(LocationInfo::getName)
+                    .orElse(null);
+        }
+        return OrderPayConvert.status(pay, firstShop, pickupLocationName);
+    }
+
+    private Order requireVisiblePayOrder(long payOrderId) {
+        MerchantContext.require();
+        Order pay = orders.selectPayOrderById(payOrderId);
+        LoginUser user = LoginUser.current().orElse(null);
+        if (pay == null || (user != null && (user.realm() != Realm.CUSTOMER || user.userId() != pay.getCustomerId()))) {
+            throw new BizException(ORDER_NOT_FOUND);
+        }
+        return pay;
     }
 
     @Override

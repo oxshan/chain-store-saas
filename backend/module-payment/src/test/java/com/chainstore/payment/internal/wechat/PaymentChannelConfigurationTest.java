@@ -41,9 +41,26 @@ class PaymentChannelConfigurationTest {
 
     @Test
     void wechatChannelIsTheDefault() {
-        configured().run(context -> assertThat(context).getBean(PaymentChannel.class).isInstanceOf(WechatPartnerChannel.class));
+        configured().run(context -> {
+            assertThat(context).getBean(PaymentChannel.class).isInstanceOf(WechatPartnerChannel.class);
+            WechatPayProperties props = context.getBean(WechatPayProperties.class);
+            assertThat(props.notifyUrl()).isEqualTo(WechatPayProperties.DEFAULT_NOTIFY_URL);
+            assertThat(props.mockSubMerchant()).isTrue();
+        });
         configured().withPropertyValues("chainstore.payment.provider=wechat")
                 .run(context -> assertThat(context).hasSingleBean(WechatPartnerChannel.class));
+    }
+
+    @Test
+    void wechatPropertiesSupportCustomNotifyUrlAndDisablingMockSubMerchant() {
+        configured().withPropertyValues(
+                        "chainstore.payment.wechat.notify-url=https://shop.example.com/api/callback/v1/payments/wechat",
+                        "chainstore.payment.wechat.mock-sub-merchant=false")
+                .run(context -> {
+                    WechatPayProperties props = context.getBean(WechatPayProperties.class);
+                    assertThat(props.notifyUrl()).isEqualTo("https://shop.example.com/api/callback/v1/payments/wechat");
+                    assertThat(props.mockSubMerchant()).isFalse();
+                });
     }
 
     @Test

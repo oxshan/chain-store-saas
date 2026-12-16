@@ -504,33 +504,66 @@
 
 ## M7 支付（`pay_`）
 
-**pay_payment** 支付单
+**pay_payment** 支付单（交易流水表，无 `deleted` 列）
 | 列 | 类型 | 说明 |
 |---|---|---|
-| merchant_id | BIGINT | |
-| pay_no | CHAR(20) | UK，发给渠道的商户订单号 |
-| pay_order_id | BIGINT | 支付级订单；IDX(merchant_id, pay_order_id) |
-| channel | VARCHAR(32) | WECHAT_MOCK（以后 WECHAT_PARTNER） |
-| sub_mchid | VARCHAR(32) | 收款子商户 |
-| amount | BIGINT | |
-| status | VARCHAR(32) | CREATED / SUCCESS / FAILED / CLOSED |
-| prepay_id / channel_trade_no | VARCHAR(64) | |
-| expire_at / paid_at | DATETIME(3) | |
+| merchant_id | BIGINT NOT NULL | |
+| pay_no | CHAR(20) NOT NULL | `UK(pay_no)`，发给渠道的商户订单号 |
+| pay_order_id | BIGINT NOT NULL | 支付级订单；`IDX(merchant_id, pay_order_id)` |
+| channel | VARCHAR(32) NOT NULL | WECHAT_MOCK（以后 WECHAT_PARTNER） |
+| scene | VARCHAR(32) NOT NULL | 支付场景（`H5` / `JSAPI` / `NATIVE` / `POS`，按 `PayScene`） |
+| sub_mchid | VARCHAR(32) NOT NULL | 收款子商户 |
+| payer_id | BIGINT NULL | 付款顾客 ID |
+| amount | BIGINT NOT NULL | 应付金额（分） |
+| paid_amount | BIGINT NULL | 渠道实际扣款金额（分），与应付 `amount` 分离对账 |
+| refunded_amount | BIGINT NOT NULL DEFAULT 0 | 累计已退金额（分），配合 `version` 乐观锁防部分退款超退 |
+| status | VARCHAR(32) NOT NULL | CREATED / SUCCESS / FAILED / CLOSED；`IDX(status, created_at)` |
+| prepay_id | VARCHAR(64) NULL | 渠道预支付标识 |
+| pay_url | VARCHAR(512) NULL | 渠道支付跳转链接（如 H5 收银台 URL） |
+| channel_trade_no | VARCHAR(64) NULL | 渠道交易单号；`UK(channel, channel_trade_no)`（允许多个 NULL，拒绝重复非空，支持按渠道交易号反查并物理防重复入账） |
+| expire_at | DATETIME(3) NULL | 支付单过期时间 |
+| paid_at | DATETIME(3) NULL | 支付成功时间 |
+| close_reason | VARCHAR(64) NULL | 关闭原因（如 `TIMEOUT` / `DUPLICATE_PAID` / `ORDER_CANCELED`） |
+| success_order_id | BIGINT GENERATED ALWAYS AS (CASE WHEN status = 'SUCCESS' THEN pay_order_id ELSE NULL END) STORED | 生成列；`UK(merchant_id, success_order_id)` 物理保证同一支付级订单最多一条 SUCCESS |
+| version | INT NOT NULL DEFAULT 0 | 乐观锁版本号 |
 
+> 索引：`PK(id)`、`uk_pay_payment_pay_no(pay_no)`、`uk_pay_payment_channel_trade(channel, channel_trade_no)`、`uk_pay_payment_single_success(merchant_id, success_order_id)`、`idx_pay_payment_order(merchant_id, pay_order_id)`、`idx_pay_payment_status_created(status, created_at)`。
 > 一张支付级订单可有多次支付尝试（失败、过期后重新拉起），但只能有一条 SUCCESS；若渠道重复成功（两次都扣款），后到的一笔自动原路退款并记审计日志。
 
-**pay_refund** 退款单
+**pay_refund** 退款单（交易流水表，无 `deleted` 列）
 | 列 | 类型 | 说明 |
 |---|---|---|
-| merchant_id | BIGINT | |
-| refund_no | CHAR(20) | UK |
-| payment_id / after_sale_id | BIGINT | |
-| amount | BIGINT | |
-| status | VARCHAR(32) | PROCESSING / SUCCESS / FAILED |
-| channel_refund_no | VARCHAR(64) | |
-| refunded_at | DATETIME(3) | |
+| merchant_id | BIGINT NOT NULL | |
+| refund_no | CHAR(20) NOT NULL | `UK(refund_no)` |
+| payment_id | BIGINT NOT NULL | 关联支付单；`IDX(merchant_id, payment_id)` |
+| pay_order_id | BIGINT NOT NULL | 关联支付级订单 |
+| after_sale_id | BIGINT NULL | 关联售后单；`IDX(merchant_id, after_sale_id)` |
+| sub_mchid | VARCHAR(32) NOT NULL | 退款子商户 |
+| refund_type | VARCHAR(32) NOT NULL | 退款类型（`AFTER_SALE` / `DUPLICATE_PAYMENT` / `CANCELED_RACE`） |
+| amount | BIGINT NOT NULL | 退款金额（分） |
+| status | VARCHAR(32) NOT NULL | PROCESSING / SUCCESS / FAILED；`IDX(status, created_at)` |
+| channel_refund_no | VARCHAR(64) NULL | 渠道退款单号 |
+| reason | VARCHAR(128) NULL | 退款原因 |
+| refunded_at | DATETIME(3) NULL | 退款成功时间 |
+| version | INT NOT NULL DEFAULT 0 | 乐观锁版本号 |
 
-**pay_notify_log** 回调日志（平台级）：channel、notify_type（PAYMENT / REFUND）、biz_no、raw_body（TEXT）、signature_valid、process_result、created_at。IDX(biz_no)。
+> 索引：`PK(id)`、`uk_pay_refund_refund_no(refund_no)`、`idx_pay_refund_payment(merchant_id, payment_id)`、`idx_pay_refund_after_sale(merchant_id, after_sale_id)`、`idx_pay_refund_status_created(status, created_at)`。
+
+**pay_notify_log** 回调日志（平台级，无 `merchant_id`、`deleted` 列）
+| 列 | 类型 | 说明 |
+|---|---|---|
+| channel | VARCHAR(32) NOT NULL | 支付渠道 |
+| notify_type | VARCHAR(16) NOT NULL | PAYMENT / REFUND |
+| notification_id | VARCHAR(64) NULL | 渠道通知 ID；`IDX(notification_id)` |
+| biz_no | VARCHAR(64) NULL | 关联业务单号（pay_no / refund_no）；`IDX(biz_no)` |
+| raw_body | TEXT NOT NULL | 原始回调报文 |
+| signature_valid | TINYINT(1) NOT NULL | 验签是否通过 |
+| process_result | VARCHAR(64) NOT NULL | 处理结果 |
+| error_msg | VARCHAR(255) NULL | 失败原因 |
+| cost_ms | INT NULL | 回调处理耗时（毫秒） |
+| created_at | DATETIME(3) NOT NULL | 接收时间；`IDX(created_at)` |
+
+> 索引：`PK(id)`、`idx_pay_notify_log_biz_no(biz_no)`、`idx_pay_notify_log_notification_id(notification_id)`、`idx_pay_notify_log_created_at(created_at)`。
 
 ---
 

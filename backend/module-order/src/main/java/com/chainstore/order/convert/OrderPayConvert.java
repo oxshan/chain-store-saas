@@ -1,6 +1,7 @@
 package com.chainstore.order.convert;
 
 import com.chainstore.order.api.dto.OrderStatus;
+import com.chainstore.order.api.dto.PayOrderStatusDTO;
 import com.chainstore.order.api.dto.PayOrderSummaryDTO;
 import com.chainstore.order.model.Order;
 import com.chainstore.order.model.OrderOperateLog;
@@ -20,6 +21,27 @@ public final class OrderPayConvert {
                 .payAmount(pay.getPayAmount())
                 .expiredAt(pay.getExpiredAt())
                 .status(pay.getStatus())
+                .build();
+    }
+
+    public static PayOrderStatusDTO status(Order pay, Order firstShop, String pickupLocationName) {
+        return PayOrderStatusDTO.builder()
+                .payOrderId(pay.getId())
+                .payOrderNo(pay.getOrderNo())
+                .shopOrderId(firstShop == null ? null : firstShop.getId())
+                .shopOrderNo(firstShop == null ? null : firstShop.getOrderNo())
+                .merchantId(pay.getMerchantId())
+                .customerId(pay.getCustomerId())
+                .payAmount(pay.getPayAmount())
+                .status(pay.getStatus())
+                .expiredAt(pay.getExpiredAt())
+                .paidAt(pay.getPayTime())
+                .fulfillmentType(firstShop == null ? null : firstShop.getFulfillmentType())
+                .pickupLocationName(pickupLocationName)
+                .pickupDate(firstShop == null ? null : firstShop.getPickupDate())
+                .pickupSlotStart(firstShop == null ? null : firstShop.getPickupSlotStart())
+                .pickupSlotEnd(firstShop == null ? null : firstShop.getPickupSlotEnd())
+                .expectedShipDate(firstShop == null ? null : firstShop.getExpectedShipDate())
                 .build();
     }
 

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- plat_merchant 为平台级表（多租户忽略清单），按主键只读查询子商户号 -->
+<mapper namespace="com.chainstore.platform.mapper.SubMerchantMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.platform.internal.Merchant">
+        <id column="id" property="id"/>
+        <result column="wx_sub_mchid" property="wxSubMchid"/>
+        <result column="deleted" property="deleted"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, wx_sub_mchid, deleted
+    </sql>
+
+    <select id="selectActiveById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM plat_merchant
+        WHERE id = #{id} AND deleted = 0
+    </select>
+</mapper>

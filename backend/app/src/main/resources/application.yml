@@ -93,6 +93,10 @@ chainstore:
       merchant-certificate: ${WECHATPAY_MCH_CERT:}
       # 微信支付平台证书：验证应答和回调的签名
       platform-certificate: ${WECHATPAY_PLATFORM_CERT:}
+      # 微信支付 / 退款异步回调地址
+      notify-url: ${WECHATPAY_NOTIFY_URL:http://localhost:8080/api/callback/v1/payments/wechat}
+      # 是否使用模拟服务分配/补登记子商户号（生产对接真实微信设 false）
+      mock-sub-merchant: ${WECHATPAY_MOCK_SUB_MERCHANT:true}
   logistics:
     # 物流轨迹：快递 100 协议。第一期对接物流模拟服务（mock-services/logistics）；换成真实快递 100 时
     # base-url 改为 https://poll.kuaidi100.com，并填真实的 customer / key

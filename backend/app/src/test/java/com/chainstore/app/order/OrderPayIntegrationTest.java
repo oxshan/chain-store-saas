@@ -33,6 +33,7 @@ import com.chainstore.marketing.api.MemberCouponApi;
 import com.chainstore.order.api.OrderLifecycleApi;
 import com.chainstore.order.api.OrderPayApi;
 import com.chainstore.order.api.dto.OrderStatus;
+import com.chainstore.order.api.dto.PayOrderStatusDTO;
 import com.chainstore.order.api.dto.PayOrderSummaryDTO;
 import com.chainstore.order.api.event.OrderPaidEvent;
 import com.chainstore.order.enums.OrderLevel;
@@ -44,7 +45,9 @@ import com.chainstore.order.model.Order;
 import com.chainstore.order.model.OrderOperateLog;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
@@ -141,6 +144,8 @@ class OrderPayIntegrationTest extends IntegrationTest {
         prepare(now().plusMinutes(5));
         assertThatThrownBy(() -> payment.getPayOrderForPayment(pay.getId()))
                 .isInstanceOf(MissingMerchantContextException.class);
+        assertThatThrownBy(() -> payment.getPayOrderStatus(pay.getId()))
+                .isInstanceOf(MissingMerchantContextException.class);
         assertThatThrownBy(() -> confirm(pay.getId())).isInstanceOf(MissingMerchantContextException.class);
         runAs(merchant + 10000, () -> assertInvisible(pay.getId()));
         runAs(merchant, () -> {
@@ -149,6 +154,98 @@ class OrderPayIntegrationTest extends IntegrationTest {
             assertInvisible(ids.nextId());
         });
         assertState(CREATED);
+    }
+
+    @Test
+    void payOrderStatusCoversCreatedPaidCanceledAndFulfillmentSummaryWithIsolation() {
+        long pickupStoreId = ids.nextId();
+        jdbc.sql("""
+                INSERT INTO store_location (id, merchant_id, type, is_hq_warehouse, name, code,
+                    pickup_enabled, status, created_at, updated_at, deleted)
+                VALUES (?, ?, 'STORE', 0, '静安自提店', ?, 1, 'ACTIVE', NOW(3), NOW(3), 0)
+                """).params(pickupStoreId, merchant, "ST" + (pickupStoreId % 1000000)).update();
+
+        LocalDateTime expiry = now().plusMinutes(10);
+        LocalDate pickupDate = LocalDate.of(2026, 12, 18);
+        LocalTime slotStart = LocalTime.of(14, 0);
+        LocalTime slotEnd = LocalTime.of(15, 0);
+        LocalDate shipDate = LocalDate.of(2026, 12, 19);
+
+        runAs(merchant, () -> transactions.executeWithoutResult(status -> {
+            insertTree(expiry, false, null);
+            Order firstShop = shops.getFirst();
+            jdbc.sql("""
+                    UPDATE ord_order
+                    SET fulfillment_type = 'PICKUP', pickup_location_id = ?, pickup_date = ?,
+                        pickup_slot_start = ?, pickup_slot_end = ?, expected_ship_date = ?
+                    WHERE id = ? AND merchant_id = ?
+                    """).params(pickupStoreId, pickupDate, slotStart, slotEnd, shipDate, firstShop.getId(), merchant).update();
+        }));
+
+        try {
+            runAs(merchant, () -> {
+                try {
+                    login(customer);
+                    PayOrderStatusDTO created = payment.getPayOrderStatus(pay.getId());
+                    assertThat(created).isEqualTo(PayOrderStatusDTO.builder()
+                            .payOrderId(pay.getId())
+                            .payOrderNo(pay.getOrderNo())
+                            .shopOrderId(shops.getFirst().getId())
+                            .shopOrderNo(shops.getFirst().getOrderNo())
+                            .merchantId(merchant)
+                            .customerId(customer)
+                            .payAmount(195L)
+                            .status(CREATED)
+                            .expiredAt(expiry)
+                            .paidAt(null)
+                            .fulfillmentType("PICKUP")
+                            .pickupLocationName("静安自提店")
+                            .pickupDate(pickupDate)
+                            .pickupSlotStart(slotStart)
+                            .pickupSlotEnd(slotEnd)
+                            .expectedShipDate(shipDate)
+                            .build());
+
+                    login(customer + 1);
+                    assertError(() -> payment.getPayOrderStatus(pay.getId()), ORDER_NOT_FOUND);
+                } finally {
+                    SecurityContextHolder.clearContext();
+                }
+
+                confirm(pay.getId());
+                PayOrderStatusDTO paid = payment.getPayOrderStatus(pay.getId());
+                assertThat(paid.getStatus()).isEqualTo(PAID);
+                assertThat(paid.getPaidAt()).isEqualTo(PAID_AT);
+                assertThat(paid.getExpiredAt()).isNull();
+                assertThat(paid.getPickupLocationName()).isEqualTo("静安自提店");
+            });
+
+            runAs(merchant + 10000, () -> assertError(() -> payment.getPayOrderStatus(pay.getId()), ORDER_NOT_FOUND));
+
+            // 验证 CANCELED 状态可读
+            Order canceledPay = row(PAY, 100, 0, 0);
+            canceledPay.setStatus(CANCELED);
+            canceledPay.setCancelTime(now());
+            Order canceledShop = row(SHOP, 100, 0, 0);
+            canceledShop.setPayOrderId(canceledPay.getId());
+            canceledShop.setParentOrderId(canceledPay.getId());
+            canceledShop.setLocationId(customer + 99);
+            canceledShop.setStatus(CANCELED);
+            canceledShop.setExpectedShipDate(shipDate);
+            runAs(merchant, () -> {
+                assertThat(orders.insertPayOrder(canceledPay)).isOne();
+                assertThat(orders.insertShopOrder(canceledShop)).isOne();
+                PayOrderStatusDTO canceled = payment.getPayOrderStatus(canceledPay.getId());
+                assertThat(canceled.getStatus()).isEqualTo(CANCELED);
+                assertThat(canceled.getShopOrderId()).isEqualTo(canceledShop.getId());
+                assertThat(canceled.getShopOrderNo()).isEqualTo(canceledShop.getOrderNo());
+                assertThat(canceled.getFulfillmentType()).isEqualTo("EXPRESS");
+                assertThat(canceled.getPickupLocationName()).isNull();
+                assertThat(canceled.getExpectedShipDate()).isEqualTo(shipDate);
+            });
+        } finally {
+            jdbc.sql("DELETE FROM store_location WHERE id = ?").param(pickupStoreId).update();
+        }
     }
 
     @Test
@@ -524,6 +621,7 @@ class OrderPayIntegrationTest extends IntegrationTest {
 
     private void assertInvisible(long id) {
         assertError(() -> payment.getPayOrderForPayment(id), ORDER_NOT_FOUND);
+        assertError(() -> payment.getPayOrderStatus(id), ORDER_NOT_FOUND);
         assertError(() -> confirm(id), ORDER_NOT_FOUND);
     }
 

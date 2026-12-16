@@ -68,7 +68,7 @@ watch(cart, () => {
             {{ item.options.map(option => `${option.name}「${option.value}」`).join(' · ') }}
           </div>
           <small :class="{ low: item.qty > item.availableStock }">
-            {{ item.qty > item.availableStock ? '库存不足，请减量' : '可售' }} {{ item.availableStock }} 件
+            {{ item.qty > item.availableStock ? '库存不足，仅剩' : '可售' }} {{ item.availableStock }} 件
           </small>
           <div class="row controls">
             <b v-if="item.price != null">¥{{ (item.price / 100).toFixed(2) }}</b>
@@ -128,7 +128,7 @@ button:disabled { opacity: .45; }
 .row { display: flex; align-items: center; gap: 9px; }
 .store { padding: 7px 13px; overflow-wrap: anywhere; }
 .store button { margin-left: auto; color: var(--text2); font-size: 12px; }
-.notice { padding: 10px; background: var(--warning-soft); color: var(--warning-text); flex-wrap: wrap; }
+.notice { position: fixed; z-index: 2; inset: auto 0 calc(110px + env(safe-area-inset-bottom)); padding: 10px; background: var(--warning-soft); color: var(--warning-text); flex-wrap: wrap; }
 .notice button, .remove, .invalid button, .low { color: var(--brand); }
 .item { padding: 13px; border-top: 1px solid var(--line); }
 .photo { width: 21vw; max-width: 84px; aspect-ratio: 1; background: var(--fill); border-radius: 9px; display: grid; place-items: center; color: var(--strike); overflow: hidden; }

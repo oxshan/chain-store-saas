@@ -119,6 +119,43 @@ describe('购物车请求与幂等', () => {
 })
 
 describe('门店切换', () => {
+  it('换店清除未决重试，快速返回原店也不能重放旧操作', async () => {
+    const state = setup(async config => result(config, '11', 0, 103002), true)
+    await state.change({ kind: 'add', item: addition })
+    expect(state.pending.value).toBeTypeOf('function')
+    state.store.value = '12'
+    state.store.value = '11'
+    await state.retry()
+    expect(state.pending.value).toBeNull()
+    expect(state.error.value).toBe('')
+    expect(state.seen).toHaveLength(1)
+    await state.change({ kind: 'add', item: addition })
+    expect(key(state.seen[1])).not.toBe(key(state.seen[0]))
+  })
+
+  it('旧门店延迟超时不清除当前写锁，不产生错误提示或重试', async () => {
+    const requests: (() => void)[] = []
+    const state = setup(config => new Promise((resolve, reject) => {
+      const first = !requests.length
+      requests.push(() => first
+        ? reject(new AxiosError('timeout', 'ECONNABORTED', config))
+        : resolve(result(config, '12', 5)))
+    }), true)
+    const old = state.change({ kind: 'add', item: addition })
+    await vi.waitFor(() => expect(requests).toHaveLength(1))
+    state.store.value = '12'
+    const current = state.change({ kind: 'add', item: addition })
+    await vi.waitFor(() => expect(requests).toHaveLength(2))
+    requests[0]()
+    await old
+    expect(state.busy.value).toBe(true)
+    expect(state.pending.value).toBeNull()
+    expect(state.error.value).toBe('')
+    requests[1]()
+    await current
+    expect(state.cart.value).toMatchObject({ storeId: '12', selectedQty: 5 })
+  })
+
   it.each(['read', 'write', 'readError', 'writeError'])('A → B → A 忽略过期 %s，保留最新汇总', async kind => {
     const releases: (() => void)[] = []
     const state = setup(config => {

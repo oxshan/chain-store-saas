@@ -300,7 +300,7 @@ watch(
           </fieldset>
           <p v-if="error" role="alert">{{ error }}</p>
           <div v-if="pending" class="dual-bar">
-            <button :disabled="busy" @click="dismiss">放弃重试</button>
+            <button class="cancel-retry" :disabled="busy" @click="dismiss">放弃重试</button>
             <button class="btn-cart" :disabled="busy" @click="retry">重试本次加购</button>
           </div>
           <div v-else class="dual-bar">
@@ -554,6 +554,12 @@ watch(
 .sku-sheet [role="alert"] {
   font-size: 13px;
   color: var(--danger);
+}
+
+.cancel-retry {
+  border: none;
+  background: var(--fill);
+  color: var(--text2);
 }
 
 .dual-bar {

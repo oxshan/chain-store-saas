@@ -65,5 +65,14 @@ export function checkoutChoices(cart: Cart) {
     }
     choices.push({ ...group, items })
   }
-  return remaining.size ? [] : choices
+  return remaining.size || !seen.has('EXPRESS_ONLY') || !seen.has('PICKUP_ONLY') ? [] : choices
+}
+
+export function checkoutSelection(
+  shopCode: string,
+  storeId: string,
+  choice: ReturnType<typeof checkoutChoices>[number],
+): CartSelection | null {
+  if (choice.items.some(item => item.qty < 1 || item.qty > maxQty(item.availableStock))) return null
+  return { shopCode, storeId, itemIds: choice.items.map(item => item.id), fulfillmentType: choice.fulfillmentType }
 }

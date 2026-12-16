@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { showToast } from 'vant'
 import type { Cart } from '@/types/cart'
-import { checkoutChoices, type CartSelection } from '@/utils/cart'
+import { checkoutChoices, checkoutSelection, type CartSelection } from '@/utils/cart'
 
 const props = defineProps<{ shopCode: string; cart: Cart; locked: boolean }>()
 const emit = defineEmits<{ selectAll: [selected: boolean]; checkout: [selection: CartSelection] }>()
@@ -21,17 +21,10 @@ function checkout(index?: number) {
     open.value = true
     return
   }
-  const choice = groups.value[index ?? 0]
-  if (choice.items.some(item => item.qty > item.availableStock)) {
-    return showToast('所选商品库存不足，请先调整数量')
-  }
+  const selection = checkoutSelection(props.shopCode, props.cart.storeId, groups.value[index ?? 0])
+  if (!selection) return showToast('所选商品库存不足，请先调整数量')
   open.value = false
-  emit('checkout', {
-    shopCode: props.shopCode,
-    storeId: props.cart.storeId,
-    itemIds: choice.items.map(item => item.id),
-    fulfillmentType: choice.fulfillmentType,
-  })
+  emit('checkout', selection)
 }
 </script>
 

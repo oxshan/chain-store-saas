@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onScopeDispose, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { mallBrowseApi } from '@/api/mall'
 import { ApiError } from '@/api/http'
@@ -27,6 +27,7 @@ const finished = ref(false)
 const nextCursor = ref<string | null>(null)
 const catalog = ref<HTMLElement | null>(null)
 let loadVersion = 0
+onScopeDispose(() => { loadVersion++ })
 
 const currentStore = computed(() => {
   const store = homeData.value?.currentStore
@@ -56,12 +57,13 @@ async function loadHomeAndCategories() {
   try {
     let storeId = shopStore.selectedId(shopCode, route.query.store)
     const home = await client.home(storeId ?? undefined).catch((error: unknown) => {
+      if (version !== loadVersion) return null
       if (!storeId || !(error instanceof ApiError) || ![132001, 133001, 133002].includes(error.code)) throw error
       shopStore.clearStore(shopCode)
       storeId = null
       return client.home()
     })
-    if (version !== loadVersion) return
+    if (!home || version !== loadVersion) return
     if (!storeId && home.shop.requireStoreSelection) {
       await router.replace({ name: 'store-select', params: { shopCode }, query: { redirect: returnPath() } })
       return

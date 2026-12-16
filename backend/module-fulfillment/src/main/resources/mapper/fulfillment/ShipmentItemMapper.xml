@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 多租户插件为 ful_shipment_item 与 ful_shipment 自动注入 merchant_id 条件 -->
+<mapper namespace="com.chainstore.fulfillment.mapper.ShipmentItemMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.fulfillment.model.ShipmentItem">
+        <id column="id" property="id"/>
+        <result column="merchant_id" property="merchantId"/>
+        <result column="shipment_id" property="shipmentId"/>
+        <result column="item_order_id" property="itemOrderId"/>
+        <result column="quantity" property="quantity"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, merchant_id, shipment_id, item_order_id, quantity,
+        created_at, updated_at, created_by, updated_by
+    </sql>
+
+    <select id="selectByShipmentIds" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM ful_shipment_item
+        WHERE shipment_id IN
+        <foreach collection="shipmentIds" item="shipmentId" open="(" separator="," close=")">
+            #{shipmentId}
+        </foreach>
+        ORDER BY id ASC
+    </select>
+
+    <select id="sumShippedQtyByShopOrderId" resultType="com.chainstore.fulfillment.bo.ItemShippedQtyBO">
+        SELECT i.item_order_id AS itemOrderId, SUM(i.quantity) AS quantity
+        FROM ful_shipment_item i
+        INNER JOIN ful_shipment s ON s.id = i.shipment_id
+        WHERE s.shop_order_id = #{shopOrderId}
+          AND s.shipment_type = #{shipmentType}
+        GROUP BY i.item_order_id
+        ORDER BY i.item_order_id ASC
+    </select>
+</mapper>

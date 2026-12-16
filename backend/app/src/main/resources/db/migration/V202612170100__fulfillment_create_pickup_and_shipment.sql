@@ -1,0 +1,61 @@
+CREATE TABLE ful_pickup_code (
+    id            BIGINT      NOT NULL,
+    merchant_id   BIGINT      NOT NULL,
+    shop_order_id BIGINT      NOT NULL,
+    location_id   BIGINT      NOT NULL,
+    code          CHAR(12)    NOT NULL,
+    status        VARCHAR(32) NOT NULL,
+    verified_by   BIGINT      NULL,
+    verified_at   DATETIME(3) NULL,
+    version       INT         NOT NULL DEFAULT 0,
+    created_at    DATETIME(3) NOT NULL,
+    updated_at    DATETIME(3) NOT NULL,
+    created_by    BIGINT      NULL,
+    updated_by    BIGINT      NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_ful_pickup_code_merchant_code (merchant_id, code),
+    UNIQUE KEY uk_ful_pickup_code_shop_order (shop_order_id),
+    KEY idx_ful_pickup_code_location_status_verified (merchant_id, location_id, status, verified_at)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = 'M6 自提核销码';
+
+CREATE TABLE ful_shipment (
+    id               BIGINT      NOT NULL,
+    merchant_id      BIGINT      NOT NULL,
+    shop_order_id    BIGINT      NOT NULL,
+    shipment_type    VARCHAR(16) NOT NULL DEFAULT 'DELIVERY',
+    after_sale_id    BIGINT      NULL,
+    package_seq      INT         NOT NULL,
+    company_code     VARCHAR(32) NOT NULL,
+    waybill_no       VARCHAR(64) NOT NULL,
+    shipped_by       BIGINT      NULL,
+    shipped_at       DATETIME(3) NOT NULL,
+    track_subscribed TINYINT(1)  NOT NULL DEFAULT 0,
+    track_state      VARCHAR(8)  NULL,
+    track_state_name VARCHAR(32) NULL,
+    last_track_at    DATETIME(3) NULL,
+    signed_at        DATETIME(3) NULL,
+    created_at       DATETIME(3) NOT NULL,
+    updated_at       DATETIME(3) NOT NULL,
+    created_by       BIGINT      NULL,
+    updated_by       BIGINT      NULL,
+    PRIMARY KEY (id),
+    KEY idx_ful_shipment_order (merchant_id, shop_order_id),
+    KEY idx_ful_shipment_waybill (company_code, waybill_no),
+    KEY idx_ful_shipment_after_sale (merchant_id, after_sale_id),
+    UNIQUE KEY uk_ful_shipment_order_type_seq (merchant_id, shop_order_id, shipment_type, package_seq)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = 'M6 包裹与运单';
+
+CREATE TABLE ful_shipment_item (
+    id            BIGINT      NOT NULL,
+    merchant_id   BIGINT      NOT NULL,
+    shipment_id   BIGINT      NOT NULL,
+    item_order_id BIGINT      NOT NULL,
+    quantity      INT         NOT NULL,
+    created_at    DATETIME(3) NOT NULL,
+    updated_at    DATETIME(3) NOT NULL,
+    created_by    BIGINT      NULL,
+    updated_by    BIGINT      NULL,
+    PRIMARY KEY (id),
+    KEY idx_ful_shipment_item_shipment (merchant_id, shipment_id),
+    KEY idx_ful_shipment_item_order_item (merchant_id, item_order_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = 'M6 包裹商品明细';

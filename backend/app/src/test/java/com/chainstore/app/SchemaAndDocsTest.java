@@ -67,7 +67,45 @@ class SchemaAndDocsTest extends IntegrationTest {
                 "V202612161237__order_create_orders.sql",
                 "V202612162200__payment_create_tables.sql",
                 "V202612170100__fulfillment_create_pickup_and_shipment.sql",
-                "V202612170200__fulfillment_create_track_tables.sql");
+                "V202612170200__fulfillment_create_track_tables.sql",
+                "V202612170201__order_create_after_sale.sql");
+    }
+
+    @Test
+    void afterSaleTablesMatchTheDataModel() {
+        for (String table : List.of("ord_after_sale", "ord_after_sale_item")) {
+            assertThat(columns(table))
+                    .containsEntry("id", "bigint")
+                    .containsEntry("merchant_id", "bigint")
+                    .containsEntry("refund_amount", "bigint")
+                    .containsEntry("refund_points", "int")
+                    .containsEntry("created_at", "datetime(3)")
+                    .containsEntry("updated_at", "datetime(3)")
+                    .containsEntry("created_by", "bigint")
+                    .containsEntry("updated_by", "bigint");
+        }
+        assertThat(columns("ord_after_sale")).hasSize(21)
+                .containsEntry("after_sale_no", "char(18)")
+                .containsEntry("shop_order_id", "bigint")
+                .containsEntry("location_id", "bigint")
+                .containsEntry("type", "varchar(32)")
+                .containsEntry("status", "varchar(32)")
+                .containsEntry("reason", "varchar(64)")
+                .containsEntry("description", "varchar(500)")
+                .containsEntry("return_company_code", "varchar(32)")
+                .containsEntry("return_waybill_no", "varchar(64)")
+                .containsEntry("reviewed_by", "bigint")
+                .containsEntry("reviewed_at", "datetime(3)")
+                .containsEntry("reject_reason", "varchar(255)")
+                .containsEntry("refunded_at", "datetime(3)");
+        assertThat(columns("ord_after_sale_item")).hasSize(11)
+                .containsEntry("after_sale_id", "bigint")
+                .containsEntry("item_order_id", "bigint")
+                .containsEntry("quantity", "int");
+        assertThat(orderIndexes("ord_after_sale")).containsExactlyInAnyOrder(
+                "0:id", "0:merchant_id,after_sale_no", "1:merchant_id,status,created_at", "1:merchant_id,shop_order_id");
+        assertThat(orderIndexes("ord_after_sale_item")).containsExactlyInAnyOrder(
+                "0:id", "0:merchant_id,after_sale_id,item_order_id", "1:merchant_id,item_order_id");
     }
 
     @Test
@@ -669,7 +707,7 @@ class SchemaAndDocsTest extends IntegrationTest {
                 + "FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name <> 'flyway_schema_history'")
                 .query().listOfRows();
 
-        assertThat(tables).hasSize(55).allSatisfy(row -> {
+        assertThat(tables).hasSize(57).allSatisfy(row -> {
             assertThat(row.get("e")).isEqualTo("InnoDB");
             assertThat(row.get("c")).isEqualTo("utf8mb4_0900_ai_ci");
         });

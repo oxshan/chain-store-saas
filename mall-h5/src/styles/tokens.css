@@ -11,6 +11,10 @@
   --brand-light: #f4664a;
   /* 品牌浅底：券底、选中标签底 */
   --brand-soft: #fdedea;
+  /* 品牌浅边框：选中支付方式、核销码虚线框 */
+  --brand-border: #f7c6be;
+  /* 品牌按钮阴影 */
+  --brand-shadow: rgba(232, 67, 46, 0.24);
   /* 品牌色上的文字 / 图标 */
   --on-brand: #ffffff;
   /* 主按钮渐变 */
@@ -25,9 +29,11 @@
 
   --success: #00a870;
   --success-soft: #e8fff3;
+  --wx-green: #07c160;
   --warning: #f59a00;
   --warning-text: #d25f00;
   --warning-soft: #fff4e0;
+  --warning-border: #fde2b8;
   --danger: #e8432e;
   --danger-soft: #fdedea;
   --link: #1677ff;

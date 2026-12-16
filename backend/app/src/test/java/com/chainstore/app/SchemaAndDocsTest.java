@@ -61,7 +61,55 @@ class SchemaAndDocsTest extends IntegrationTest {
                 "V202612160210__common_create_notification_log.sql",
                 "V202612161000__mall_create_home_config.sql",
                 "V202612161105__order_create_cart_item.sql",
-                "V202612161212__order_create_item_snapshot.sql");
+                "V202612161212__order_create_item_snapshot.sql",
+                "V202612161237__order_create_orders.sql");
+    }
+
+    @Test
+    void orderTablesMatchTheThreeLevelModel() {
+        assertThat(columns("ord_order")).hasSize(52)
+                .containsEntry("order_no", "char(18)")
+                .containsEntry("level", "varchar(16)")
+                .containsEntry("parent_order_id", "bigint")
+                .containsEntry("pay_order_id", "bigint")
+                .containsEntry("snapshot_id", "bigint")
+                .containsEntry("quantity", "int")
+                .containsEntry("pay_amount", "bigint")
+                .containsEntry("promotion_detail", "json")
+                .containsEntry("expired_at", "datetime(3)")
+                .containsEntry("pickup_date", "date")
+                .containsEntry("pickup_slot_start", "time")
+                .containsEntry("pickup_slot_end", "time")
+                .containsEntry("extra", "json")
+                .containsEntry("version", "int");
+        assertThat(columns("ord_order_address")).hasSize(18)
+                .containsEntry("order_id", "bigint")
+                .containsEntry("address_type", "varchar(16)")
+                .containsEntry("district_code", "varchar(12)")
+                .containsEntry("district", "varchar(64)")
+                .containsEntry("street", "varchar(255)")
+                .containsEntry("detail", "varchar(255)");
+        assertThat(columns("ord_order_operate_log")).hasSize(14)
+                .containsEntry("level", "varchar(16)")
+                .containsEntry("operator_id", "bigint")
+                .containsEntry("from_content", "json")
+                .containsEntry("to_content", "json");
+        assertThat(orderIndexes("ord_order")).containsExactlyInAnyOrder(
+                "0:id", "0:order_no", "1:merchant_id,level,status,created_at",
+                "1:merchant_id,level,location_id,status", "1:merchant_id,parent_order_id",
+                "1:merchant_id,customer_id,level,created_at", "1:level,status,expired_at");
+        assertThat(orderIndexes("ord_order_address")).containsExactlyInAnyOrder(
+                "0:id", "0:merchant_id,order_id,address_type");
+        assertThat(orderIndexes("ord_order_operate_log")).containsExactlyInAnyOrder(
+                "0:id", "1:merchant_id,order_id");
+    }
+
+    private List<String> orderIndexes(String table) {
+        return jdbc.sql("""
+                SELECT CONCAT(non_unique, ':', GROUP_CONCAT(column_name ORDER BY seq_in_index))
+                FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = ?
+                GROUP BY index_name, non_unique
+                """).param(table).query(String.class).list();
     }
 
     @Test
@@ -366,7 +414,7 @@ class SchemaAndDocsTest extends IntegrationTest {
                 + "FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name <> 'flyway_schema_history'")
                 .query().listOfRows();
 
-        assertThat(tables).hasSize(44).allSatisfy(row -> {
+        assertThat(tables).hasSize(47).allSatisfy(row -> {
             assertThat(row.get("e")).isEqualTo("InnoDB");
             assertThat(row.get("c")).isEqualTo("utf8mb4_0900_ai_ci");
         });

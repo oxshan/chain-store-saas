@@ -1,10 +1,14 @@
 package com.chainstore.order.controller;
 
+import com.chainstore.common.idempotent.IdempotencyInterceptor;
 import com.chainstore.common.idempotent.Idempotent;
 import com.chainstore.common.security.LoginUser;
 import com.chainstore.common.web.ApiResponse;
 import com.chainstore.order.service.OrderCancelService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -25,8 +29,11 @@ public class MallOrderCancelController {
 
     @PostMapping("/{payOrderId}/cancel")
     @Idempotent
+    @Parameter(name = IdempotencyInterceptor.HEADER, in = ParameterIn.HEADER, required = true,
+            schema = @Schema(type = "string"))
     @Operation(summary = "买家取消未支付订单", description = "仅限本人支付单，已取消时重复请求仍成功。")
-    public ApiResponse<Void> cancel(@PathVariable String shopCode, @PathVariable long payOrderId,
+    public ApiResponse<Void> cancel(@PathVariable String shopCode,
+            @Parameter(schema = @Schema(type = "string")) @PathVariable Long payOrderId,
             @AuthenticationPrincipal LoginUser user) {
         cancellations.cancelByBuyer(shopCode, payOrderId, user.userId());
         return ApiResponse.ok();

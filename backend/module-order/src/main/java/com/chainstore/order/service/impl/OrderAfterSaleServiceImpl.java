@@ -17,6 +17,7 @@ import com.chainstore.order.service.OrderAfterSaleService;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataAccessException;
@@ -34,6 +35,30 @@ public class OrderAfterSaleServiceImpl implements OrderAfterSaleService {
     private final AfterSaleMapper sales;
     private final AfterSaleItemMapper lines;
     private final Clock clock;
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY, rollbackFor = Exception.class)
+    public Map<Long, Integer> lockFulfillmentReservations(Order lockedShop, List<Order> lockedItems,
+                                                          Map<Long, Integer> shipped) {
+        MerchantContext.require();
+        Order pay = orders.selectPayOrderByIdForUpdate(lockedShop.getPayOrderId());
+        if (pay == null || pay.getStatus() != OrderStatus.PAID) {
+            throw new BizException(ORDER_STATUS_CONFLICT);
+        }
+        try {
+            var history = sales.selectHistoryForUpdate(lockedShop.getId());
+            var details = lines.selectHistoryForUpdate(lockedShop.getId());
+            var review = AfterSaleReconciliation.review(lockedShop, pay, lockedItems, history, details);
+            return FulfillmentReservations.calculate(lockedShop, lockedItems, history, details, review, shipped);
+        } catch (IllegalArgumentException | ArithmeticException invalid) {
+            throw new BizException(ORDER_STATUS_CONFLICT);
+        } catch (DataAccessException failure) {
+            if (failure.getMostSpecificCause() instanceof IllegalArgumentException) {
+                throw new BizException(ORDER_STATUS_CONFLICT);
+            }
+            throw failure;
+        }
+    }
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY, rollbackFor = Exception.class)

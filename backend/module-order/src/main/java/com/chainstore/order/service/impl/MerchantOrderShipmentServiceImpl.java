@@ -38,6 +38,7 @@ import com.chainstore.order.model.Order;
 import com.chainstore.order.model.OrderAddress;
 import com.chainstore.order.model.OrderOperateLog;
 import com.chainstore.order.service.MerchantOrderShipmentService;
+import com.chainstore.order.service.OrderAfterSaleService;
 import com.chainstore.platform.api.MerchantSettingApi;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -69,6 +70,7 @@ public class MerchantOrderShipmentServiceImpl implements MerchantOrderShipmentSe
     private final NotificationPublisher notificationPublisher;
     private final SnowflakeIdGenerator idGenerator;
     private final Clock clock;
+    private final OrderAfterSaleService afterSales;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -105,10 +107,11 @@ public class MerchantOrderShipmentServiceImpl implements MerchantOrderShipmentSe
         }
 
         Map<Long, Integer> alreadyShipped = shipmentApi.sumShippedQtyByShopOrderId(shop.getId());
+        Map<Long, Integer> reserved = afterSales.lockFulfillmentReservations(shop, itemOrders, alreadyShipped);
         for (Map.Entry<Long, Integer> entry : requestedByItemId.entrySet()) {
             Order itemOrder = itemsById.get(entry.getKey());
             int shippedBefore = alreadyShipped.getOrDefault(entry.getKey(), 0);
-            int remaining = itemOrder.getQuantity() - shippedBefore;
+            int remaining = itemOrder.getQuantity() - shippedBefore - reserved.getOrDefault(entry.getKey(), 0);
             if (entry.getValue() > remaining) {
                 throw new BizException(SHIPMENT_QUANTITY_EXCEEDED);
             }

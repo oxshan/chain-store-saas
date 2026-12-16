@@ -1,6 +1,7 @@
 package com.chainstore.app.order;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -13,20 +14,28 @@ import com.chainstore.common.security.LoginUser;
 import com.chainstore.common.tenant.MerchantContext;
 import com.chainstore.fulfillment.api.FulfillmentErrorCode;
 import com.chainstore.fulfillment.api.PickupCodeApi;
+import com.chainstore.fulfillment.api.PickupCodeStatus;
 import com.chainstore.fulfillment.api.ShipmentApi;
 import com.chainstore.fulfillment.api.dto.PickupCodeDTO;
 import com.chainstore.fulfillment.api.event.ShipmentCreatedEvent;
 import com.chainstore.order.api.OrderErrorCode;
 import com.chainstore.order.api.dto.OrderStatus;
 import com.chainstore.order.api.event.OrderPaidEvent;
+import com.chainstore.order.enums.AfterSaleStatus;
+import com.chainstore.order.enums.AfterSaleType;
 import com.chainstore.order.enums.OrderFulfillmentType;
 import com.chainstore.order.enums.OrderLevel;
+import com.chainstore.order.mapper.AfterSaleItemMapper;
+import com.chainstore.order.mapper.AfterSaleMapper;
 import com.chainstore.order.mapper.ItemSnapshotMapper;
 import com.chainstore.order.mapper.OrderAddressMapper;
 import com.chainstore.order.mapper.OrderMapper;
+import com.chainstore.order.model.AfterSale;
+import com.chainstore.order.model.AfterSaleItem;
 import com.chainstore.order.model.ItemSnapshot;
 import com.chainstore.order.model.Order;
 import com.chainstore.order.model.OrderAddress;
+import com.chainstore.order.service.OrderAfterSaleService;
 import com.chainstore.order.service.OrderPaidFulfillmentService;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -34,23 +43,29 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -72,6 +87,10 @@ class OrderFulfillmentIntegrationTest extends IntegrationTest {
     @Autowired Clock clock;
     @Autowired JdbcClient jdbc;
     @Autowired JsonMapper json;
+    @Autowired OrderAfterSaleService afterSales;
+    @Autowired AfterSaleMapper sales;
+    @Autowired AfterSaleItemMapper lines;
+    @Autowired TransactionTemplate transactions;
 
     @Test
     void orderPaidGeneratesPickupCodeIdempotentlyAndRegistersSmsOutbox() {
@@ -360,6 +379,336 @@ class OrderFulfillmentIntegrationTest extends IntegrationTest {
             assertThat(eventCount).isEqualTo(1L);
             assertThat(smsCount).isEqualTo(1L);
         }
+    }
+
+    @Test
+    void refundOnlyAndReturnsConsumeDifferentUnitsAndKeepOriginalCompletionRule() throws Exception {
+        var fixture = fixture(OrderFulfillmentType.EXPRESS, 4);
+        long item = fixture.order().itemId();
+        assertThat(fulfill(fixture, item, 1)).isZero();
+        reserve(fixture, item, AfterSaleType.RETURN_REFUND, AfterSaleStatus.REFUNDED, 2000);
+        reserve(fixture, item, AfterSaleType.REFUND_ONLY, AfterSaleStatus.REFUNDED, 2000);
+        reserve(fixture, item, AfterSaleType.REFUND_ONLY, AfterSaleStatus.REFUNDING, 2000);
+        assertThat(fulfill(fixture, item, 2)).isEqualTo(OrderErrorCode.SHIPMENT_QUANTITY_EXCEEDED.code());
+        assertThat(fulfill(fixture, item, 1)).isZero();
+        assertThat(fulfill(fixture, item, 1)).isEqualTo(OrderErrorCode.SHIPMENT_QUANTITY_EXCEEDED.code());
+        assertThat(shipped(fixture)).containsExactlyEntriesOf(Map.of(item, 2));
+        assertPartial(fixture);
+    }
+
+    @Test
+    void twoBoughtOneRefundedOneShippedAndReverseOrderRemainPartial() throws Exception {
+        for (boolean refundFirst : List.of(true, false)) {
+            var fixture = fixture(OrderFulfillmentType.EXPRESS, 2);
+            long item = fixture.order().itemId();
+            if (refundFirst) {
+                reserve(fixture, item, AfterSaleType.REFUND_ONLY, AfterSaleStatus.REFUNDED, 2000);
+            }
+            assertThat(fulfill(fixture, item, 1)).isZero();
+            if (!refundFirst) {
+                reserve(fixture, item, AfterSaleType.REFUND_ONLY, AfterSaleStatus.REFUNDED, 2000);
+            }
+            assertThat(fulfill(fixture, item, 1)).isEqualTo(OrderErrorCode.SHIPMENT_QUANTITY_EXCEEDED.code());
+            assertThat(shipped(fixture)).containsExactlyEntriesOf(Map.of(item, 1));
+            assertPartial(fixture);
+        }
+    }
+
+    @Test
+    void refundOfFreeLineLeavesOtherLineShippableAndMixedPackageAtomic() throws Exception {
+        var fixture = fixture(OrderFulfillmentType.EXPRESS, 1);
+        long item = fixture.order().itemId();
+        long free = addFreeItem(fixture);
+        reserve(fixture, free, AfterSaleType.REFUND_ONLY, AfterSaleStatus.REFUNDED, 0);
+        String mixed = """
+                {"itemOrderId":"%d","quantity":1},{"itemOrderId":"%d","quantity":1}
+                """.formatted(item, free);
+        assertThat(ship(fixture, mixed)).isEqualTo(OrderErrorCode.SHIPMENT_QUANTITY_EXCEEDED.code());
+        assertNoFulfillment(fixture);
+        assertThat(fulfill(fixture, item, 1)).isZero();
+        assertThat(shipped(fixture)).containsExactlyEntriesOf(Map.of(item, 1));
+        assertPartial(fixture);
+    }
+
+    @Test
+    void rejectedReturnDoesNotDoubleCountAndCancelledReservationReleasesShipment() throws Exception {
+        var fixture = fixture(OrderFulfillmentType.EXPRESS, 2);
+        long item = fixture.order().itemId();
+        assertThat(fulfill(fixture, item, 1)).isZero();
+        long returned = reserve(fixture, item, AfterSaleType.RETURN_REFUND, AfterSaleStatus.PENDING_REVIEW, 2000);
+        release(fixture, returned, AfterSaleStatus.REJECTED);
+        long pending = reserve(fixture, item, AfterSaleType.REFUND_ONLY, AfterSaleStatus.REFUNDING, 2000);
+        assertThat(fulfill(fixture, item, 1)).isEqualTo(OrderErrorCode.SHIPMENT_QUANTITY_EXCEEDED.code());
+        release(fixture, pending, AfterSaleStatus.CANCELLED);
+        assertThat(fulfill(fixture, item, 1)).isZero();
+        assertThat(shipped(fixture)).containsExactlyEntriesOf(Map.of(item, 2));
+    }
+
+    @Test
+    void inconsistentShipmentHistoryFailsBeforeCreatingPackage() throws Exception {
+        var fixture = fixture(OrderFulfillmentType.EXPRESS, 2);
+        long item = fixture.order().itemId();
+        reserve(fixture, item, AfterSaleType.RETURN_REFUND, AfterSaleStatus.PENDING_REVIEW, 2000);
+        assertThat(fulfill(fixture, item, 1)).isEqualTo(OrderErrorCode.ORDER_STATUS_CONFLICT.code());
+        assertNoFulfillment(fixture);
+    }
+
+    @Test
+    void detectsOverlappingRefundAndShipmentEvenWhenOrderRemainsPaid() {
+        var fixture = fixture(OrderFulfillmentType.EXPRESS, 2);
+        long item = fixture.order().itemId();
+        assertThat(fulfill(fixture, item, 1)).isZero();
+        reserve(fixture, item, AfterSaleType.REFUND_ONLY, AfterSaleStatus.REFUNDED, 2000);
+        reserve(fixture, item, AfterSaleType.REFUND_ONLY, AfterSaleStatus.REFUNDING, 2000);
+        assertThat(fulfill(fixture, item, 1)).isEqualTo(OrderErrorCode.ORDER_STATUS_CONFLICT.code());
+        assertThat(shipped(fixture)).containsExactlyEntriesOf(Map.of(item, 1));
+        assertPartial(fixture);
+    }
+
+    @Test
+    void pickupRejectsPartialRefundAndFullyRefundedFreeLineWithoutConsumingCode() throws Exception {
+        for (boolean freeLine : List.of(false, true)) {
+            var fixture = fixture(OrderFulfillmentType.PICKUP, 2);
+            long item = freeLine ? addFreeItem(fixture) : fixture.order().itemId();
+            reserve(fixture, item, AfterSaleType.REFUND_ONLY, AfterSaleStatus.REFUNDED, freeLine ? 0 : 2000);
+            assertThat(fulfill(fixture, item, 1)).isEqualTo(OrderErrorCode.ORDER_NOT_VERIFIABLE.code());
+            assertNoFulfillment(fixture);
+        }
+    }
+
+    @Test
+    void pickupCanRetryAfterCancellationAndChecksScopeBeforeHistory() throws Exception {
+        var fixture = fixture(OrderFulfillmentType.PICKUP, 1);
+        long item = fixture.order().itemId();
+        long saleId = reserve(fixture, item, AfterSaleType.REFUND_ONLY, AfterSaleStatus.REFUNDING, 2000);
+        assertThat(verify(fixture, merchantToken(newMerchant()))).isEqualTo(FulfillmentErrorCode.PICKUP_CODE_NOT_FOUND.code());
+        String otherStore = staffToken(fixture.merchant(), "CLERK", newStore(fixture.merchant(), "别店"));
+        mvc.perform(post("/api/merchant/v1/pickups/verify").header("Authorization", otherStore)
+                        .header("Idempotency-Key", UUID.randomUUID().toString()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"code\":\"%s\"}".formatted(fixture.code())))
+                .andExpect(status().isForbidden());
+        assertThat(fulfill(fixture, item, 1)).isEqualTo(OrderErrorCode.ORDER_NOT_VERIFIABLE.code());
+        assertNoFulfillment(fixture);
+        release(fixture, saleId, AfterSaleStatus.CANCELLED);
+        assertThat(fulfill(fixture, item, 1)).isZero();
+        assertThat(fulfill(fixture, item, 1)).isEqualTo(FulfillmentErrorCode.PICKUP_CODE_ALREADY_USED.code());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"EXPRESS,true", "EXPRESS,false", "PICKUP,true", "PICKUP,false"})
+    void sameLastUnitCannotBeReservedAndFulfilled(OrderFulfillmentType type, boolean reservationFirst) throws Exception {
+        boolean express = type == OrderFulfillmentType.EXPRESS;
+        var fixture = fixture(type, express ? 2 : 1);
+        long item = fixture.order().itemId();
+        if (express) {
+            reserve(fixture, item, AfterSaleType.REFUND_ONLY, AfterSaleStatus.REFUNDED, 2000);
+        }
+        var pool = Executors.newSingleThreadExecutor();
+        var started = new CountDownLatch(1);
+        try {
+            Future<Integer> contender = transactions.execute(transaction -> {
+                if (reservationFirst) {
+                    assertThat(tryReservation(fixture)).isZero();
+                } else {
+                    assertThat(fulfill(fixture, item, 1)).isZero();
+                }
+                var waiting = pool.submit(() -> {
+                    started.countDown();
+                    return reservationFirst ? fulfill(fixture, item, 1) : tryReservation(fixture);
+                });
+                try {
+                    assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
+                    assertThatThrownBy(() -> waiting.get(250, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new AssertionError(interrupted);
+                }
+                return waiting;
+            });
+            int expected = type == OrderFulfillmentType.EXPRESS
+                    ? OrderErrorCode.SHIPMENT_QUANTITY_EXCEEDED.code() : OrderErrorCode.ORDER_NOT_VERIFIABLE.code();
+            assertThat(contender.get(15, TimeUnit.SECONDS)).isEqualTo(reservationFirst ? expected : -1);
+            assertThat(jdbc.sql("SELECT COUNT(*) FROM ord_after_sale WHERE shop_order_id = ? AND status = 'REFUNDING'")
+                    .param(fixture.order().shopId()).query(Integer.class).single()).isEqualTo(reservationFirst ? 1 : 0);
+            if (reservationFirst) {
+                assertNoFulfillment(fixture);
+            } else if (type == OrderFulfillmentType.EXPRESS) {
+                assertThat(shipped(fixture)).containsExactlyEntriesOf(Map.of(item, 1));
+                assertPartial(fixture);
+            } else {
+                assertThat(pickup(fixture).getStatus()).isEqualTo(PickupCodeStatus.USED);
+            }
+        } finally {
+            pool.shutdownNow();
+            assertThat(pool.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
+        }
+    }
+
+    private int tryReservation(GuardFixture fixture) {
+        return MerchantContext.callAs(fixture.merchant(), () -> transactions.execute(transaction -> {
+            long shopId = fixture.order().shopId();
+            var review = afterSales.lockAndReview(shopId, fixture.store(), fixture.customer());
+            var shop = orderMapper.selectShopOrderByIdForUpdate(shopId);
+            long item = fixture.order().itemId();
+            var progress = review.getItems().get(item);
+            int shipped = shipmentApi.sumShippedQtyByShopOrderId(shopId).getOrDefault(item, 0);
+            if (shop.getStatus() != OrderStatus.PAID
+                    || shipped + progress.getPendingQuantity() + progress.getRefundedQuantity() >= shop.getQuantity()) {
+                return -1;
+            }
+            reserve(fixture, fixture.order().itemId(), AfterSaleType.REFUND_ONLY, AfterSaleStatus.REFUNDING, 2000);
+            return 0;
+        }));
+    }
+
+    private GuardFixture fixture(OrderFulfillmentType type, int quantity) {
+        long merchant = newMerchant();
+        long store = newStore(merchant, "履约门店");
+        long customer = newCustomer("13855556666", "顾客");
+        boolean pickup = type == OrderFulfillmentType.PICKUP;
+        var order = createPaidOrder(merchant, store, pickup ? store : null, customer, type, quantity,
+                null, null, null, pickup ? null : "13944445555");
+        String code = null;
+        if (pickup) {
+            orderPaidFulfillmentService.handleOrderPaid(
+                    new OrderPaidEvent(merchant, order.payId(), order.payNo(), LocalDateTime.now(clock)));
+            code = MerchantContext.callAs(merchant,
+                    () -> pickupCodeApi.findByShopOrderId(order.shopId()).orElseThrow().getCode());
+        }
+        return new GuardFixture(merchant, store, customer, order, staffToken(merchant, "STORE_MANAGER", store), code);
+    }
+
+    private long addFreeItem(GuardFixture fixture) {
+        return MerchantContext.callAs(fixture.merchant(), () -> transactions.execute(transaction -> {
+            var order = fixture.order();
+            Order extra = orderMapper.selectItemOrderById(order.itemId(), fixture.store());
+            extra.setId(idGenerator.nextId());
+            extra.setOrderNo(orderNoGenerator.next());
+            extra.setSkuId(SEQ.incrementAndGet());
+            extra.setQuantity(1);
+            extra.setGoodsAmount(2000L);
+            extra.setPromotionAmount(2000L);
+            extra.setPayAmount(0L);
+            assertThat(orderMapper.insertItemOrder(extra)).isOne();
+            assertThat(jdbc.sql("""
+                    UPDATE ord_order SET quantity = quantity + 1, goods_amount = goods_amount + 2000,
+                    promotion_amount = promotion_amount + 2000 WHERE id IN (?, ?)
+                    """).params(order.shopId(), order.payId()).update()).isEqualTo(2);
+            return extra.getId();
+        }));
+    }
+
+    private long reserve(GuardFixture fixture, long item, AfterSaleType type, AfterSaleStatus status, long amount) {
+        return MerchantContext.callAs(fixture.merchant(), () -> transactions.execute(transaction -> {
+            long shop = fixture.order().shopId();
+            afterSales.lockAndReview(shop, fixture.store(), fixture.customer());
+            AfterSale sale = new AfterSale();
+            sale.setId(idGenerator.nextId());
+            sale.setShopOrderId(shop);
+            sale.setLocationId(fixture.store());
+            sale.setAfterSaleNo(orderNoGenerator.next());
+            sale.setType(type);
+            sale.setStatus(status);
+            sale.setReason("测试售后");
+            sale.setRefundAmount(amount);
+            sale.setRefundPoints(0);
+            sale.setCreatedAt(LocalDateTime.now(clock));
+            assertThat(sales.insertForShop(sale, fixture.customer())).isOne();
+            AfterSaleItem line = new AfterSaleItem();
+            line.setId(idGenerator.nextId());
+            line.setAfterSaleId(sale.getId());
+            line.setItemOrderId(item);
+            line.setQuantity(1);
+            line.setRefundAmount(amount);
+            line.setRefundPoints(0);
+            line.setCreatedAt(sale.getCreatedAt());
+            assertThat(lines.insertForShop(line, shop, fixture.store())).isOne();
+            afterSales.synchronize(shop, fixture.store(), fixture.customer());
+            return sale.getId();
+        }));
+    }
+
+    private void release(GuardFixture fixture, long sale, AfterSaleStatus status) {
+        MerchantContext.runAs(fixture.merchant(), () -> transactions.executeWithoutResult(transaction -> {
+            long shop = fixture.order().shopId();
+            afterSales.lockAndReview(shop, fixture.store(), fixture.customer());
+            assertThat(jdbc.sql("UPDATE ord_after_sale SET status = ? WHERE id = ?")
+                    .params(status.name(), sale).update()).isOne();
+            afterSales.synchronize(shop, fixture.store(), fixture.customer());
+        }));
+    }
+
+    private int fulfill(GuardFixture fixture, long item, int quantity) {
+        try {
+            return fixture.code() == null
+                    ? ship(fixture, "{\"itemOrderId\":\"%d\",\"quantity\":%d}".formatted(item, quantity))
+                    : verify(fixture, fixture.token());
+        } catch (Exception failure) {
+            throw new AssertionError(failure);
+        }
+    }
+
+    private int ship(GuardFixture fixture, String items) throws Exception {
+        String body = """
+                {"companyCode":"SF","waybillNo":"SF%d","items":[%s]}
+                """.formatted(SEQ.incrementAndGet(), items);
+        var result = mvc.perform(post("/api/merchant/v1/orders/{shopOrderId}/shipments", fixture.order().shopId())
+                        .header("Authorization", fixture.token()).header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andReturn();
+        return json.readTree(result.getResponse().getContentAsString()).get("code").asInt();
+    }
+
+    private int verify(GuardFixture fixture, String token) throws Exception {
+        var result = mvc.perform(post("/api/merchant/v1/pickups/verify")
+                        .header("Authorization", token).header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"%s\"}".formatted(fixture.code())))
+                .andExpect(status().isOk()).andReturn();
+        return json.readTree(result.getResponse().getContentAsString()).get("code").asInt();
+    }
+
+    private Map<Long, Integer> shipped(GuardFixture fixture) {
+        return MerchantContext.callAs(fixture.merchant(),
+                () -> shipmentApi.sumShippedQtyByShopOrderId(fixture.order().shopId()));
+    }
+
+    private PickupCodeDTO pickup(GuardFixture fixture) {
+        return MerchantContext.callAs(fixture.merchant(),
+                () -> pickupCodeApi.findByShopOrderId(fixture.order().shopId()).orElseThrow());
+    }
+
+    private void assertPartial(GuardFixture fixture) {
+        MerchantContext.runAs(fixture.merchant(), () -> {
+            Order shop = orderMapper.selectShopOrderByIdOnly(fixture.order().shopId());
+            assertThat(shop.getStatus()).isEqualTo(OrderStatus.PAID);
+            assertThat(shop.getStatusEx()).isEqualTo("PARTIAL_SHIPPED");
+            assertThat(shop.getExpiredAt()).isNull();
+            assertThat(orderMapper.selectPayOrderById(fixture.order().payId()).getStatus()).isEqualTo(OrderStatus.PAID);
+        });
+    }
+
+    private void assertNoFulfillment(GuardFixture fixture) {
+        if (fixture.code() != null) {
+            var code = pickup(fixture);
+            assertThat(code.getStatus()).isEqualTo(PickupCodeStatus.UNUSED);
+            assertThat(code.getVerifiedAt()).isNull();
+            assertThat(code.getVerifiedBy()).isNull();
+        }
+        assertThat(shipped(fixture)).isEmpty();
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM ful_shipment WHERE shop_order_id = ?")
+                .param(fixture.order().shopId()).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM ord_order_operate_log WHERE merchant_id = ?")
+                .param(fixture.merchant()).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("""
+                SELECT COUNT(*) FROM sys_mq_outbox WHERE merchant_id = ?
+                AND (topic = ? OR msg_key LIKE 'pickup-verified:%' OR msg_key LIKE 'express-shipped:%')
+                """).params(fixture.merchant(), ShipmentCreatedEvent.TOPIC).query(Integer.class).single()).isZero();
+        assertThat(jdbc.sql("SELECT status FROM ord_order WHERE merchant_id = ?")
+                .param(fixture.merchant()).query(String.class).list()).hasSizeGreaterThanOrEqualTo(3).containsOnly("PAID");
+    }
+
+    private record GuardFixture(long merchant, long store, long customer, PaidOrderFixture order,
+                                String token, String code) {
     }
 
     private final List<Long> createdMerchants = new CopyOnWriteArrayList<>();

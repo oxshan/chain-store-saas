@@ -1,6 +1,8 @@
 package com.chainstore.order.service.impl;
 
+import static com.chainstore.order.api.OrderErrorCode.ORDER_NOT_FOUND;
 import static com.chainstore.order.api.OrderErrorCode.ORDER_STATUS_CONFLICT;
+import static com.chainstore.order.api.dto.OrderStatus.CANCELED;
 import static com.chainstore.order.api.dto.OrderStatus.CREATED;
 import static com.chainstore.order.api.dto.OrderStatus.PAID;
 import static com.chainstore.order.enums.OrderLevel.ITEM;
@@ -18,21 +20,29 @@ import static org.mockito.Mockito.when;
 
 import com.chainstore.common.error.BizException;
 import com.chainstore.common.id.SnowflakeIdGenerator;
+import com.chainstore.common.security.LoginUser;
 import com.chainstore.common.tenant.MerchantContext;
 import com.chainstore.marketing.api.MemberCouponApi;
+import com.chainstore.order.api.dto.PayOrderStatusDTO;
 import com.chainstore.order.enums.OrderLevel;
 import com.chainstore.order.mapper.OrderMapper;
 import com.chainstore.order.mapper.OrderOperateLogMapper;
 import com.chainstore.order.model.Order;
 import com.chainstore.order.service.OrderOutboxService;
+import com.chainstore.store.api.StoreLocationApi;
+import com.chainstore.store.api.dto.LocationInfo;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import tools.jackson.databind.json.JsonMapper;
 
 class OrderPayApiImplTest {
@@ -43,7 +53,8 @@ class OrderPayApiImplTest {
     private final OrderOperateLogMapper logs = mock(OrderOperateLogMapper.class);
     private final MemberCouponApi coupons = mock(MemberCouponApi.class);
     private final OrderOutboxService outbox = mock(OrderOutboxService.class);
-    private final OrderPayApiImpl payment = new OrderPayApiImpl(orders, logs, coupons, outbox,
+    private final StoreLocationApi storeLocations = mock(StoreLocationApi.class);
+    private final OrderPayApiImpl payment = new OrderPayApiImpl(orders, logs, coupons, outbox, storeLocations,
             mock(SnowflakeIdGenerator.class), clock, JsonMapper.builder().build());
 
     private final Order pay = order(1, PAY);
@@ -103,6 +114,83 @@ class OrderPayApiImplTest {
         when(logs.insertPayLog(any())).thenReturn(payLogs);
         assertConflict(paidAt, "channel");
         verifyNoInteractions(coupons, outbox);
+    }
+
+    @Test
+    void getPayOrderStatusReturnsPickupFulfillmentSummaryForPaidOrder() {
+        pay.setMerchantId(9L);
+        pay.setOrderNo("202612161200000001");
+        pay.setStatus(PAID);
+        pay.setPayTime(paidAt);
+        shop.setOrderNo("202612161200000002");
+        shop.setFulfillmentType("PICKUP");
+        shop.setPickupLocationId(55L);
+        shop.setPickupDate(LocalDate.of(2026, 12, 17));
+        shop.setPickupSlotStart(LocalTime.of(10, 0));
+        shop.setPickupSlotEnd(LocalTime.of(11, 0));
+        when(orders.selectPayOrderById(1)).thenReturn(pay);
+        when(orders.selectShopOrdersByPayId(1)).thenReturn(List.of(shop));
+        when(storeLocations.findByIds(List.of(55L)))
+                .thenReturn(List.of(LocationInfo.builder().id(55L).name("徐汇门店").build()));
+
+        PayOrderStatusDTO dto = MerchantContext.callAs(9L, () -> payment.getPayOrderStatus(1));
+        assertThat(dto).isEqualTo(PayOrderStatusDTO.builder()
+                .payOrderId(1L)
+                .payOrderNo("202612161200000001")
+                .shopOrderId(2L)
+                .shopOrderNo("202612161200000002")
+                .merchantId(9L)
+                .customerId(7L)
+                .payAmount(100L)
+                .status(PAID)
+                .expiredAt(null)
+                .paidAt(paidAt)
+                .fulfillmentType("PICKUP")
+                .pickupLocationName("徐汇门店")
+                .pickupDate(LocalDate.of(2026, 12, 17))
+                .pickupSlotStart(LocalTime.of(10, 0))
+                .pickupSlotEnd(LocalTime.of(11, 0))
+                .expectedShipDate(null)
+                .build());
+    }
+
+    @Test
+    void getPayOrderStatusReturnsCanceledOrderWithExpectedShipDateAndRejectsOtherCustomer() {
+        pay.setMerchantId(9L);
+        pay.setOrderNo("202612161200000011");
+        pay.setStatus(CANCELED);
+        shop.setOrderNo("202612161200000012");
+        shop.setFulfillmentType("EXPRESS");
+        shop.setExpectedShipDate(LocalDate.of(2026, 12, 20));
+        when(orders.selectPayOrderById(1)).thenReturn(pay);
+        when(orders.selectShopOrdersByPayId(1)).thenReturn(List.of(shop));
+
+        try {
+            SecurityContextHolder.getContext().setAuthentication(
+                    UsernamePasswordAuthenticationToken.authenticated(LoginUser.customer(7L), null, List.of()));
+            PayOrderStatusDTO dto = MerchantContext.callAs(9L, () -> payment.getPayOrderStatus(1));
+            assertThat(dto.getStatus()).isEqualTo(CANCELED);
+            assertThat(dto.getFulfillmentType()).isEqualTo("EXPRESS");
+            assertThat(dto.getExpectedShipDate()).isEqualTo(LocalDate.of(2026, 12, 20));
+            assertThat(dto.getPickupLocationName()).isNull();
+            verifyNoInteractions(storeLocations);
+
+            SecurityContextHolder.getContext().setAuthentication(
+                    UsernamePasswordAuthenticationToken.authenticated(LoginUser.customer(99L), null, List.of()));
+            assertThatThrownBy(() -> MerchantContext.callAs(9L, () -> payment.getPayOrderStatus(1)))
+                    .isInstanceOfSatisfying(BizException.class,
+                            ex -> assertThat(ex.errorCode()).isEqualTo(ORDER_NOT_FOUND));
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void getPayOrderStatusThrowsNotFoundWhenMissing() {
+        when(orders.selectPayOrderById(999L)).thenReturn(null);
+        assertThatThrownBy(() -> MerchantContext.callAs(9L, () -> payment.getPayOrderStatus(999L)))
+                .isInstanceOfSatisfying(BizException.class,
+                        ex -> assertThat(ex.errorCode()).isEqualTo(ORDER_NOT_FOUND));
     }
 
     private void prepare() {

@@ -2,6 +2,8 @@ package com.chainstore.payment.internal.wechat;
 
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.ConstructorBinding;
+import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
  * 微信支付（服务商模式）配置。密钥和证书都没有默认值，从环境变量读取。
@@ -17,19 +19,34 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param platformCertificate 微信支付平台证书，验证应答和回调的签名
  * @param timeout             连接与读取超时，默认 10 秒
  * @param timestampTolerance  应答 / 回调时间戳允许的偏差，默认 5 分钟（官方建议值），超出视为重放
+ * @param notifyUrl           微信支付 / 退款异步回调地址，默认 {@value #DEFAULT_NOTIFY_URL}
+ * @param mockSubMerchant     是否启用微信支付模拟服务的子商户号分配与补登记，默认 {@code true}
  */
 @ConfigurationProperties("chainstore.payment.wechat")
 public record WechatPayProperties(String baseUrl, String spMchid, String spAppid, String apiV3Key, String merchantPrivateKey,
-        String merchantCertificate, String platformCertificate, Duration timeout, Duration timestampTolerance) {
+        String merchantCertificate, String platformCertificate, Duration timeout, Duration timestampTolerance,
+        String notifyUrl, @DefaultValue("true") boolean mockSubMerchant) {
 
+    public static final String DEFAULT_NOTIFY_URL = "http://localhost:8080/api/callback/v1/payments/wechat";
+
+    @ConstructorBinding
     public WechatPayProperties {
         timeout = timeout == null ? Duration.ofSeconds(10) : timeout;
         timestampTolerance = timestampTolerance == null ? Duration.ofMinutes(5) : timestampTolerance;
+        notifyUrl = notifyUrl == null || notifyUrl.isBlank() ? DEFAULT_NOTIFY_URL : notifyUrl;
+    }
+
+    /** 向后兼容的 9 参数构造器：默认回调地址与开启模拟子商户号模式。 */
+    public WechatPayProperties(String baseUrl, String spMchid, String spAppid, String apiV3Key, String merchantPrivateKey,
+            String merchantCertificate, String platformCertificate, Duration timeout, Duration timestampTolerance) {
+        this(baseUrl, spMchid, spAppid, apiV3Key, merchantPrivateKey, merchantCertificate, platformCertificate,
+                timeout, timestampTolerance, DEFAULT_NOTIFY_URL, true);
     }
 
     /** 不把密钥带进日志和异常信息。 */
     @Override
     public String toString() {
-        return "WechatPayProperties[baseUrl=" + baseUrl + ", spMchid=" + spMchid + ", spAppid=" + spAppid + "]";
+        return "WechatPayProperties[baseUrl=" + baseUrl + ", spMchid=" + spMchid + ", spAppid=" + spAppid
+                + ", notifyUrl=" + notifyUrl + ", mockSubMerchant=" + mockSubMerchant + "]";
     }
 }

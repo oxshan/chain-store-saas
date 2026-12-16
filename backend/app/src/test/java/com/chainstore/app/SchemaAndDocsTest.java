@@ -1,6 +1,7 @@
 package com.chainstore.app;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -10,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.JsonNode;
@@ -62,7 +64,107 @@ class SchemaAndDocsTest extends IntegrationTest {
                 "V202612161000__mall_create_home_config.sql",
                 "V202612161105__order_create_cart_item.sql",
                 "V202612161212__order_create_item_snapshot.sql",
-                "V202612161237__order_create_orders.sql");
+                "V202612161237__order_create_orders.sql",
+                "V202612162200__payment_create_tables.sql");
+    }
+
+    @Test
+    void paymentTablesMatchTheDataModel() {
+        assertThat(columns("pay_payment")).hasSize(19)
+                .containsEntry("id", "bigint")
+                .containsEntry("merchant_id", "bigint")
+                .containsEntry("pay_no", "char(20)")
+                .containsEntry("pay_order_id", "bigint")
+                .containsEntry("channel", "varchar(32)")
+                .containsEntry("sub_mchid", "varchar(32)")
+                .containsEntry("amount", "bigint")
+                .containsEntry("status", "varchar(32)")
+                .containsEntry("prepay_id", "varchar(64)")
+                .containsEntry("pay_url", "varchar(512)")
+                .containsEntry("channel_trade_no", "varchar(64)")
+                .containsEntry("expire_at", "datetime(3)")
+                .containsEntry("paid_at", "datetime(3)")
+                .containsEntry("success_order_id", "bigint")
+                .containsEntry("version", "int")
+                .containsEntry("created_at", "datetime(3)")
+                .containsEntry("updated_at", "datetime(3)")
+                .containsEntry("created_by", "bigint")
+                .containsEntry("updated_by", "bigint")
+                .doesNotContainKey("deleted");
+        assertThat(orderIndexes("pay_payment")).containsExactlyInAnyOrder(
+                "0:id", "0:pay_no", "0:merchant_id,success_order_id",
+                "1:merchant_id,pay_order_id", "1:status,created_at");
+
+        assertThat(columns("pay_refund")).hasSize(15)
+                .containsEntry("id", "bigint")
+                .containsEntry("merchant_id", "bigint")
+                .containsEntry("refund_no", "char(20)")
+                .containsEntry("payment_id", "bigint")
+                .containsEntry("after_sale_id", "bigint")
+                .containsEntry("amount", "bigint")
+                .containsEntry("status", "varchar(32)")
+                .containsEntry("channel_refund_no", "varchar(64)")
+                .containsEntry("reason", "varchar(128)")
+                .containsEntry("refunded_at", "datetime(3)")
+                .containsEntry("version", "int")
+                .containsEntry("created_at", "datetime(3)")
+                .containsEntry("updated_at", "datetime(3)")
+                .containsEntry("created_by", "bigint")
+                .containsEntry("updated_by", "bigint")
+                .doesNotContainKey("deleted");
+        assertThat(orderIndexes("pay_refund")).containsExactlyInAnyOrder(
+                "0:id", "0:refund_no", "1:merchant_id,payment_id");
+
+        assertThat(columns("pay_notify_log")).containsOnlyKeys(
+                        "id", "channel", "notify_type", "notification_id", "biz_no",
+                        "raw_body", "signature_valid", "process_result", "error_msg", "created_at")
+                .containsEntry("id", "bigint")
+                .containsEntry("channel", "varchar(32)")
+                .containsEntry("notify_type", "varchar(16)")
+                .containsEntry("notification_id", "varchar(64)")
+                .containsEntry("biz_no", "varchar(64)")
+                .containsEntry("raw_body", "text")
+                .containsEntry("signature_valid", "tinyint(1)")
+                .containsEntry("process_result", "varchar(64)")
+                .containsEntry("error_msg", "varchar(255)")
+                .containsEntry("created_at", "datetime(3)")
+                .doesNotContainKey("merchant_id")
+                .doesNotContainKey("deleted");
+        assertThat(orderIndexes("pay_notify_log")).containsExactlyInAnyOrder(
+                "0:id", "1:biz_no", "1:notification_id");
+    }
+
+    @Test
+    void payPaymentAllowsMultipleCreatedAttemptsButRejectsSecondSuccess() {
+        long merchantId = 99120001L;
+        long payOrderId = 99120002L;
+        long firstId = 99120011L;
+        long secondId = 99120012L;
+        try {
+            String insertSql = """
+                    INSERT INTO pay_payment (id, merchant_id, pay_no, pay_order_id, channel, sub_mchid, amount, status,
+                        created_at, updated_at)
+                    VALUES (?, ?, ?, ?, 'WECHAT_MOCK', '1900000109', 100, ?, NOW(3), NOW(3))
+                    """;
+            jdbc.sql(insertSql).params(firstId, merchantId, "20261216220000000001", payOrderId, "CREATED").update();
+            jdbc.sql(insertSql).params(secondId, merchantId, "20261216220000000002", payOrderId, "CREATED").update();
+
+            List<Long> generatedBefore = jdbc.sql("SELECT success_order_id FROM pay_payment WHERE id IN (?, ?) ORDER BY id")
+                    .params(firstId, secondId).query(Long.class).list();
+            assertThat(generatedBefore).containsExactly(null, null);
+
+            jdbc.sql("UPDATE pay_payment SET status = 'SUCCESS', updated_at = NOW(3) WHERE id = ?")
+                    .param(firstId).update();
+            assertThat(jdbc.sql("SELECT success_order_id FROM pay_payment WHERE id = ?")
+                    .param(firstId).query(Long.class).single()).isEqualTo(payOrderId);
+
+            assertThatThrownBy(() -> jdbc.sql("UPDATE pay_payment SET status = 'SUCCESS', updated_at = NOW(3) WHERE id = ?")
+                    .param(secondId).update())
+                    .isInstanceOf(DuplicateKeyException.class)
+                    .hasMessageContaining("uk_pay_payment_single_success");
+        } finally {
+            jdbc.sql("DELETE FROM pay_payment WHERE id IN (?, ?)").params(firstId, secondId).update();
+        }
     }
 
     @Test
@@ -414,7 +516,7 @@ class SchemaAndDocsTest extends IntegrationTest {
                 + "FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name <> 'flyway_schema_history'")
                 .query().listOfRows();
 
-        assertThat(tables).hasSize(47).allSatisfy(row -> {
+        assertThat(tables).hasSize(50).allSatisfy(row -> {
             assertThat(row.get("e")).isEqualTo("InnoDB");
             assertThat(row.get("c")).isEqualTo("utf8mb4_0900_ai_ci");
         });

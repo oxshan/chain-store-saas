@@ -1,5 +1,6 @@
 package com.chainstore.order.api;
 
+import com.chainstore.order.api.dto.PayOrderStatusDTO;
 import com.chainstore.order.api.dto.PayOrderSummaryDTO;
 import java.time.LocalDateTime;
 
@@ -20,6 +21,15 @@ public interface OrderPayApi {
      *         {@link OrderErrorCode#ORDER_NOT_PAYABLE} 已到期或实付不为正
      */
     PayOrderSummaryDTO getPayOrderForPayment(long payOrderId);
+
+    /**
+     * 只读查询，无需事务。支持查询 CREATED / PAID / CANCELED 等全部状态的 PAY 级订单
+     * 及关联首张 SHOP 订单的履约摘要，供 C 端支付收银台与支付结果页展示。
+     * 若当前线程存在登录用户，必须为顾客且与订单顾客一致，否则按不存在处理。
+     *
+     * @throws com.chainstore.common.error.BizException {@link OrderErrorCode#ORDER_NOT_FOUND} 订单不可见
+     */
+    PayOrderStatusDTO getPayOrderStatus(long payOrderId);
 
     /**
      * 确认渠道支付成功。实现方法必须声明 {@code @Transactional(propagation = Propagation.MANDATORY)}，

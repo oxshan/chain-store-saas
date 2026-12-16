@@ -19,10 +19,15 @@
             <artifactId>common</artifactId>
         </dependency>
         <!-- 依赖其他业务模块时只能使用对方的 api 包（ArchUnit 强制，见 app 模块的 ModuleBoundaryTest） -->
-        <!-- platform.api：为新商户分配子商户号 -->
+        <!-- platform.api：为新商户分配与查询子商户号 -->
         <dependency>
             <groupId>com.chainstore</groupId>
             <artifactId>module-platform</artifactId>
+        </dependency>
+        <!-- order.api：发起支付与回调入账时读取和更新支付级订单 -->
+        <dependency>
+            <groupId>com.chainstore</groupId>
+            <artifactId>module-order</artifactId>
         </dependency>
 
         <dependency>

@@ -1,0 +1,63 @@
+CREATE TABLE pay_payment (
+    id                BIGINT       NOT NULL,
+    merchant_id       BIGINT       NOT NULL,
+    pay_no            CHAR(20)     NOT NULL,
+    pay_order_id      BIGINT       NOT NULL,
+    channel           VARCHAR(32)  NOT NULL,
+    sub_mchid         VARCHAR(32)  NOT NULL,
+    amount            BIGINT       NOT NULL,
+    status            VARCHAR(32)  NOT NULL,
+    prepay_id         VARCHAR(64)  NULL,
+    pay_url           VARCHAR(512) NULL,
+    channel_trade_no  VARCHAR(64)  NULL,
+    expire_at         DATETIME(3)  NULL,
+    paid_at           DATETIME(3)  NULL,
+    success_order_id  BIGINT       GENERATED ALWAYS AS (CASE WHEN status = 'SUCCESS' THEN pay_order_id ELSE NULL END) STORED,
+    version           INT          NOT NULL DEFAULT 0,
+    created_at        DATETIME(3)  NOT NULL,
+    updated_at        DATETIME(3)  NOT NULL,
+    created_by        BIGINT       NULL,
+    updated_by        BIGINT       NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_pay_payment_pay_no (pay_no),
+    UNIQUE KEY uk_pay_payment_single_success (merchant_id, success_order_id),
+    KEY idx_pay_payment_order (merchant_id, pay_order_id),
+    KEY idx_pay_payment_status_created (status, created_at)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = 'M7 支付单';
+
+CREATE TABLE pay_refund (
+    id                 BIGINT       NOT NULL,
+    merchant_id        BIGINT       NOT NULL,
+    refund_no          CHAR(20)     NOT NULL,
+    payment_id         BIGINT       NOT NULL,
+    after_sale_id      BIGINT       NULL,
+    amount             BIGINT       NOT NULL,
+    status             VARCHAR(32)  NOT NULL,
+    channel_refund_no  VARCHAR(64)  NULL,
+    reason             VARCHAR(128) NULL,
+    refunded_at        DATETIME(3)  NULL,
+    version            INT          NOT NULL DEFAULT 0,
+    created_at         DATETIME(3)  NOT NULL,
+    updated_at         DATETIME(3)  NOT NULL,
+    created_by         BIGINT       NULL,
+    updated_by         BIGINT       NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_pay_refund_refund_no (refund_no),
+    KEY idx_pay_refund_payment (merchant_id, payment_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = 'M7 退款单';
+
+CREATE TABLE pay_notify_log (
+    id               BIGINT       NOT NULL,
+    channel          VARCHAR(32)  NOT NULL,
+    notify_type      VARCHAR(16)  NOT NULL,
+    notification_id  VARCHAR(64)  NULL,
+    biz_no           VARCHAR(64)  NULL,
+    raw_body         TEXT         NOT NULL,
+    signature_valid  TINYINT(1)   NOT NULL,
+    process_result   VARCHAR(64)  NOT NULL,
+    error_msg        VARCHAR(255) NULL,
+    created_at       DATETIME(3)  NOT NULL,
+    PRIMARY KEY (id),
+    KEY idx_pay_notify_log_biz_no (biz_no),
+    KEY idx_pay_notify_log_notification_id (notification_id)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = 'M7 支付回调日志（平台级）';

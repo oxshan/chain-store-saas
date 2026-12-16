@@ -43,7 +43,13 @@ class ModuleBoundaryTest {
      */
     private static final Set<String> TENANT_IGNORE_WHITELIST = Set.of(
             // 登录时还没有商户上下文，按已验证身份的 account_id 列出该账号所属的全部商户（只读，F2 经架构师确认）
-            "com.chainstore.auth.mapper.MerchantStaffMapper#selectAllMerchantsOfAccount");
+            "com.chainstore.auth.mapper.MerchantStaffMapper#selectAllMerchantsOfAccount",
+            // 微信异步回调入口尚无商户上下文，按全局唯一 pay_no 只读反查 merchant_id 后立即切入 MerchantContext.callAs（F12）
+            "com.chainstore.payment.mapper.PayPaymentMapper#selectMerchantLookupByPayNo",
+            // 定时查单补偿扫描全平台超期 CREATED 支付单（只读），逐笔按 merchant_id 切入 MerchantContext.callAs（F12）
+            "com.chainstore.payment.mapper.PayPaymentMapper#selectCreatedForReconcile",
+            // 微信退款异步回调入口尚无商户上下文，按全局唯一 refund_no 只读反查 merchant_id 后立即切入 MerchantContext.callAs（F12）
+            "com.chainstore.payment.mapper.PayRefundMapper#selectMerchantLookupByRefundNo");
 
     @BeforeAll
     static void importClasses() {

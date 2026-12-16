@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.chainstore.payment.mapper.PayNotifyLogMapper">
+    <resultMap id="BaseResultMap" type="com.chainstore.payment.model.PayNotifyLog" autoMapping="true">
+        <id column="id" property="id"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        l.id, l.channel, l.notify_type, l.notification_id, l.biz_no, l.raw_body,
+        l.signature_valid, l.process_result, l.error_msg, l.cost_ms, l.created_at
+    </sql>
+</mapper>

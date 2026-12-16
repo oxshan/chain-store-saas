@@ -51,6 +51,15 @@
         LIMIT 1
     </select>
 
+    <update id="claimAfterSale">
+        UPDATE pay_refund
+        SET version = version + 1, updated_at = #{now}
+        WHERE id = #{id} AND version = #{version}
+          AND refund_type = 'AFTER_SALE' AND status = 'PROCESSING'
+          AND channel_refund_no IS NULL
+          AND (version = 0 OR updated_at &lt;= #{retryBefore})
+    </update>
+
     <update id="updateChannelRefundAccepted">
         UPDATE pay_refund
         SET channel_refund_no = #{channelRefundNo},
@@ -58,6 +67,7 @@
             updated_at = #{updatedAt}
         WHERE id = #{id}
           AND status = 'PROCESSING'
+          AND (refund_type != 'AFTER_SALE' OR channel_refund_no IS NULL)
     </update>
 
     <update id="updateRefundResultCas">

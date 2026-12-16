@@ -1,4 +1,4 @@
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { ApiError } from '@/api/http'
 import { createOrder } from '@/api/order'
 import { getToken } from '@/api/session'
@@ -71,14 +71,16 @@ export function useOrderSubmit(context: () => OrderContext | null, details: () =
   const phase = ref<'idle' | 'submitting' | 'unknown' | 'rejected' | 'created'>('idle')
   const error = ref('')
   const completed = shallowRef<OrderCreateResult | null>(null)
-  const result = computed(() => completed.value && context()?.shopCode === attempt?.shopCode ? completed.value : null)
   let attempt: { shopCode: string; key: string; body: string; expires: number } | undefined
+  const result = computed(() => completed.value && context()?.shopCode === attempt?.shopCode ? completed.value : null)
   const session = new AbortController()
-  watch(getToken, () => {
+  function invalidate() {
     session.abort()
     completed.value = null
     error.value = ''
-  }, { flush: 'sync' })
+  }
+  onScopeDispose(invalidate)
+  watch(getToken, invalidate, { flush: 'sync' })
 
   async function send(retry: boolean) {
     const current = context()

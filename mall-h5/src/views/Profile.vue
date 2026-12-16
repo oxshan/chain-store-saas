@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { showConfirmDialog, showSuccessToast, showToast } from 'vant'
+import { showConfirmDialog, showSuccessToast } from 'vant'
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { customerApi, type Customer } from '@/api/customer'
@@ -106,14 +106,10 @@ function toOrders(tab: MallOrderTab = 'ALL') {
 
 function handleOrderEntry(entry: { tab?: MallOrderTab }) {
   if (!entry.tab) {
-    comingSoon()
+    void router.push({ name: 'after-sale-list', params: { shopCode: props.shopCode } })
     return
   }
   toOrders(entry.tab)
-}
-
-function comingSoon() {
-  showToast('敬请期待')
 }
 
 function openEdit() {

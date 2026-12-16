@@ -54,6 +54,20 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/s/:shopCode/after-sales',
+      name: 'after-sale-list',
+      component: () => import('@/views/afterSale/AfterSaleList.vue'),
+      props: true,
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/s/:shopCode/after-sales/:id(\\d+)',
+      name: 'after-sale-detail',
+      component: () => import('@/views/afterSale/AfterSaleDetail.vue'),
+      props: true,
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/s/:shopCode/orders',
       name: 'order-list',
       component: () => import('@/views/order/OrderListPage.vue'),

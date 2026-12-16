@@ -15,7 +15,11 @@ public interface MemberMapper extends BaseMapper<Member> {
     /** 当前商户里这个顾客的会员；没有为 null。 */
     Member selectByCustomerId(@Param("customerId") long customerId);
 
-    /** 同上，当前读（FOR SHARE）：并发插入输了之后读胜出方已提交的行，不受调用方事务的旧快照影响。 */
+    Integer acquireEnrollmentLock(@Param("name") String name);
+
+    Integer releaseEnrollmentLock(@Param("name") String name);
+
+    /** 当前读（FOR SHARE）：读取实际入会记录，不受调用方事务的旧快照影响。 */
     Member selectByCustomerIdForShare(@Param("customerId") long customerId);
 
     /** 锁住会员行（事务内，FOR UPDATE）：同一会员的积分记账串行化。 */

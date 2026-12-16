@@ -29,6 +29,14 @@
         SELECT <include refid="Base_Column_List"/> FROM mbr_member WHERE customer_id = #{customerId}
     </select>
 
+    <select id="acquireEnrollmentLock" resultType="java.lang.Integer" useCache="false" flushCache="true">
+        SELECT GET_LOCK(#{name}, @@innodb_lock_wait_timeout)
+    </select>
+
+    <select id="releaseEnrollmentLock" resultType="java.lang.Integer" useCache="false" flushCache="true">
+        SELECT RELEASE_LOCK(#{name})
+    </select>
+
     <select id="selectByCustomerIdForShare" resultMap="BaseResultMap">
         SELECT <include refid="Base_Column_List"/> FROM mbr_member WHERE customer_id = #{customerId} FOR SHARE
     </select>

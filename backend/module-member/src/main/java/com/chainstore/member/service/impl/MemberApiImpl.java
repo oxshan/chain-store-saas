@@ -10,6 +10,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,13 +37,13 @@ public class MemberApiImpl implements MemberApi {
     }
 
     /**
-     * 先查后插，并发插入由唯一索引 uk_merchant_customer 兜底：输的一方捕获 {@link DuplicateKeyException}，
-     * 再用当前读（FOR SHARE）取胜出方已提交的行（在调用方事务里普通读可能读到旧快照）。
+     * 仅在缺失时用 MySQL 会话锁让同键至多有一个 INSERT 等待前一事务，避免其回滚后多个等待者互等插入意向锁。
+     * 语句结束即释放会话锁；唯一键和调用方事务决定最终入会记录。
      */
     @Override
     @Transactional
     public long ensureMember(long customerId) {
-        MerchantContext.require();
+        long merchantId = MerchantContext.require();
         Member existing = members.selectByCustomerId(customerId);
         if (existing != null) {
             return existing.getId();
@@ -55,6 +56,10 @@ public class MemberApiImpl implements MemberApi {
         member.setOrderCount(0);
         member.setJoinedAt(LocalDateTime.now(clock));
         member.setVersion(0);
+        String lockName = "mbr:enroll:" + merchantId + ":" + customerId;
+        if (!Integer.valueOf(1).equals(members.acquireEnrollmentLock(lockName))) {
+            throw new CannotAcquireLockException("获取入会锁失败");
+        }
         try {
             members.insert(member);
             return member.getId();
@@ -64,6 +69,8 @@ public class MemberApiImpl implements MemberApi {
                 throw e;
             }
             return winner.getId();
+        } finally {
+            members.releaseEnrollmentLock(lockName);
         }
     }
 

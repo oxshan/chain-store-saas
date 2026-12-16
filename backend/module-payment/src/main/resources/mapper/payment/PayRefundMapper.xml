@@ -18,6 +18,22 @@
         LIMIT 1
     </select>
 
+    <select id="lockByAfterSaleId" resultMap="BaseResultMap" flushCache="true">
+        SELECT <include refid="Base_Column_List"/>
+        FROM pay_refund r
+        WHERE r.after_sale_id = #{afterSaleId}
+        FOR UPDATE
+    </select>
+
+    <select id="lockPendingAfterSales" resultMap="BaseResultMap" flushCache="true">
+        SELECT <include refid="Base_Column_List"/>
+        FROM pay_refund r
+        WHERE r.payment_id = #{paymentId}
+          AND r.refund_type = 'AFTER_SALE'
+          AND r.status = 'PROCESSING'
+        FOR UPDATE
+    </select>
+
     <select id="selectAutoRefundByPaymentIdAndType" resultMap="BaseResultMap">
         SELECT <include refid="Base_Column_List"/>
         FROM pay_refund r

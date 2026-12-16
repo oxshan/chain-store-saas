@@ -197,6 +197,7 @@ async function mountConfirm(
   checkoutStore.current = { key: 'k1', checkout: order }
   app.mount(host)
 
+  let unmounted = false
   const instance: Mounted = {
     app, host, router, posts, previews, checkoutStore,
     buttonByText(text: string) {
@@ -205,6 +206,8 @@ async function mountConfirm(
       return found
     },
     unmount() {
+      if (unmounted) return
+      unmounted = true
       app.unmount()
       host.remove()
     },
@@ -226,6 +229,7 @@ beforeEach(() => {
 afterEach(() => {
   while (mountedApps.length) mountedApps.pop()!.unmount()
   clearToken()
+  vi.clearAllTimers()
   vi.useRealTimers()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()

@@ -46,6 +46,45 @@ class RefundQuotaIntegrationTest extends IntegrationTest {
     @Autowired PlatformTransactionManager transactions;
 
     @Test
+    void invalidOrUncertainNotificationsKeepRegisteredQuotaUntilConfirmed() {
+        long merchant = ids.nextId();
+        MerchantContext.runAs(merchant, () -> {
+            PayPayment paid = payment(ids.nextId(), PaymentStatus.SUCCESS, 80L, 100L);
+            String number = registration.register(paid.getPayOrderId(), ids.nextId(), 30L);
+            PayRefund pending = refunds.selectByRefundNo(number);
+            String sub = paid.getSubMchid();
+            String payNo = paid.getPayNo();
+            String other = payment(ids.nextId(), PaymentStatus.SUCCESS, 80L, 100L).getPayNo();
+            for (ChannelRefundStatus status : List.of(ChannelRefundStatus.SUCCESS, ChannelRefundStatus.CLOSED)) {
+                for (ChannelRefund invalid : List.of(
+                        new ChannelRefund("other", payNo, number, null, null, status, 30, 100, null),
+                        new ChannelRefund(sub, other, number, null, null, status, 30, 100, null),
+                        new ChannelRefund(sub, payNo, number + " ", null, null, status, 30, 100, null),
+                        new ChannelRefund(sub, payNo, number, null, null, status, 31, 100, null),
+                        new ChannelRefund(sub, payNo, number, null, null, status, 30, 80, null))) {
+                    assertThat(settlement.settleRefundNotification(merchant, invalid).getProcessResult())
+                            .isEqualTo("FAILED");
+                    assertThat(refunds.selectByRefundNo(number)).isEqualTo(pending);
+                    assertQuota(paid, 0, 30, 50);
+                }
+            }
+            MerchantContext.runAs(ids.nextId(), () -> {
+                ChannelRefund valid = new ChannelRefund(sub, payNo, number, null, null,
+                        ChannelRefundStatus.SUCCESS, 30, 100, null);
+                assertThat(settlement.settleRefundNotification(merchant, valid).getProcessResult()).isEqualTo("FAILED");
+                assertThat(notifyRefund(paid, pending, ChannelRefundStatus.SUCCESS)).isEqualTo("FAILED");
+            });
+            assertThat(notifyRefund(paid, pending, ChannelRefundStatus.ABNORMAL)).isEqualTo("DUPLICATE_IGNORED");
+            assertThat(notifyRefund(paid, pending, ChannelRefundStatus.PROCESSING)).isEqualTo("DUPLICATE_IGNORED");
+            assertThat(refunds.selectByRefundNo(number)).isEqualTo(pending);
+            assertQuota(paid, 0, 30, 50);
+            assertThat(notifyRefund(paid, pending, ChannelRefundStatus.SUCCESS)).isEqualTo("PROCESSED");
+            assertThat(notifyRefund(paid, pending, ChannelRefundStatus.CLOSED)).isEqualTo("DUPLICATE_IGNORED");
+            assertQuota(paid, 30, 0, 50);
+        });
+    }
+
+    @Test
     void registrationIsTenantScopedAndBoundToOneOrderAndAmount() {
         MerchantContext.runAs(ids.nextId(), () -> {
             long sale = ids.nextId();

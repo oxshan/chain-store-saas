@@ -77,6 +77,12 @@ class WechatNotificationTest {
     }
 
     @Test
+    void signedRefundForAnotherServiceProviderIsRejected() {
+        String foreign = REFUND.replace("1900000001", "1900000002");
+        assertInvalid(signed(envelope("REFUND.SUCCESS", "refund", foreign, API_V3_KEY), NOW.getEpochSecond()));
+    }
+
+    @Test
     void refundNotificationIsVerifiedAndDecrypted() {
         ChannelNotification notification = channel.parseNotification(
                 signed(envelope("REFUND.SUCCESS", "refund", REFUND, API_V3_KEY), NOW.getEpochSecond()));

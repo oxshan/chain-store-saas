@@ -55,6 +55,14 @@
         <foreach collection="ids" item="itemId" open="(" separator="," close=")">#{itemId}</foreach>
     </sql>
 
+    <select id="lockSelectedItems" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM ord_cart_item
+        <include refid="Customer_Items"/>
+        AND selected = 1
+        ORDER BY id FOR UPDATE
+    </select>
+
     <update id="selectItems">
         UPDATE ord_cart_item SET selected = #{selected}, updated_at = #{now}, updated_by = #{customerId}
         <include refid="Customer_Items"/>

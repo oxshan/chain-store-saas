@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- ful_logistics_company 为平台级字典表（在多租户忽略清单内） -->
+<mapper namespace="com.chainstore.fulfillment.mapper.LogisticsCompanyQueryMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.fulfillment.internal.logistics.LogisticsCompany">
+        <id column="id" property="id"/>
+        <result column="code" property="code"/>
+        <result column="name" property="name"/>
+        <result column="provider_code" property="providerCode"/>
+        <result column="sort" property="sort"/>
+        <result column="enabled" property="enabled"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, code, name, provider_code, sort, enabled, created_at, updated_at, created_by, updated_by
+    </sql>
+
+    <select id="selectEnabledByCode" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM ful_logistics_company
+        WHERE code = #{code}
+          AND enabled = 1
+    </select>
+
+    <select id="selectByCodes" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM ful_logistics_company
+        WHERE code IN
+        <foreach collection="codes" item="code" open="(" separator="," close=")">
+            #{code}
+        </foreach>
+    </select>
+</mapper>

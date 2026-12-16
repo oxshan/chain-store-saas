@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.chainstore.payment.mapper.PayPaymentMapper">
+    <resultMap id="BaseResultMap" type="com.chainstore.payment.model.PayPayment" autoMapping="true">
+        <id column="id" property="id"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        p.id, p.merchant_id, p.pay_no, p.pay_order_id, p.channel, p.scene, p.sub_mchid, p.payer_id,
+        p.amount, p.paid_amount, p.refunded_amount, p.status, p.prepay_id, p.pay_url, p.channel_trade_no,
+        p.expire_at, p.paid_at, p.close_reason, p.success_order_id, p.version,
+        p.created_at, p.updated_at, p.created_by, p.updated_by
+    </sql>
+
+    <select id="selectLatestByPayOrderId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM pay_payment p
+        WHERE p.pay_order_id = #{payOrderId}
+        ORDER BY p.created_at DESC, p.id DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectLatestCreatedByPayOrderId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM pay_payment p
+        WHERE p.pay_order_id = #{payOrderId}
+          AND p.status = 'CREATED'
+        ORDER BY p.created_at DESC, p.id DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectByPayNo" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM pay_payment p
+        WHERE p.pay_no = #{payNo}
+        LIMIT 1
+    </select>
+
+    <select id="selectSuccessByPayOrderId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM pay_payment p
+        WHERE p.pay_order_id = #{payOrderId}
+          AND p.status = 'SUCCESS'
+        LIMIT 1
+    </select>
+
+    <update id="updatePrepayResult">
+        UPDATE pay_payment
+        SET prepay_id = #{prepayId},
+            pay_url = #{payUrl},
+            updated_at = #{updatedAt}
+        WHERE id = #{id}
+          AND status = 'CREATED'
+    </update>
+
+    <update id="markSuccessCas">
+        UPDATE pay_payment
+        SET status = 'SUCCESS',
+            paid_amount = #{paidAmount},
+            channel_trade_no = #{channelTradeNo},
+            paid_at = #{paidAt},
+            version = version + 1,
+            updated_at = #{updatedAt}
+        WHERE merchant_id = #{merchantId}
+          AND id = #{id}
+          AND status = 'CREATED'
+          AND amount = #{expectedAmount}
+    </update>
+
+    <update id="markClosedFromCreated">
+        UPDATE pay_payment
+        SET status = 'CLOSED',
+            close_reason = #{closeReason},
+            paid_amount = COALESCE(#{paidAmount}, paid_amount),
+            channel_trade_no = COALESCE(#{channelTradeNo}, channel_trade_no),
+            paid_at = COALESCE(#{paidAt}, paid_at),
+            version = version + 1,
+            updated_at = #{updatedAt}
+        WHERE id = #{id}
+          AND status = 'CREATED'
+    </update>
+
+    <update id="addRefundedAmountCas">
+        UPDATE pay_payment
+        SET refunded_amount = refunded_amount + #{deltaAmount},
+            version = version + 1,
+            updated_at = #{updatedAt}
+        WHERE id = #{id}
+          AND version = #{expectedVersion}
+          AND refunded_amount + #{deltaAmount} &lt;= amount
+    </update>
+
+    <select id="selectMerchantLookupByPayNo" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM pay_payment p
+        WHERE p.pay_no = #{payNo}
+        LIMIT 1
+    </select>
+
+    <select id="selectCreatedForReconcile" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM pay_payment p
+        WHERE p.status = 'CREATED'
+          AND p.created_at &lt;= #{cutoff}
+        ORDER BY p.created_at ASC, p.id ASC
+        LIMIT #{limit}
+    </select>
+</mapper>

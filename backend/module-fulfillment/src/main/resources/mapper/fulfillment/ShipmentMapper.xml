@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 多租户插件为 ful_shipment 自动注入 merchant_id 条件 -->
+<mapper namespace="com.chainstore.fulfillment.mapper.ShipmentMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.fulfillment.model.Shipment">
+        <id column="id" property="id"/>
+        <result column="merchant_id" property="merchantId"/>
+        <result column="shop_order_id" property="shopOrderId"/>
+        <result column="shipment_type" property="shipmentType"/>
+        <result column="after_sale_id" property="afterSaleId"/>
+        <result column="package_seq" property="packageSeq"/>
+        <result column="company_code" property="companyCode"/>
+        <result column="waybill_no" property="waybillNo"/>
+        <result column="shipped_by" property="shippedBy"/>
+        <result column="shipped_at" property="shippedAt"/>
+        <result column="track_subscribed" property="trackSubscribed"/>
+        <result column="track_state" property="trackState"/>
+        <result column="track_state_name" property="trackStateName"/>
+        <result column="last_track_at" property="lastTrackAt"/>
+        <result column="signed_at" property="signedAt"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, merchant_id, shop_order_id, shipment_type, after_sale_id, package_seq,
+        company_code, waybill_no, shipped_by, shipped_at, track_subscribed,
+        track_state, track_state_name, last_track_at, signed_at,
+        created_at, updated_at, created_by, updated_by
+    </sql>
+
+    <select id="selectMaxPackageSeq" resultType="java.lang.Integer">
+        SELECT MAX(package_seq)
+        FROM ful_shipment
+        WHERE shop_order_id = #{shopOrderId}
+          AND shipment_type = #{shipmentType}
+    </select>
+
+    <select id="selectByShopOrderId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM ful_shipment
+        WHERE shop_order_id = #{shopOrderId}
+        ORDER BY package_seq ASC, id ASC
+    </select>
+</mapper>

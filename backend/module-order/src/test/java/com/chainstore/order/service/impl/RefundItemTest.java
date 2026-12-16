@@ -33,10 +33,42 @@ class RefundItemTest {
     void rejectsConcurrentClaimsAndInconsistentHistory() {
         RefundItem busy = new RefundItem(1L, 2L, ORIGINAL, NONE, FIRST);
         assertThatIllegalArgumentException().isThrownBy(() -> busy.allocate(1));
-        assertThatIllegalArgumentException().isThrownBy(() -> new RefundItem(1L, 2L, ORIGINAL, FIRST, FIRST));
+        RefundShare excess = new RefundShare(1, 68L, 3L, 2L, 1L, 5, 2L, 0);
+        assertThatIllegalArgumentException().isThrownBy(() -> new RefundItem(1L, 2L, ORIGINAL, FIRST, excess));
         assertThatIllegalArgumentException().isThrownBy(() -> new RefundItem(1L, 2L, ORIGINAL, ORIGINAL, FIRST));
         assertThatIllegalArgumentException().isThrownBy(() -> new RefundItem(1L, 2L, ORIGINAL, FIRST, NONE)
                 .allocate(Integer.MAX_VALUE));
+    }
+
+    @Test
+    void conservesEveryComponentForAllTwoCutPartitionsIncludingSubCentShares() {
+        RefundShare original = new RefundShare(9, 2L, 19L, 4L, 15L, 2, 6L, 1);
+        RefundShare empty = original.cumulative(0);
+        for (int first = 1; first < 8; first++) {
+            for (int second = first + 1; second < 9; second++) {
+                RefundShare start = new RefundItem(1L, 2L, original, empty, empty).allocate(first);
+                RefundShare middle = new RefundItem(1L, 2L, original, start, empty).allocate(second - first);
+                RefundShare end = new RefundItem(1L, 2L, original, original.cumulative(second), empty)
+                        .allocate(9 - second);
+                assertThat(start.payAmount() + middle.payAmount() + end.payAmount()).isEqualTo(2);
+                assertThat(start.fullReductionAmount() + middle.fullReductionAmount() + end.fullReductionAmount())
+                        .isEqualTo(4);
+                assertThat(start.couponAmount() + middle.couponAmount() + end.couponAmount()).isEqualTo(15);
+                assertThat(start.pointsUsed() + middle.pointsUsed() + end.pointsUsed()).isEqualTo(2);
+                assertThat(start.pointsAmount() + middle.pointsAmount() + end.pointsAmount()).isEqualTo(6);
+                assertThat(start.earnedPoints() + middle.earnedPoints() + end.earnedPoints()).isEqualTo(1);
+            }
+        }
+    }
+
+    @Test
+    void rejectsInvalidSnapshotsAndBalancesWithoutQuantities() {
+        assertThatIllegalArgumentException().isThrownBy(() -> new RefundShare(1, -1L, 0L, null, null, 0, 0L, null));
+        assertThatIllegalArgumentException().isThrownBy(() -> new RefundShare(1, 0L, 1L, 1L, 1L, 0, 0L, null));
+        assertThatIllegalArgumentException().isThrownBy(() -> new RefundShare(1, 0L, 1L, 1L, null, 0, 0L, null));
+        RefundShare orphan = new RefundShare(0, 1L, 0L, 0L, 0L, 0, 0L, 0);
+        assertThatIllegalArgumentException().isThrownBy(() -> new RefundItem(1L, 2L, ORIGINAL, NONE, orphan));
+        assertThatIllegalArgumentException().isThrownBy(() -> new RefundItem(1L, 2L, ORIGINAL, ORIGINAL.minus(orphan), NONE));
     }
 
     @Test

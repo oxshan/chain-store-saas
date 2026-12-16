@@ -29,6 +29,10 @@ record RefundShare(int quantity, Long payAmount, Long promotionAmount, Long full
     }
 
     RefundShare minus(RefundShare previous) {
+        if ((fullReductionAmount == null) != (previous.fullReductionAmount == null)
+                || (earnedPoints == null) != (previous.earnedPoints == null)) {
+            throw new IllegalArgumentException("退款历史的优惠或赠分分项与快照不一致");
+        }
         return new RefundShare(quantity - previous.quantity, payAmount - previous.payAmount,
                 promotionAmount - previous.promotionAmount,
                 fullReductionAmount == null ? null : fullReductionAmount - previous.fullReductionAmount,

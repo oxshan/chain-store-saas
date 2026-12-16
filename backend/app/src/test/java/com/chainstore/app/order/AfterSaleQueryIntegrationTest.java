@@ -2,6 +2,7 @@ package com.chainstore.app.order;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -11,9 +12,8 @@ import com.chainstore.common.id.SnowflakeIdGenerator;
 import com.chainstore.common.security.LoginUser;
 import com.chainstore.common.tenant.MerchantContext;
 import com.chainstore.fulfillment.api.ShipmentApi;
-import com.chainstore.fulfillment.api.dto.CreateReturnShipmentCmd;
-import com.chainstore.fulfillment.api.dto.ShipmentItemCmd;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -21,7 +21,6 @@ import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.ResultActions;
-import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 @Timeout(60)
@@ -36,7 +35,6 @@ class AfterSaleQueryIntegrationTest extends IntegrationTest {
     @Autowired OrderNoGenerator numbers;
     @Autowired JsonMapper json;
     @Autowired ShipmentApi shipments;
-    @Autowired TransactionTemplate transactions;
 
     @AfterEach
     void cleanup() {
@@ -117,14 +115,21 @@ class AfterSaleQueryIntegrationTest extends IntegrationTest {
 
     @Test
     void readsOnlyMatchingStoredReturnTracesAndRejectsMismatches() throws Exception {
-        var sale = sale(location, customer, true, "PENDING_RECEIVE");
+        var sale = sale(location, customer, true, "PENDING_RETURN");
         String waybill = "SF" + sale.id();
-        var cmd = new CreateReturnShipmentCmd(sale.shop(), sale.id(), "SF", waybill, customer,
-                List.of(new ShipmentItemCmd(sale.item(), 1)));
+        String mall = "/api/mall/v1/" + shopCode(merchant) + "/after-sales/" + sale.id();
+        String buyer = customerToken(customer);
+        mvc.perform(post(mall + "/return-shipment").header("Authorization", buyer)
+                        .header("Idempotency-Key", UUID.randomUUID().toString()).contentType("application/json")
+                        .content("""
+                                {"companyCode":"sf","waybillNo":"%s"}
+                                """.formatted(waybill)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.code").value(0));
         var shipment = MerchantContext.callAs(merchant,
-                () -> transactions.execute(transaction -> shipments.createReturnShipment(cmd)));
-        jdbc.sql("UPDATE ord_after_sale SET return_company_code = 'SF', return_waybill_no = ? WHERE id = ?")
-                .params(waybill, sale.id()).update();
+                () -> shipments.findReturnShipment(sale.shop(), sale.id())).orElseThrow();
+        assertThat(shipment.getCompanyCode()).isEqualTo("SF");
+        assertThat(jdbc.sql("SELECT return_company_code FROM ord_after_sale WHERE id = ?")
+                .param(sale.id()).query(String.class).single()).isEqualTo("sf");
         jdbc.sql("""
                 INSERT INTO ful_shipment_trace
                     (id, merchant_id, shipment_id, trace_time, context, trace_hash, created_at, updated_at)
@@ -143,15 +148,26 @@ class AfterSaleQueryIntegrationTest extends IntegrationTest {
         read(MERCHANT + "/" + rejected, owner).andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.returnShipment").isEmpty())
                 .andExpect(jsonPath("$.data.allowedActions").isEmpty());
-        read(path, owner).andExpect(jsonPath("$.data.returnShipment.traces[0].context").value("寄回在途"))
+        read(path, owner).andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.returnShipment.traces[0].context").value("寄回在途"))
                 .andExpect(jsonPath("$.data.allowedActions[0]").value("CONFIRM_RECEIPT"));
-        read("/api/mall/v1/" + shopCode(merchant) + "/after-sales/" + sale.id(), customerToken(customer))
+        read(mall, buyer).andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.returnShipment.waybillNo").value(waybill))
+                .andExpect(jsonPath("$.data.returnShipment.traces[0].context").value("寄回在途"))
                 .andExpect(jsonPath("$.data.allowedActions").isEmpty());
         assertThat(messages()).isEqualTo(before);
         assertThat(jdbc.sql("SELECT status FROM ord_after_sale WHERE id = ?").param(sale.id())
                 .query(String.class).single()).isEqualTo("PENDING_RECEIVE");
+        jdbc.sql("UPDATE ord_after_sale SET return_company_code = 'OTHER' WHERE id = ?").param(sale.id()).update();
+        read(path, owner).andExpect(jsonPath("$.code").value(163003));
+        read(mall, buyer).andExpect(jsonPath("$.code").value(163003));
+        jdbc.sql("UPDATE ord_after_sale SET return_company_code = 'sf', return_waybill_no = ? WHERE id = ?")
+                .params("sf" + sale.id(), sale.id()).update();
+        read(path, owner).andExpect(jsonPath("$.code").value(163003));
+        read(mall, buyer).andExpect(jsonPath("$.code").value(163003));
+        jdbc.sql("UPDATE ord_after_sale SET return_waybill_no = ? WHERE id = ?").params(waybill, sale.id()).update();
         jdbc.sql("UPDATE ful_shipment SET after_sale_id = ? WHERE id = ?").params(ids.nextId(), shipment.getId()).update();
+        read(mall, buyer).andExpect(jsonPath("$.code").value(163003));
         read(path, owner).andExpect(jsonPath("$.code").value(163003))
                 .andExpect(jsonPath("$.data.returnShipment").doesNotExist());
     }
@@ -187,10 +203,16 @@ class AfterSaleQueryIntegrationTest extends IntegrationTest {
         jdbc.sql("""
                 INSERT INTO ord_order (id, merchant_id, order_no, level, parent_order_id, pay_order_id,
                     customer_id, member_id, location_id, quantity, goods_amount, promotion_amount, points_used,
-                    points_amount, freight_amount, pay_amount, status, visible, created_at, updated_at)
-                VALUES (?, ?, ?, 'SHOP', ?, ?, ?, 1, ?, 1, 105, 0, 5, 5, 20, 120, 'SHIPPED', ?, NOW(3), NOW(3)),
-                       (?, ?, ?, 'ITEM', ?, ?, ?, 1, ?, 1, 105, 0, 5, 5, NULL, 100, 'SHIPPED', NULL, NOW(3), NOW(3))
-                """).params(fixture.shop(), merchant, fixture.orderNo(), pay, pay, buyer, store, visible,
+                    points_amount, freight_amount, pay_amount, status, visible, reverse_status,
+                    refunded_quantity, refunded_amount, created_at, updated_at)
+                VALUES (?, ?, ?, 'PAY', NULL, NULL, ?, 1, NULL, 1, 105, 0, 5, 5, 20, 120,
+                        'SHIPPED', 1, NULL, NULL, NULL, NOW(3), NOW(3)),
+                       (?, ?, ?, 'SHOP', ?, ?, ?, 1, ?, 1, 105, 0, 5, 5, 20, 120,
+                        'SHIPPED', ?, 'IN_PROGRESS', NULL, NULL, NOW(3), NOW(3)),
+                       (?, ?, ?, 'ITEM', ?, ?, ?, 1, ?, 1, 105, 0, 5, 5, NULL, 100,
+                        'SHIPPED', NULL, 'IN_PROGRESS', 0, 0, NOW(3), NOW(3))
+                """).params(pay, merchant, numbers.next(), buyer,
+                fixture.shop(), merchant, fixture.orderNo(), pay, pay, buyer, store, visible,
                 fixture.item(), merchant, numbers.next(), fixture.shop(), pay, buyer, store).update();
         jdbc.sql("""
                 INSERT INTO ord_after_sale (id, merchant_id, after_sale_no, shop_order_id, location_id, type,

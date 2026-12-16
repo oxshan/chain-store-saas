@@ -53,7 +53,8 @@ final class AfterSaleQueryChecks {
                 && sale.getStatus() != AfterSaleStatus.PENDING_REVIEW && sale.getStatus() != AfterSaleStatus.PENDING_RETURN
                 && shipment.getShipmentType() == ShipmentType.RETURN && sale.getId().equals(shipment.getAfterSaleId())
                 && sale.getShopOrderId().equals(shipment.getShopOrderId())
-                && shipment.getCompanyCode() != null && shipment.getCompanyCode().equals(sale.getReturnCompanyCode())
+                && shipment.getCompanyCode() != null
+                && shipment.getCompanyCode().equalsIgnoreCase(sale.getReturnCompanyCode())
                 && shipment.getWaybillNo() != null && shipment.getWaybillNo().equals(sale.getReturnWaybillNo())
                 && shipment.getItems() != null);
         var quantities = new HashMap<Long, Integer>();
@@ -71,7 +72,7 @@ final class AfterSaleQueryChecks {
         require(trace != null && trace.getShipmentType() == ShipmentType.RETURN
                 && shipment.getId().equals(trace.getShipmentId())
                 && shipment.getShopOrderId().equals(trace.getShopOrderId())
-                && shipment.getCompanyCode().equals(trace.getCompanyCode())
+                && shipment.getCompanyCode().equalsIgnoreCase(trace.getCompanyCode())
                 && shipment.getWaybillNo().equals(trace.getWaybillNo()));
     }
 

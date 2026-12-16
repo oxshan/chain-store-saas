@@ -86,6 +86,10 @@ class AfterSaleQueryChecksTest {
                 .companyCode("SF").waybillNo("B").shopOrderId(2L).build();
         conflict(() -> AfterSaleQueryChecks.trace(shipment, trace));
         trace.setWaybillNo("A");
+        trace.setCompanyCode("OTHER");
+        conflict(() -> AfterSaleQueryChecks.trace(shipment, trace));
+        trace.setCompanyCode("sf");
+        AfterSaleQueryChecks.trace(shipment, trace);
         trace.setShipmentId(7L);
         conflict(() -> AfterSaleQueryChecks.trace(shipment, trace));
     }

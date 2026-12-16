@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.chainstore.order.mapper.OrderOperateLogMapper">
+    <resultMap id="BaseResultMap" type="com.chainstore.order.model.OrderOperateLog" autoMapping="true">
+        <id column="id" property="id"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        history.id, history.merchant_id, history.order_id, history.level, history.operate_type,
+        history.operator_type, history.operator_id, history.from_content, history.to_content,
+        history.remark, history.created_at, history.updated_at, history.created_by, history.updated_by
+    </sql>
+
+    <sql id="InsertLog">
+        INSERT INTO ord_order_operate_log
+            (id, order_id, level, operate_type, operator_type, operator_id, from_content, to_content,
+             remark, created_at, updated_at, created_by, updated_by)
+        SELECT #{log.id}, ord.id, ord.level, #{log.operateType}, #{log.operatorType}, #{log.operatorId},
+               #{log.fromContent}, #{log.toContent}, #{log.remark},
+               #{log.createdAt}, #{log.createdAt}, #{log.createdBy}, #{log.createdBy}
+        FROM ord_order ord
+        WHERE ord.id = #{log.orderId} AND ord.level = #{log.level}
+    </sql>
+
+    <insert id="insertPayLog">
+        <include refid="InsertLog"/> AND ord.level = 'PAY'
+    </insert>
+
+    <insert id="insertShopLog">
+        <include refid="InsertLog"/> AND ord.level = 'SHOP' AND ord.location_id = #{locationId}
+    </insert>
+
+    <insert id="insertItemLog">
+        <include refid="InsertLog"/> AND ord.level = 'ITEM' AND ord.location_id = #{locationId}
+    </insert>
+
+    <sql id="SelectLogs">
+        SELECT <include refid="Base_Column_List"/> FROM ord_order_operate_log history
+        JOIN ord_order ord ON ord.id = history.order_id AND ord.level = history.level
+        WHERE history.order_id = #{orderId}
+    </sql>
+
+    <select id="selectPayLogs" resultMap="BaseResultMap">
+        <include refid="SelectLogs"/> AND ord.level = 'PAY'
+        ORDER BY history.created_at, history.id
+    </select>
+
+    <select id="selectShopLogs" resultMap="BaseResultMap">
+        <include refid="SelectLogs"/> AND ord.level = 'SHOP' AND ord.location_id = #{locationId}
+        ORDER BY history.created_at, history.id
+    </select>
+
+    <select id="selectItemLogs" resultMap="BaseResultMap">
+        <include refid="SelectLogs"/> AND ord.level = 'ITEM' AND ord.location_id = #{locationId}
+        ORDER BY history.created_at, history.id
+    </select>
+</mapper>

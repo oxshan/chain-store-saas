@@ -66,7 +66,45 @@ class SchemaAndDocsTest extends IntegrationTest {
                 "V202612161212__order_create_item_snapshot.sql",
                 "V202612161237__order_create_orders.sql",
                 "V202612162200__payment_create_tables.sql",
-                "V202612170100__fulfillment_create_pickup_and_shipment.sql");
+                "V202612170100__fulfillment_create_pickup_and_shipment.sql",
+                "V202612170200__fulfillment_create_track_tables.sql");
+    }
+
+    @Test
+    void trackTablesMatchTheDataModel() {
+        assertThat(columns("ful_shipment_trace")).hasSize(12)
+                .containsEntry("id", "bigint")
+                .containsEntry("merchant_id", "bigint")
+                .containsEntry("shipment_id", "bigint")
+                .containsEntry("trace_time", "datetime(3)")
+                .containsEntry("context", "varchar(500)")
+                .containsEntry("state", "varchar(8)")
+                .containsEntry("area_name", "varchar(128)")
+                .containsEntry("trace_hash", "char(32)")
+                .containsEntry("created_at", "datetime(3)")
+                .containsEntry("updated_at", "datetime(3)")
+                .containsEntry("created_by", "bigint")
+                .containsEntry("updated_by", "bigint")
+                .doesNotContainKey("deleted");
+        assertThat(orderIndexes("ful_shipment_trace")).containsExactlyInAnyOrder(
+                "0:id",
+                "0:merchant_id,shipment_id,trace_hash",
+                "1:merchant_id,shipment_id,trace_time");
+
+        assertThat(columns("ful_track_notify_log")).hasSize(8)
+                .containsEntry("id", "bigint")
+                .containsEntry("provider", "varchar(32)")
+                .containsEntry("company_code", "varchar(32)")
+                .containsEntry("waybill_no", "varchar(64)")
+                .containsEntry("raw_body", "text")
+                .containsEntry("signature_valid", "tinyint(1)")
+                .containsEntry("process_result", "varchar(64)")
+                .containsEntry("created_at", "datetime(3)")
+                .doesNotContainKey("merchant_id")
+                .doesNotContainKey("deleted");
+        assertThat(orderIndexes("ful_track_notify_log")).containsExactlyInAnyOrder(
+                "0:id",
+                "1:company_code,waybill_no");
     }
 
     @Test
@@ -631,7 +669,7 @@ class SchemaAndDocsTest extends IntegrationTest {
                 + "FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name <> 'flyway_schema_history'")
                 .query().listOfRows();
 
-        assertThat(tables).hasSize(53).allSatisfy(row -> {
+        assertThat(tables).hasSize(55).allSatisfy(row -> {
             assertThat(row.get("e")).isEqualTo("InnoDB");
             assertThat(row.get("c")).isEqualTo("utf8mb4_0900_ai_ci");
         });

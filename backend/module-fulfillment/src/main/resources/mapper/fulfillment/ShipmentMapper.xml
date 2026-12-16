@@ -45,4 +45,37 @@
         WHERE shop_order_id = #{shopOrderId}
         ORDER BY package_seq ASC, id ASC
     </select>
+
+    <select id="selectByIdForUpdate" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM ful_shipment
+        WHERE id = #{id}
+        FOR UPDATE
+    </select>
+
+    <update id="markTrackSubscribed">
+        UPDATE ful_shipment
+        SET track_subscribed = 1,
+            updated_at = #{updatedAt}
+        WHERE id = #{id}
+          AND track_subscribed = 0
+    </update>
+
+    <update id="updateTrackStatus">
+        UPDATE ful_shipment
+        SET track_state = #{trackState},
+            track_state_name = #{trackStateName},
+            last_track_at = #{lastTrackAt},
+            signed_at = COALESCE(signed_at, #{signedAt}),
+            updated_at = #{updatedAt}
+        WHERE id = #{id}
+    </update>
+
+    <select id="selectByCompanyAndWaybillAcrossMerchants" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM ful_shipment
+        WHERE company_code = #{companyCode}
+          AND waybill_no = #{waybillNo}
+        ORDER BY id ASC
+    </select>
 </mapper>

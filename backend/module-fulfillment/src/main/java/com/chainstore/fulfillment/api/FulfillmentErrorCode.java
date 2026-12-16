@@ -25,7 +25,8 @@ public enum FulfillmentErrorCode implements ErrorCode {
 
     // 类别 3：资源不存在 / 状态冲突
     FREIGHT_TEMPLATE_NOT_FOUND(173001, "运费模板不存在"),
-    PICKUP_CODE_NOT_FOUND(173002, "核销码不存在");
+    PICKUP_CODE_NOT_FOUND(173002, "核销码不存在"),
+    SHIPMENT_NOT_FOUND(173003, "包裹不存在");
 
     private final int code;
     private final String msg;

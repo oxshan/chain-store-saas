@@ -9,6 +9,8 @@ import com.chainstore.common.mq.MqSender;
 import com.chainstore.common.notification.event.SmsNotificationEvent;
 import com.chainstore.common.tenant.MerchantContext;
 import com.chainstore.fulfillment.api.event.ShipmentCreatedEvent;
+import com.chainstore.fulfillment.api.event.ShipmentSignedEvent;
+import com.chainstore.fulfillment.mq.ShipmentCreatedConsumer;
 import com.chainstore.order.api.event.OrderPaidEvent;
 import com.chainstore.order.mq.OrderPaidConsumer;
 import java.io.IOException;
@@ -58,11 +60,13 @@ class RocketMqEndToEndTest extends IntegrationTest {
             "product-sync",
             OrderPaidEvent.TOPIC,
             ShipmentCreatedEvent.TOPIC,
+            ShipmentSignedEvent.TOPIC,
             SmsNotificationEvent.TOPIC);
     static final List<String> APP_GROUPS = List.of(
             "member-customer-logged-in-shop",
             "product-sync",
             OrderPaidConsumer.GROUP,
+            ShipmentCreatedConsumer.GROUP,
             SmsNotificationEvent.CONSUMER_GROUP);
 
     static final int PROXY_PORT = freePort();

@@ -50,8 +50,9 @@ export function groupSources(source: OrderSource, groups: PreviewGroup[]): Order
   const seen = new Set<number>()
   const restrictions = new Set<FulfillmentType>()
   const choices: OrderSource[] = []
-  for (const { itemIndexes, itemIds, fulfillmentType: restriction } of groups) {
-    if (!itemIndexes.length || restrictions.has(restriction) ||
+  for (const { itemIndexes, itemIds, fulfillmentType: restriction, selectedQty, selectedAmount } of groups) {
+    if (!Array.isArray(itemIndexes) || !Array.isArray(itemIds) || !itemIndexes.length || restrictions.has(restriction) ||
+      !Number.isSafeInteger(selectedQty) || selectedQty < 1 || !Number.isSafeInteger(selectedAmount) || selectedAmount < 0 ||
       !['EXPRESS_ONLY', 'PICKUP_ONLY', 'BOTH'].includes(restriction)) return []
     restrictions.add(restriction)
     for (const index of itemIndexes) {

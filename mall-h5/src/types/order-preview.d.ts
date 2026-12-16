@@ -46,6 +46,8 @@ export interface components {
             goodsAmount: number;
             fullReductionAmount: number;
             couponAmount: number;
+            /** @description 满减与优惠券抵扣合计（分） */
+            promotionAmount: number;
             pointsUsed: number;
             pointsAmount: number;
             freightAmount: number;
@@ -56,8 +58,14 @@ export interface components {
             fulfillmentType: "EXPRESS_ONLY" | "PICKUP_ONLY" | "BOTH";
             itemIds: string[];
             itemIndexes: number[];
+            selectedQty: number;
+            selectedAmount: number;
         };
         OrderPreview: {
+            storeId: string;
+            /** @enum {string} */
+            fulfillmentType: "EXPRESS" | "PICKUP";
+            fulfillmentConflict: boolean;
             items: {
                 itemIndex: number;
                 title?: string;
@@ -68,8 +76,8 @@ export interface components {
             }[];
             totals: components["schemas"]["PreviewAmounts"] | null;
             groups: components["schemas"]["PreviewGroup"][];
-            usableCoupons: components["schemas"]["PreviewCoupon"][];
-            unusableCoupons: components["schemas"]["PreviewCoupon"][];
+            availableCoupons: components["schemas"]["PreviewCoupon"][];
+            unavailableCoupons: components["schemas"]["PreviewCoupon"][];
             memberCouponId: string | null;
             usablePoints: number;
             maxPointsAmount: number;

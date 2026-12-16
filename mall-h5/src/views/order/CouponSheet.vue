@@ -10,8 +10,8 @@ const emit = defineEmits<{ confirm: [id?: string] }>()
 const unavailable = ref(false)
 const choice = ref(props.selected)
 const error = ref('')
-const selected = computed(() => props.quote.usableCoupons.find(coupon => coupon.memberCouponId === choice.value))
-const coupons = computed(() => unavailable.value ? props.quote.unusableCoupons : props.quote.usableCoupons)
+const selected = computed(() => props.quote.availableCoupons.find(coupon => coupon.memberCouponId === choice.value))
+const coupons = computed(() => unavailable.value ? props.quote.unavailableCoupons : props.quote.availableCoupons)
 
 function face(coupon: PreviewCoupon) {
   const { prefix, main, suffix } = formatCouponValue(coupon.type, coupon.discountAmount, coupon.discountRate)
@@ -30,8 +30,8 @@ function confirm() {
 <template>
   <h2>选择优惠券</h2>
   <nav>
-    <button :aria-pressed="!unavailable" @click="unavailable = false">可用优惠券 ({{ quote.usableCoupons.length }})</button>
-    <button :aria-pressed="unavailable" @click="unavailable = true">不可用优惠券 ({{ quote.unusableCoupons.length }})</button>
+    <button :aria-pressed="!unavailable" @click="unavailable = false">可用优惠券 ({{ quote.availableCoupons.length }})</button>
+    <button :aria-pressed="unavailable" @click="unavailable = true">不可用优惠券 ({{ quote.unavailableCoupons.length }})</button>
   </nav>
   <section>
     <button

@@ -56,26 +56,32 @@ components:
         unusableReason: { type: [string, 'null'] }
     PreviewAmounts:
       type: object
-      required: [goodsAmount, fullReductionAmount, couponAmount, pointsUsed, pointsAmount, freightAmount, payAmount]
+      required: [goodsAmount, fullReductionAmount, couponAmount, promotionAmount, pointsUsed, pointsAmount, freightAmount, payAmount]
       properties:
         goodsAmount: { type: integer }
         fullReductionAmount: { type: integer }
         couponAmount: { type: integer }
+        promotionAmount: { type: integer, description: 满减与优惠券抵扣合计（分） }
         pointsUsed: { type: integer }
         pointsAmount: { type: integer }
         freightAmount: { type: integer }
         payAmount: { type: integer }
     PreviewGroup:
       type: object
-      required: [fulfillmentType, itemIds, itemIndexes]
+      required: [fulfillmentType, itemIds, itemIndexes, selectedQty, selectedAmount]
       properties:
         fulfillmentType: { type: string, enum: [EXPRESS_ONLY, PICKUP_ONLY, BOTH] }
         itemIds: { type: array, items: { type: string } }
         itemIndexes: { type: array, items: { type: integer } }
+        selectedQty: { type: integer, minimum: 1 }
+        selectedAmount: { type: integer, minimum: 0 }
     OrderPreview:
       type: object
-      required: [items, totals, groups, usableCoupons, unusableCoupons, memberCouponId, usablePoints, maxPointsAmount, earliestPickupTime, expectedShipDate]
+      required: [storeId, fulfillmentType, fulfillmentConflict, items, totals, groups, availableCoupons, unavailableCoupons, memberCouponId, usablePoints, maxPointsAmount, earliestPickupTime, expectedShipDate]
       properties:
+        storeId: { type: string }
+        fulfillmentType: { type: string, enum: [EXPRESS, PICKUP] }
+        fulfillmentConflict: { type: boolean }
         items:
           type: array
           items:
@@ -90,8 +96,8 @@ components:
               amounts: { oneOf: [{ $ref: '#/components/schemas/PreviewAmounts' }, { type: 'null' }] }
         totals: { oneOf: [{ $ref: '#/components/schemas/PreviewAmounts' }, { type: 'null' }] }
         groups: { type: array, items: { $ref: '#/components/schemas/PreviewGroup' } }
-        usableCoupons: { type: array, items: { $ref: '#/components/schemas/PreviewCoupon' } }
-        unusableCoupons: { type: array, items: { $ref: '#/components/schemas/PreviewCoupon' } }
+        availableCoupons: { type: array, items: { $ref: '#/components/schemas/PreviewCoupon' } }
+        unavailableCoupons: { type: array, items: { $ref: '#/components/schemas/PreviewCoupon' } }
         memberCouponId: { type: [string, 'null'] }
         usablePoints: { type: integer }
         maxPointsAmount: { type: integer }

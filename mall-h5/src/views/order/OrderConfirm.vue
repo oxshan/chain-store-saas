@@ -56,7 +56,7 @@ const { preview, loading, error, retry, couponId, points } = useOrderPreview(() 
 const totals = computed(() => preview.value?.totals)
 const earliest = computed(() => preview.value?.earliestPickupTime)
 const earliestText = computed(() => earliest.value && shanghaiText(shanghaiTime(earliest.value)))
-const coupon = computed(() => preview.value?.usableCoupons.find(item => item.memberCouponId === couponId.value))
+const coupon = computed(() => preview.value?.availableCoupons.find(item => item.memberCouponId === couponId.value))
 
 watch([storeId, mode, source], () => { slot.value = null })
 watch(preview, value => {
@@ -163,7 +163,7 @@ function chooseSlot(value: PickupSlotItem) {
       <div class="row">商品总价 <b>{{ money(totals.goodsAmount) }}</b></div>
       <div class="row">满减活动 <b class="accent">-{{ money(totals.fullReductionAmount) }}</b></div>
       <button class="row" @click="sheet = 'coupons'">
-        <span>优惠券 <small>{{ coupon?.name ?? (couponId ? '已选券' : `${preview.usableCoupons.length} 张可用`) }}</small></span>
+        <span>优惠券 <small>{{ coupon?.name ?? (couponId ? '已选券' : `${preview.availableCoupons.length} 张可用`) }}</small></span>
         <b class="accent">-{{ money(totals.couponAmount) }} <van-icon name="arrow" /></b>
       </button>
       <div class="row">

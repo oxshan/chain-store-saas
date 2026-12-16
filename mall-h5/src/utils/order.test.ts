@@ -13,12 +13,13 @@ const direct: OrderSource = {
   items: ids.map(hqSkuId => ({ hqSkuId, qty: 2, options: [{ optionId: '8', value: '花朵' }] })),
 }
 const conflict: OrderPreview = {
+  storeId: '11', fulfillmentType: 'EXPRESS', fulfillmentConflict: true,
   items: [2, 0, 1].map(itemIndex => ({ itemIndex, amounts: null })),
   totals: null, memberCouponId: null, usablePoints: 0, maxPointsAmount: 0, earliestPickupTime: null,
-  expectedShipDate: null, usableCoupons: [], unusableCoupons: [],
+  expectedShipDate: null, availableCoupons: [], unavailableCoupons: [],
   groups: [
-    { fulfillmentType: 'PICKUP_ONLY', itemIndexes: [2, 0], itemIds: [ids[2], ids[0]] },
-    { fulfillmentType: 'EXPRESS_ONLY', itemIndexes: [1], itemIds: [ids[1]] },
+    { fulfillmentType: 'PICKUP_ONLY', itemIndexes: [2, 0], itemIds: [ids[2], ids[0]], selectedQty: 4, selectedAmount: 4500 },
+    { fulfillmentType: 'EXPRESS_ONLY', itemIndexes: [1], itemIds: [ids[1]], selectedQty: 2, selectedAmount: 3500 },
   ],
 }
 

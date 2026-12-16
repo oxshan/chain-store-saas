@@ -77,12 +77,15 @@ public class OrderQuoteServiceImpl implements OrderQuoteService {
             beforePoints = Math.addExact(beforePoints, line.payableBeforePoints());
         }
         Optional<Long> memberId = members.findMemberId(customerId);
-        long payable = beforePoints;
-        PointsQuoteDTO maximum = memberId.map(id -> points.quoteDeduction(id, payable, Integer.MAX_VALUE))
-                .orElseGet(() -> new PointsQuoteDTO(0, 0));
+        PointsQuoteDTO maximum = memberId.isPresent()
+                ? points.quoteDeduction(memberId.get(), beforePoints, Integer.MAX_VALUE) : new PointsQuoteDTO(0, 0);
         int requested = request.getRequestedPoints() == null ? 0 : request.getRequestedPoints();
-        PointsQuoteDTO applied = requested >= maximum.getUsablePoints() ? maximum
-                : points.quoteDeduction(memberId.orElseThrow(), payable, requested);
+        PointsQuoteDTO applied = maximum;
+        if (requested == 0) {
+            applied = new PointsQuoteDTO(0, 0);
+        } else if (requested < maximum.getUsablePoints()) {
+            applied = points.quoteDeduction(memberId.orElseThrow(), beforePoints, requested);
+        }
         boolean pickup = request.getFulfillmentType() == OrderFulfillmentType.PICKUP;
         long freightAmount = pickup ? 0 : freightAmount(request.getProvinceCode(), items);
         ShopQuote shop = new ShopQuote(lines, reductionAmount, couponAmount, applied.getUsablePoints(),

@@ -6,6 +6,7 @@ import com.chainstore.order.bo.CheckoutBO;
 import com.chainstore.order.bo.CheckoutItemBO;
 import com.chainstore.order.bo.OrderQuoteBO;
 import com.chainstore.order.dto.OrderAmountsRspDTO;
+import com.chainstore.order.dto.OrderPreviewCouponRspDTO;
 import com.chainstore.order.dto.OrderPreviewGroupRspDTO;
 import com.chainstore.order.dto.OrderPreviewItemRspDTO;
 import com.chainstore.order.dto.OrderPreviewReqDTO;
@@ -42,16 +43,27 @@ public final class OrderPreviewConvert {
                     .presaleLeadMinutes(sku.getPresaleLeadMinutes())
                     .amounts(conflict ? null : amounts(quote.getItems().get(index))).build());
         }
-        List<ApplicableCouponDTO> coupons = conflict ? List.of() : quote.getCoupons();
+        var coupons = conflict ? List.<OrderPreviewCouponRspDTO>of()
+                : quote.getCoupons().stream().map(OrderPreviewConvert::coupon).toList();
         return OrderPreviewRspDTO.builder().storeId(request.getStoreId()).fulfillmentType(request.getFulfillmentType())
                 .fulfillmentConflict(conflict).groups(conflict ? groups(items) : List.of()).items(items)
                 .totals(conflict ? null : amounts(quote.getTotals()))
-                .availableCoupons(coupons.stream().filter(ApplicableCouponDTO::isUsable).toList())
-                .unavailableCoupons(coupons.stream().filter(coupon -> !coupon.isUsable()).toList())
+                .availableCoupons(coupons.stream().filter(OrderPreviewCouponRspDTO::getUsable).toList())
+                .unavailableCoupons(coupons.stream().filter(coupon -> !coupon.getUsable()).toList())
                 .memberCouponId(conflict ? null : request.getMemberCouponId())
                 .usablePoints(conflict ? 0 : quote.getMaxPoints().getUsablePoints())
                 .maxPointsAmount(conflict ? 0L : quote.getMaxPoints().getDeductAmount())
                 .earliestPickupTime(checkout.getEarliestPickupTime()).expectedShipDate(checkout.getExpectedShipDate())
+                .build();
+    }
+
+    private static OrderPreviewCouponRspDTO coupon(ApplicableCouponDTO coupon) {
+        return OrderPreviewCouponRspDTO.builder().memberCouponId(coupon.getMemberCouponId())
+                .templateId(coupon.getTemplateId()).name(coupon.getName()).type(coupon.getType())
+                .thresholdAmount(coupon.getThresholdAmount()).discountAmount(coupon.getDiscountAmount())
+                .discountRate(coupon.getDiscountRate()).maxDiscountAmount(coupon.getMaxDiscountAmount())
+                .validStart(coupon.getValidStart()).validEnd(coupon.getValidEnd()).usable(coupon.isUsable())
+                .estimatedDiscountAmount(coupon.getEstimatedDiscountAmount()).unusableReason(coupon.getUnusableReason())
                 .build();
     }
 

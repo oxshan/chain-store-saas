@@ -103,8 +103,8 @@ public class OrderCheckoutServiceImpl implements OrderCheckoutService {
                 .map(OrderPreviewItemReqDTO::getHqSkuId).distinct().toList(), storeId);
         return rows.stream().map(row -> {
             SellableSku sku = requireSku(resolved, row.getHqSkuId(), row.getQty());
-            String normalized = CartOptionConvert.normalize(sku.getOptions(), row.getOptions());
-            return new CheckoutItemBO(null, sku, row.getQty(), CartOptionConvert.read(normalized));
+            return new CheckoutItemBO(null, sku, row.getQty(),
+                    CartOptionConvert.normalizeOptions(sku.getOptions(), row.getOptions()));
         }).toList();
     }
 

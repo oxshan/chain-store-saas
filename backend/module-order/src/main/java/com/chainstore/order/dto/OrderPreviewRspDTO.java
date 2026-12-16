@@ -1,6 +1,5 @@
 package com.chainstore.order.dto;
 
-import com.chainstore.marketing.api.dto.ApplicableCouponDTO;
 import com.chainstore.order.enums.OrderFulfillmentType;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
@@ -21,8 +20,8 @@ public class OrderPreviewRspDTO {
     private List<OrderPreviewItemRspDTO> items;
     @Schema(nullable = true)
     private OrderAmountsRspDTO totals;
-    private List<ApplicableCouponDTO> availableCoupons;
-    private List<ApplicableCouponDTO> unavailableCoupons;
+    private List<OrderPreviewCouponRspDTO> availableCoupons;
+    private List<OrderPreviewCouponRspDTO> unavailableCoupons;
     @Schema(type = "string", nullable = true)
     private Long memberCouponId;
     @Schema(description = "券后最多可用积分，本次实际使用见 totals.pointsUsed")

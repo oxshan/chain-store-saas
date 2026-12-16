@@ -4,10 +4,11 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -24,7 +25,7 @@ jobs:
       mall_h5: ${{ steps.filter.outputs.mall_h5 }}
       compose: ${{ steps.filter.outputs.compose }}
     steps:
-      - if: github.event_name == 'pull_request'
+      - if: github.event_name == 'pull_request' || github.event_name == 'push'
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
@@ -33,9 +34,13 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
+          BEFORE_SHA: ${{ github.event.before }}
+          AFTER_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          if [ "${EVENT_NAME}" != "pull_request" ]; then
+
+          run_all() {
+            local reason="$1"
             {
               echo "backend=true"
               echo "mock_services=true"
@@ -43,11 +48,21 @@ jobs:
               echo "mall_h5=true"
               echo "compose=true"
             } >> "$GITHUB_OUTPUT"
-            echo "Non-PR event (${EVENT_NAME}): running all checks."
+            echo "${reason}: running all checks."
             exit 0
+          }
+
+          if [ "${EVENT_NAME}" = "pull_request" ]; then
+            changed_files="$(git -c core.quotepath=false diff --name-only "origin/${BASE_REF}...HEAD")"
+          elif [ "${EVENT_NAME}" = "push" ]; then
+            if [ -z "${BEFORE_SHA:-}" ] || [[ "${BEFORE_SHA}" =~ ^0+$ ]] || ! git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+              run_all "Push event with unavailable before SHA (${BEFORE_SHA:-<empty>})"
+            fi
+            changed_files="$(git -c core.quotepath=false diff --name-only "${BEFORE_SHA}..${AFTER_SHA}")"
+          else
+            run_all "Non-PR/push event (${EVENT_NAME})"
           fi
 
-          changed_files="$(git -c core.quotepath=false diff --name-only "origin/${BASE_REF}...HEAD")"
           echo "Changed files:"
           echo "${changed_files}"
 
@@ -99,7 +114,7 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
-      # PR 跑编译 + 全量单元测试 + ArchUnit（不启 Docker 容器）；push 到 main 跑全量含所有集成测试
+      # PR 跑编译 + 全量单元测试 + ArchUnit（不启 Docker 容器）；push 到 main / 手动触发跑全量含所有集成测试
       - name: mvn test (unit + ArchUnit)
         if: needs.changes.outputs.backend == 'true' && github.event_name == 'pull_request'
         working-directory: backend

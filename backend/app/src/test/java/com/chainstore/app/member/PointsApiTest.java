@@ -33,7 +33,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** 会员模块对其他模块的契约：MemberApi.ensureMember、PointsApi 的记账幂等、并发与商户隔离（F8）。 */
+/** 会员模块对其他模块的契约：会员查询与入会、积分记账幂等、并发与商户隔离。 */
 class PointsApiTest extends IntegrationTest {
 
     private static final long A = 8101L;
@@ -147,6 +147,33 @@ class PointsApiTest extends IntegrationTest {
     }
 
     // ---------- 商户隔离 ----------
+
+    @Test
+    void findMemberIdNeverEnrollsCustomersOrCreatesSettings() {
+        long memberId = member(A, CUSTOMER);
+
+        assertThat(inTx(A, () -> memberApi.findMemberId(CUSTOMER))).contains(memberId);
+        assertThat(inTx(A, () -> memberApi.findMemberId(CUSTOMER + 1))).isEmpty();
+        assertThat(inTx(B, () -> memberApi.findMemberId(CUSTOMER))).isEmpty();
+
+        assertThat(jdbc.sql("SELECT id FROM mbr_member WHERE merchant_id IN (?, ?)").params(A, B)
+                .query(Long.class).list()).containsExactly(memberId);
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM mbr_points_ledger WHERE merchant_id IN (?, ?)").params(A, B)
+                .query(Long.class).single()).isZero();
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM plat_merchant_setting WHERE merchant_id IN (?, ?)").params(A, B)
+                .query(Long.class).single()).isZero();
+    }
+
+    @Test
+    void findMemberIdReturnsOnlyTheCurrentMerchantsIdForTheSameCustomer() {
+        long inA = member(A, CUSTOMER);
+        long inB = member(B, CUSTOMER);
+
+        assertThat(inB).isNotEqualTo(inA);
+        assertThat(inTx(A, () -> memberApi.findMemberId(CUSTOMER))).contains(inA);
+        assertThat(inTx(B, () -> memberApi.findMemberId(CUSTOMER))).contains(inB);
+        assertThatThrownBy(() -> memberApi.findMemberId(CUSTOMER)).isInstanceOf(MissingMerchantContextException.class);
+    }
 
     @Test
     void theSameCustomerHasSeparateMembersAndPointsInEachMerchant() {

@@ -21,8 +21,9 @@ export function listMallPickupSlots(
   shopCode: string,
   locationId: string,
   params?: PickupSlotQuery,
+  signal?: AbortSignal,
 ): Promise<PickupSlotItem[]> {
   return mallHttp(shopCode).get<PickupSlotItem[]>(`/locations/${encodeURIComponent(locationId)}/pickup-slots`, {
-    params,
+    params, signal, silent: !!signal,
   })
 }

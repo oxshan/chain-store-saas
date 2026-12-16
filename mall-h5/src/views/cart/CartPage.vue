@@ -1,5 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { showToast } from 'vant'
+import { useCheckoutStore } from '@/stores/useCheckoutStore'
+import { cartSource } from '@/utils/order'
 import ShopTabbar from '@/components/ShopTabbar.vue'
 import { useCart } from '@/composables/useCart'
 import { useCartStore } from '@/composables/useCartStore'
@@ -13,15 +17,22 @@ const { summary, storeId, name, failed, switchStore, reload } = useCartStore(() 
 const { cart, busy, error, pending, retry, dismiss, change } = useCart(() => props.shopCode, () => storeId.value)
 const managing = ref(false)
 const removal = ref<CartChange | null>(null)
-const selection = ref<CartSelection | null>(null)
+const router = useRouter()
+const checkout = useCheckoutStore()
 const locked = computed(() => busy.value || !!pending.value)
 const count = computed(() => cart.value?.validItems.length ?? 0)
 
 watch(cart, () => {
   removal.value = null
-  selection.value = null
   if (!count.value) managing.value = false
 }, { flush: 'sync' })
+
+function confirm(selection: CartSelection) {
+  if (!cart.value || !summary.value || selection.shopCode !== props.shopCode || selection.storeId !== storeId.value) return
+  const source = cartSource(selection, cart.value.validItems)
+  if (!source) return showToast('结算商品已变更，请刷新购物车')
+  void router.push(checkout.start({ shop: summary.value, storeId: selection.storeId, source }))
+}
 </script>
 
 <template>
@@ -104,17 +115,12 @@ watch(cart, () => {
     <CartCheckout
       v-if="cart" :cart="cart" :shop-code="shopCode" :locked="locked || !!error"
       @select-all="selected => change({ kind: 'selectAll', selected })"
-      @checkout="selection = $event"
+      @checkout="confirm"
     />
     <van-dialog
       :show="!!removal" show-cancel-button
       :message="removal?.kind === 'clearInvalid' ? '清空当前门店的失效商品？其他门店的购物车也会同步删除。' : '从所有门店共用的购物车中删除此商品？'"
       @confirm="removal && change(removal)" @update:show="removal = null"
-    />
-    <van-dialog
-      :show="!!selection" title="结算清单" confirm-button-text="返回购物车"
-      :message="`已选 ${selection?.itemIds.length ?? 0} 种商品，确认订单功能尚未开放。`"
-      @update:show="selection = null"
     />
     <ShopTabbar :shop-code="shopCode" active="cart" />
   </main>

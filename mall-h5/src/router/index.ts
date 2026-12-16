@@ -37,6 +37,13 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/s/:shopCode/orders/confirm',
+      name: 'order-confirm',
+      component: () => import('@/views/order/OrderPage.vue'),
+      props: true,
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/s/:shopCode/products/:id',
       name: 'product-detail',
       component: () => import('@/views/mall/ProductDetail.vue'),

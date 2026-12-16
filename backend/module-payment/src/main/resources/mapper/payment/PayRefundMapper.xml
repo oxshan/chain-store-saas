@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.chainstore.payment.mapper.PayRefundMapper">
+    <resultMap id="BaseResultMap" type="com.chainstore.payment.model.PayRefund" autoMapping="true">
+        <id column="id" property="id"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        r.id, r.merchant_id, r.refund_no, r.payment_id, r.pay_order_id, r.after_sale_id,
+        r.sub_mchid, r.refund_type, r.amount, r.status, r.channel_refund_no, r.reason,
+        r.refunded_at, r.version, r.created_at, r.updated_at, r.created_by, r.updated_by
+    </sql>
+
+    <select id="selectByRefundNo" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM pay_refund r
+        WHERE r.refund_no = #{refundNo}
+        LIMIT 1
+    </select>
+
+    <select id="selectAutoRefundByPaymentIdAndType" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM pay_refund r
+        WHERE r.payment_id = #{paymentId}
+          AND r.refund_type = #{refundType}
+          AND r.after_sale_id IS NULL
+        ORDER BY r.id ASC
+        LIMIT 1
+    </select>
+
+    <update id="updateChannelRefundAccepted">
+        UPDATE pay_refund
+        SET channel_refund_no = #{channelRefundNo},
+            version = version + 1,
+            updated_at = #{updatedAt}
+        WHERE id = #{id}
+          AND status = 'PROCESSING'
+    </update>
+
+    <update id="updateRefundResultCas">
+        UPDATE pay_refund
+        SET status = #{status},
+            channel_refund_no = COALESCE(#{channelRefundNo}, channel_refund_no),
+            refunded_at = COALESCE(#{refundedAt}, refunded_at),
+            version = version + 1,
+            updated_at = #{updatedAt}
+        WHERE id = #{id}
+          AND status = 'PROCESSING'
+    </update>
+
+    <select id="selectMerchantLookupByRefundNo" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM pay_refund r
+        WHERE r.refund_no = #{refundNo}
+        LIMIT 1
+    </select>
+</mapper>

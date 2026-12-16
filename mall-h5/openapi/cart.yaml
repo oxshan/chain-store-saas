@@ -1,0 +1,65 @@
+openapi: 3.1.0
+info: { title: Mall cart payloads, version: e565 }
+paths: {}
+components:
+  schemas:
+    CartAddition:
+      type: object
+      required: [hqSkuId, qty, options]
+      properties:
+        hqSkuId: { type: string }
+        qty: { type: integer, minimum: 1, maximum: 999 }
+        options:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            required: [optionId, value]
+            properties:
+              optionId: { type: string }
+              value: { type: string, minLength: 1, maxLength: 200 }
+    CartItem:
+      type: object
+      required: [id, hqProductId, hqSkuId, qty, selected, options, availableStock, title, specText, mainImageUrl, price, fulfillmentType, invalidReason]
+      properties:
+        id: { type: string }
+        hqProductId: { type: string }
+        hqSkuId: { type: string }
+        qty: { type: integer }
+        selected: { type: boolean }
+        options:
+          type: array
+          items:
+            type: object
+            required: [name, type, value]
+            properties:
+              name: { type: string }
+              type: { type: string, enum: [SELECT, TEXT] }
+              value: { type: string }
+        availableStock: { type: integer }
+        title: { type: [string, 'null'] }
+        specText: { type: [string, 'null'] }
+        mainImageUrl: { type: [string, 'null'] }
+        price: { type: [integer, 'null'] }
+        fulfillmentType: { enum: [EXPRESS_ONLY, PICKUP_ONLY, BOTH, null] }
+        invalidReason: { enum: [NOT_AVAILABLE, OFF_SHELF, OUT_OF_STOCK, OPTIONS_CHANGED, null] }
+    CartGroup:
+      type: object
+      required: [fulfillmentType, itemIds, selectedQty, selectedAmount]
+      properties:
+        fulfillmentType: { type: string, enum: [EXPRESS_ONLY, PICKUP_ONLY, BOTH] }
+        itemIds: { type: array, items: { type: string } }
+        selectedQty: { type: integer }
+        selectedAmount: { type: integer }
+    Cart:
+      type: object
+      required: [storeId, validItems, invalidItems, selectedQty, selectedAmount, allSelected, fulfillmentConflict, groups]
+      properties:
+        storeId: { type: string }
+        validItems: { type: array, items: { $ref: '#/components/schemas/CartItem' } }
+        invalidItems: { type: array, items: { $ref: '#/components/schemas/CartItem' } }
+        selectedQty: { type: integer }
+        selectedAmount: { type: integer }
+        allSelected: { type: boolean }
+        fulfillmentConflict: { type: boolean }
+        groups: { type: array, items: { $ref: '#/components/schemas/CartGroup' } }

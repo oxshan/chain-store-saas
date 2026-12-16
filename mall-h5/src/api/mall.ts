@@ -27,7 +27,7 @@ export interface ProductListParams {
 export function mallBrowseApi(shopCode: string) {
   const http = mallHttp(shopCode)
   return {
-    shopSummary: () => http.get<MallShopSummary>('/shop/summary'),
+    shopSummary: (signal?: AbortSignal) => http.get<MallShopSummary>('/shop/summary', { signal, silent: !!signal }),
     listStores: (params?: StoreListParams) => http.get<MallStore[]>('/stores', { params }),
     reverseLocation: (lat: number, lng: number) =>
       http.get<MallLocationHint>('/location/reverse', { params: { lat, lng }, silent: true }),
@@ -35,9 +35,11 @@ export function mallBrowseApi(shopCode: string) {
     home: (storeId?: string) => http.get<MallHome>('/home', { params: storeId ? { storeId } : undefined }),
     categories: () => http.get<MallCategory[]>('/catalog/categories'),
     listProducts: (params?: ProductListParams) => http.get<CursorPage<MallProductCard>>('/catalog/products', { params }),
-    productDetail: (hqProductId: string, storeId?: string) =>
+    productDetail: (hqProductId: string, storeId?: string, signal?: AbortSignal) =>
       http.get<MallProductDetail>(`/catalog/products/${encodeURIComponent(hqProductId)}`, {
         params: storeId ? { storeId } : undefined,
+        signal,
+        silent: !!signal,
       }),
   }
 }

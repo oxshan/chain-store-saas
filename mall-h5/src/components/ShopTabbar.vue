@@ -1,8 +1,6 @@
 <script setup lang="ts">
-import { showToast } from 'vant'
 import { useRouter } from 'vue-router'
 
-// 底部导航（原型 08 个人中心）。分类、购物车在后续功能实现，先占位。
 const props = defineProps<{ shopCode: string; active: 'home' | 'category' | 'cart' | 'me' }>()
 const router = useRouter()
 
@@ -14,8 +12,8 @@ function go(name: string) {
     void router.replace({ name: 'shop-home', params: { shopCode: props.shopCode }, query: { tab: 'catalog' } })
   } else if (name === 'me') {
     void router.replace({ name: 'profile', params: { shopCode: props.shopCode } })
-  } else {
-    showToast('敬请期待')
+  } else if (name === 'cart') {
+    void router.replace({ name: 'cart', params: { shopCode: props.shopCode } })
   }
 }
 </script>

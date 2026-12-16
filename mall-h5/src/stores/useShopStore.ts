@@ -19,8 +19,9 @@ export const useShopStore = defineStore('shop', () => {
 
   function selectedId(shopCode: string, query?: unknown): string | null {
     if (validStoreId(query)) return query
+    const current = getSelectedStore(shopCode)
     const id = getSelectedStoreId(shopCode)
-    return validStoreId(id) ? id : getSelectedStore(shopCode)?.id ?? null
+    return validStoreId(id) ? id : current?.id ?? null
   }
 
   function getSelectedStore(shopCode: string): MallStoreBrief | null {
@@ -42,8 +43,8 @@ export const useShopStore = defineStore('shop', () => {
   }
 
   function selectStore(shopCode: string, store: MallStoreBrief) {
-    storesByShop.value[shopCode] = store
     setSelectedStoreId(shopCode, store.id)
+    storesByShop.value[shopCode] = store
     try {
       localStorage.setItem(storageKey(shopCode), JSON.stringify(store))
     } catch {
@@ -52,8 +53,8 @@ export const useShopStore = defineStore('shop', () => {
   }
 
   function clearStore(shopCode: string) {
-    storesByShop.value[shopCode] = null
     setSelectedStoreId(shopCode, null)
+    storesByShop.value[shopCode] = null
     try {
       localStorage.removeItem(storageKey(shopCode))
     } catch {

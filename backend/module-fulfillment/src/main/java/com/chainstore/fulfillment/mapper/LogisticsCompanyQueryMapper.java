@@ -12,5 +12,9 @@ public interface LogisticsCompanyQueryMapper {
 
     LogisticsCompany selectEnabledByCode(@Param("code") String code);
 
+    LogisticsCompany selectByCode(@Param("code") String code);
+
     List<LogisticsCompany> selectByCodes(@Param("codes") Collection<String> codes);
+
+    List<LogisticsCompany> selectByProviderCode(@Param("providerCode") String providerCode);
 }

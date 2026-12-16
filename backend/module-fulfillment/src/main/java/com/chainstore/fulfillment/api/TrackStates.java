@@ -50,4 +50,48 @@ public final class TrackStates {
             default -> code;
         };
     }
+
+    /** 是否已签收（基础大类为 {@link #SIGNED}）。 */
+    public static boolean isSigned(String state) {
+        return SIGNED.equals(basicOf(state));
+    }
+
+    /** 是否异常状态（退签 / 拒签 4、退回 6）。 */
+    public static boolean isAbnormal(String state) {
+        String basic = basicOf(state);
+        return RETURN_SIGNED.equals(basic) || RETURNING.equals(basic);
+    }
+
+    /** 状态码对应的默认中文名称（物流服务未提供状态名时兜底）。 */
+    public static String defaultNameOf(String state) {
+        if (state == null) {
+            return null;
+        }
+        String code = state.trim();
+        return switch (code) {
+            case IN_TRANSIT -> "在途";
+            case "1001" -> "到达派件城市";
+            case "1002" -> "干线";
+            case "1003" -> "转递";
+            case COLLECTED -> "揽收";
+            case "101" -> "已下单";
+            case "102" -> "待揽收";
+            case "103" -> "已揽收";
+            case DIFFICULT, "201", "202", "203", "204", "205", "206", "207", "208", "209", "210" -> "疑难";
+            case SIGNED -> "签收";
+            case "301" -> "本人签收";
+            case "302" -> "派件异常后签收";
+            case "303" -> "代签";
+            case "304" -> "投柜或站签收";
+            case RETURN_SIGNED -> "退签";
+            case "401" -> "已销单";
+            case REJECTED -> "拒签";
+            case DELIVERING -> "派件";
+            case "501" -> "投柜或驿站";
+            case RETURNING -> "退回";
+            case TRANSFERRED -> "转投";
+            case CUSTOMS -> "清关";
+            default -> null;
+        };
+    }
 }

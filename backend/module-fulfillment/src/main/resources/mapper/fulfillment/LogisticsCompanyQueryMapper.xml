@@ -27,6 +27,12 @@
           AND enabled = 1
     </select>
 
+    <select id="selectByCode" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM ful_logistics_company
+        WHERE code = #{code}
+    </select>
+
     <select id="selectByCodes" resultMap="BaseResultMap">
         SELECT <include refid="Base_Column_List"/>
         FROM ful_logistics_company
@@ -34,5 +40,12 @@
         <foreach collection="codes" item="code" open="(" separator="," close=")">
             #{code}
         </foreach>
+    </select>
+
+    <select id="selectByProviderCode" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM ful_logistics_company
+        WHERE provider_code = #{providerCode}
+        ORDER BY sort ASC, id ASC
     </select>
 </mapper>

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 多租户插件为 ful_shipment_trace 自动注入 merchant_id 条件 -->
+<mapper namespace="com.chainstore.fulfillment.mapper.ShipmentTraceMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.fulfillment.model.ShipmentTrace">
+        <id column="id" property="id"/>
+        <result column="merchant_id" property="merchantId"/>
+        <result column="shipment_id" property="shipmentId"/>
+        <result column="trace_time" property="traceTime"/>
+        <result column="context" property="context"/>
+        <result column="state" property="state"/>
+        <result column="area_name" property="areaName"/>
+        <result column="trace_hash" property="traceHash"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, merchant_id, shipment_id, trace_time, context, state, area_name, trace_hash,
+        created_at, updated_at, created_by, updated_by
+    </sql>
+
+    <select id="selectByShipmentId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM ful_shipment_trace
+        WHERE shipment_id = #{shipmentId}
+        ORDER BY trace_time DESC, id DESC
+    </select>
+
+    <select id="selectExistingHashes" resultType="java.lang.String">
+        SELECT trace_hash
+        FROM ful_shipment_trace
+        WHERE shipment_id = #{shipmentId}
+          AND trace_hash IN
+        <foreach collection="hashes" item="hash" open="(" separator="," close=")">
+            #{hash}
+        </foreach>
+    </select>
+</mapper>

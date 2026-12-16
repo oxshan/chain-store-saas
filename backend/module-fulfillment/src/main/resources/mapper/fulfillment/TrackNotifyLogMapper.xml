@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- ful_track_notify_log 为平台级表（在多租户忽略清单内） -->
+<mapper namespace="com.chainstore.fulfillment.mapper.TrackNotifyLogMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.fulfillment.model.TrackNotifyLog">
+        <id column="id" property="id"/>
+        <result column="provider" property="provider"/>
+        <result column="company_code" property="companyCode"/>
+        <result column="waybill_no" property="waybillNo"/>
+        <result column="raw_body" property="rawBody"/>
+        <result column="signature_valid" property="signatureValid"/>
+        <result column="process_result" property="processResult"/>
+        <result column="created_at" property="createdAt"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, provider, company_code, waybill_no, raw_body, signature_valid, process_result, created_at
+    </sql>
+</mapper>

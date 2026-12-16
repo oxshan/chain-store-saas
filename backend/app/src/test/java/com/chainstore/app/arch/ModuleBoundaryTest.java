@@ -49,7 +49,9 @@ class ModuleBoundaryTest {
             // 定时查单补偿扫描全平台超期 CREATED 支付单（只读），逐笔按 merchant_id 切入 MerchantContext.callAs（F12）
             "com.chainstore.payment.mapper.PayPaymentMapper#selectCreatedForReconcile",
             // 微信退款异步回调入口尚无商户上下文，按全局唯一 refund_no 只读反查 merchant_id 后立即切入 MerchantContext.callAs（F12）
-            "com.chainstore.payment.mapper.PayRefundMapper#selectMerchantLookupByRefundNo");
+            "com.chainstore.payment.mapper.PayRefundMapper#selectMerchantLookupByRefundNo",
+            // 快递 100 异步回调入口尚无商户上下文，按 (company_code, waybill_no) 只读反查命中包裹后立即切入 MerchantContext.runAs（F16）
+            "com.chainstore.fulfillment.mapper.ShipmentMapper#selectByCompanyAndWaybillAcrossMerchants");
 
     @BeforeAll
     static void importClasses() {

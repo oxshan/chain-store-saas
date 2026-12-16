@@ -14,6 +14,7 @@ import com.chainstore.fulfillment.api.FreightApi;
 import com.chainstore.marketing.api.MarketingPricingApi;
 import com.chainstore.marketing.api.dto.ApplicableCouponDTO;
 import com.chainstore.marketing.api.dto.CouponQuoteDTO;
+import com.chainstore.marketing.api.dto.FullReductionHitDTO;
 import com.chainstore.marketing.api.dto.FullReductionQuoteDTO;
 import com.chainstore.marketing.api.dto.LineDiscountDTO;
 import com.chainstore.marketing.api.dto.PricingItemAfterFullReductionDTO;
@@ -51,7 +52,7 @@ class OrderQuoteServiceImplTest {
         request.setStoreId(11L);
         request.setFulfillmentType(OrderFulfillmentType.PICKUP);
         when(marketing.quoteFullReduction(eq(11L), anyList())).thenReturn(
-                new FullReductionQuoteDTO(10, List.of(), List.of(share(1, 7), share(0, 3))));
+                new FullReductionQuoteDTO(10, hits(), List.of(share(1, 7), share(0, 3))));
         when(marketing.listApplicableCoupons(21, 11, after)).thenReturn(List.of(ApplicableCouponDTO.builder()
                 .memberCouponId(61).usable(true).estimatedDiscountAmount(20).build()));
     }
@@ -87,7 +88,7 @@ class OrderQuoteServiceImplTest {
                 List.of(new LineDiscountDTO(0, 42, 51, 3), share(1, 7)),
                 List.of(new LineDiscountDTO(0, 41, 52, 3), share(1, 7)))) {
             when(marketing.quoteFullReduction(eq(11L), anyList()))
-                    .thenReturn(new FullReductionQuoteDTO(10, List.of(), malformed));
+                    .thenReturn(new FullReductionQuoteDTO(10, hits(), malformed));
             assertInvalidQuote();
         }
         verifyNoInteractions(members, points, freight);
@@ -121,6 +122,10 @@ class OrderQuoteServiceImplTest {
     private void assertInvalidQuote() {
         assertThatThrownBy(() -> service.quote(21, request, items)).isInstanceOf(BizException.class)
                 .extracting(failure -> ((BizException) failure).errorCode()).isEqualTo(OrderErrorCode.QUOTE_INVALID);
+    }
+
+    private List<FullReductionHitDTO> hits() {
+        return List.of(new FullReductionHitDTO(91, "满减", 300, 10));
     }
 
     private LineDiscountDTO share(int index, long amount) {

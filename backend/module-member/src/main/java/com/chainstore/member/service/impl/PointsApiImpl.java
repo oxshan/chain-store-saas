@@ -41,7 +41,7 @@ public class PointsApiImpl implements PointsApi {
         if (member == null) {
             throw new BizException(MemberErrorCode.MEMBER_NOT_FOUND);
         }
-        MerchantSettings rules = settings.current();
+        MerchantSettings rules = settings.currentReadOnly();
         return PointsCalculator.quote(member.getPointsBalance(), payableAmountBeforePoints, requestedPoints,
                 rules.pointsPerYuan(), rules.pointsMaxDeductRatio());
     }

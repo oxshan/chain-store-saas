@@ -116,9 +116,26 @@ class MerchantSettingsTest extends PlatformTestSupport {
     }
 
     @Test
+    void readOnlySettingsAreIsolatedAndKeepMerchantFlagsWhenConfigurationIsMissing() throws Exception {
+        mvc.perform(jsonBody(put(SETTINGS), body(true, false, null, 33)).header("Authorization", merchantToken(A)))
+                .andExpect(jsonPath("$.code").value(0));
+        jdbc.sql("UPDATE plat_merchant SET pickup_enabled = 1, inventory_mode = 'SHARED', inventory_mode_locked = 1 WHERE id = ?")
+                .param(B).update();
+
+        assertThat(MerchantContext.callAs(B, settingApi::currentReadOnly))
+                .isEqualTo(new MerchantSettings(15, 7, 1, 100, 50, 7, 0, 3, false, true, InventoryMode.SHARED, true));
+        assertThat(MerchantContext.callAs(A, settingApi::currentReadOnly))
+                .isEqualTo(new MerchantSettings(33, 10, 2, 200, 30, 15, 2, 5, true, false, InventoryMode.PER_STORE, false));
+        assertThat(jdbc.sql("SELECT merchant_id FROM plat_merchant_setting WHERE merchant_id IN (?, ?)")
+                .params(A, B).query(Long.class).list()).containsExactly(A);
+    }
+
+    @Test
     void settingApiReadsTheCurrentMerchantAndSeesUpdatesImmediately() throws Exception {
         // 新商户：默认值
         assertThat(settingsOf(A)).isEqualTo(new MerchantSettings(15, 7, 1, 100, 50, 7, 0, 3, false, false, InventoryMode.PER_STORE, false));
+        assertThat(jdbc.sql("SELECT unpaid_cancel_minutes FROM plat_merchant_setting WHERE merchant_id = ?")
+                .param(A).query(Integer.class).single()).isEqualTo(15);
 
         mvc.perform(jsonBody(put(SETTINGS), body(true, true, "SHARED", 45)).header("Authorization", merchantToken(A)))
                 .andExpect(jsonPath("$.code").value(0));
@@ -157,10 +174,13 @@ class MerchantSettingsTest extends PlatformTestSupport {
 
         // 平台级表没有多租户过滤，所以这里必须自己拒绝，而不是返回"某个商户"的数据
         assertThatThrownBy(settingApi::current).isInstanceOf(MissingMerchantContextException.class);
+        assertThatThrownBy(settingApi::currentReadOnly).isInstanceOf(MissingMerchantContextException.class);
         assertThatThrownBy(infoApi::current).isInstanceOf(MissingMerchantContextException.class);
         // 上下文里的商户不存在
         assertThatThrownBy(() -> MerchantContext.callAs(987654321L, settingApi::current))
                 .isInstanceOfSatisfying(BizException.class, e -> assertThat(e.code()).isEqualTo(113003));
+        assertThatThrownBy(() -> MerchantContext.callAs(987654321L, settingApi::currentReadOnly))
+                .isInstanceOfSatisfying(BizException.class, error -> assertThat(error.code()).isEqualTo(113003));
         assertThatThrownBy(() -> MerchantContext.callAs(987654321L, infoApi::current))
                 .isInstanceOfSatisfying(BizException.class, e -> assertThat(e.code()).isEqualTo(113003));
         // 没有为不存在的商户补建配置行

@@ -31,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** 会员模块对其他模块的契约：会员查询与入会、积分记账幂等、并发与商户隔离。 */
@@ -82,9 +83,11 @@ class PointsApiTest extends IntegrationTest {
     }
 
     private void setRules(long merchantId, int earnPerYuan, int pointsPerYuan, int maxRatio) {
-        MerchantContext.runAs(merchantId, () -> pointsApi.quoteDeduction(member(merchantId, CUSTOMER), 0, 0)); // 补建默认设置
-        jdbc.sql("UPDATE plat_merchant_setting SET points_earn_per_yuan = ?, points_per_yuan = ?, points_max_deduct_ratio = ? WHERE merchant_id = ?")
-                .params(earnPerYuan, pointsPerYuan, maxRatio, merchantId).update();
+        jdbc.sql("""
+                INSERT INTO plat_merchant_setting
+                    (merchant_id, points_earn_per_yuan, points_per_yuan, points_max_deduct_ratio, created_at, updated_at)
+                VALUES (?, ?, ?, ?, NOW(3), NOW(3))
+                """).params(merchantId, earnPerYuan, pointsPerYuan, maxRatio).update();
     }
 
     private static void assertBizError(Runnable action, MemberErrorCode code) {
@@ -181,6 +184,8 @@ class PointsApiTest extends IntegrationTest {
         long inB = member(B, CUSTOMER);
         inTx(A, () -> pointsApi.earn(inA, 50_000, "PAY-ISO-1"));
 
+        assertThat(jdbc.sql("SELECT merchant_id FROM plat_merchant_setting WHERE merchant_id IN (?, ?)")
+                .params(A, B).query(Long.class).list()).containsExactly(A);
         assertThat(inB).isNotEqualTo(inA);
         assertThat(balance(inA)).isEqualTo(500);
         assertThat(balance(inB)).isZero();
@@ -408,6 +413,45 @@ class PointsApiTest extends IntegrationTest {
     }
 
     // ---------- 抵扣试算 ----------
+
+    @Test
+    void quoteUsesDefaultsWithoutCreatingSettingsOrPostingPoints() {
+        long memberId = member(A, CUSTOMER);
+        givePoints(A, memberId, 1000);
+        setRules(B, 2, 200, 30);
+
+        assertThat(inTx(A, () -> pointsApi.quoteDeduction(memberId, 1000, 0)))
+                .isEqualTo(new PointsQuoteDTO(0, 0));
+        assertThat(inTx(A, () -> pointsApi.quoteDeduction(memberId, 1000, 1000)))
+                .isEqualTo(new PointsQuoteDTO(500, 500));
+
+        assertThat(jdbc.sql("SELECT merchant_id FROM plat_merchant_setting WHERE merchant_id IN (?, ?)")
+                .params(A, B).query(Long.class).list()).containsExactly(B);
+        assertThat(balance(memberId)).isEqualTo(1000);
+        assertThat(ledgerCount(memberId)).isEqualTo(1);
+    }
+
+    @Test
+    void quoteUsesStoredRulesWithoutLockingMemberMerchantOrSettings() {
+        long memberId = member(A, CUSTOMER);
+        givePoints(A, memberId, 1000);
+        setRules(A, 2, 200, 30);
+        TransactionTemplate other = new TransactionTemplate(tx.getTransactionManager());
+        other.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+
+        MerchantContext.runAs(A, () -> tx.executeWithoutResult(caller -> {
+            assertThat(pointsApi.quoteDeduction(memberId, 1000, 1000)).isEqualTo(new PointsQuoteDTO(600, 300));
+            other.executeWithoutResult(probe -> {
+                assertThat(jdbc.sql("SELECT points_balance FROM mbr_member WHERE id = ? FOR UPDATE NOWAIT")
+                        .param(memberId).query(Integer.class).single()).isEqualTo(1000);
+                assertThat(jdbc.sql("SELECT id FROM plat_merchant WHERE id = ? FOR UPDATE NOWAIT")
+                        .param(A).query(Long.class).single()).isEqualTo(A);
+                assertThat(jdbc.sql("SELECT points_per_yuan FROM plat_merchant_setting WHERE merchant_id = ? FOR UPDATE NOWAIT")
+                        .param(A).query(Integer.class).single()).isEqualTo(200);
+            });
+        }));
+        assertThat(ledgerCount(memberId)).isEqualTo(1);
+    }
 
     @Test
     void quoteFollowsTheRatioTheBalanceAndRoundsDownToTheCent() {

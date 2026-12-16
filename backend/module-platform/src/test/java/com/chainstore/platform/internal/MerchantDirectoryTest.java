@@ -4,9 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.chainstore.common.error.BizException;
+import com.chainstore.common.tenant.MerchantContext;
+import com.chainstore.platform.api.InventoryMode;
+import com.chainstore.platform.api.MerchantSettings;
 import com.chainstore.platform.api.MerchantStatus;
 import com.chainstore.platform.api.PlanLimits;
 import java.time.Clock;
@@ -89,6 +94,33 @@ class MerchantDirectoryTest {
         when(merchants.selectById(3L)).thenReturn(null);
         assertThatThrownBy(() -> directory.planLimits(3L))
                 .isInstanceOfSatisfying(BizException.class, e -> assertThat(e.code()).isEqualTo(113003));
+    }
+
+    @Test
+    void missingSettingsUseOnlyPlainReadsAndKeepMerchantFlags() {
+        Merchant merchant = merchant(MerchantStatus.ACTIVE, null);
+        merchant.setInventoryMode(InventoryMode.SHARED);
+        merchant.setInventoryModeLocked(true);
+        merchant.setPickupEnabled(true);
+        when(merchants.selectById(1L)).thenReturn(merchant);
+
+        assertThat(MerchantContext.callAs(1L, directory::currentReadOnly))
+                .isEqualTo(new MerchantSettings(15, 7, 1, 100, 50, 7, 0, 3, false, true, InventoryMode.SHARED, true));
+
+        verify(merchants).selectById(1L);
+        verify(settings).selectById(1L);
+        verifyNoMoreInteractions(merchants, settings, plans);
+    }
+
+    @Test
+    void failedReadDoesNotFallBackToDefaults() {
+        IllegalStateException failure = new IllegalStateException("读取商户设置失败");
+        when(merchants.selectById(1L)).thenReturn(merchant(MerchantStatus.ACTIVE, null));
+        when(settings.selectById(1L)).thenThrow(failure);
+
+        assertThatThrownBy(() -> MerchantContext.callAs(1L, directory::currentReadOnly)).isSameAs(failure);
+        verify(settings).selectById(1L);
+        verifyNoMoreInteractions(settings);
     }
 
     @Test

@@ -20,7 +20,8 @@ import com.chainstore.member.api.dto.PointsQuoteDTO;
 public interface PointsApi {
 
     /**
-     * 抵扣试算（不记账）：按商户的 {@code pointsPerYuan} 换算，抵扣金额不超过 {@code pointsMaxDeductRatio}% 的应付金额，
+     * 只读抵扣试算，不加行锁、不记账、不补建商户设置。缺少配置行时使用默认积分规则。
+     * 按商户的 {@code pointsPerYuan} 换算，抵扣金额不超过 {@code pointsMaxDeductRatio}% 的应付金额，
      * 使用的积分不超过余额和 {@code requestedPoints}，金额向下取整到分；{@code usablePoints} 是换算出这笔抵扣金额所需的最少积分。
      *
      * @param payableAmountBeforePoints 积分抵扣前的应付金额（分）

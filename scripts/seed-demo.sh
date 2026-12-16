@@ -495,7 +495,8 @@ def fulfill(kind, store, product):
                           items=[dict(itemOrderId=item["itemOrderId"], quantity=1)]), key=key + "-ship")
         detail = mall.call(path)
     if kind == "PICKUP":
-        records = merchant.page("/pickups/records")
+        created = dt.datetime.fromisoformat(detail["createdAt"]).astimezone(now.tzinfo).date()
+        records = merchant.page(f"/pickups/records?from={created}")
         require(detail["status"] in ("RECEIVED", "COMPLETED") and len(records) == 1
                 and records[0]["shopOrderId"] == order["shopOrderId"], "核销记录异常")
     else:

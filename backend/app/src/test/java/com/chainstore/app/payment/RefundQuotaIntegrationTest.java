@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.function.LongFunction;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -64,7 +65,7 @@ class RefundQuotaIntegrationTest extends IntegrationTest {
                         new ChannelRefund(sub, payNo, number, null, null, status, 30, 80, null))) {
                     assertThat(settlement.settleRefundNotification(merchant, invalid).getProcessResult())
                             .isEqualTo("FAILED");
-                    assertThat(refunds.selectByRefundNo(number)).isEqualTo(pending);
+                    assertThat(refunds.selectByRefundNo(number)).usingRecursiveComparison().isEqualTo(pending);
                     assertQuota(paid, 0, 30, 50);
                 }
             }
@@ -76,7 +77,7 @@ class RefundQuotaIntegrationTest extends IntegrationTest {
             });
             assertThat(notifyRefund(paid, pending, ChannelRefundStatus.ABNORMAL)).isEqualTo("DUPLICATE_IGNORED");
             assertThat(notifyRefund(paid, pending, ChannelRefundStatus.PROCESSING)).isEqualTo("DUPLICATE_IGNORED");
-            assertThat(refunds.selectByRefundNo(number)).isEqualTo(pending);
+            assertThat(refunds.selectByRefundNo(number)).usingRecursiveComparison().isEqualTo(pending);
             assertQuota(paid, 0, 30, 50);
             assertThat(notifyRefund(paid, pending, ChannelRefundStatus.SUCCESS)).isEqualTo("PROCESSED");
             assertThat(notifyRefund(paid, pending, ChannelRefundStatus.CLOSED)).isEqualTo("DUPLICATE_IGNORED");
@@ -188,26 +189,60 @@ class RefundQuotaIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void settlementSeesRegistrationCommittedAfterSnapshotAndKeepsClosedTerminal() {
+        MerchantContext.runAs(ids.nextId(), () -> {
+            PayPayment paid = payment(ids.nextId(), PaymentStatus.SUCCESS, 100L);
+            TransactionTemplate outer = new TransactionTemplate(transactions);
+            outer.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
+            TransactionTemplate writer = new TransactionTemplate(transactions);
+            writer.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+            outer.executeWithoutResult(transaction -> {
+                assertQuota(paid, 0, 0, 100);
+                PayRefund pending = writer.execute(inner -> refunds.selectByRefundNo(
+                        registration.register(paid.getPayOrderId(), ids.nextId(), 40L)));
+                assertThat(notifyRefund(paid, pending, ChannelRefundStatus.CLOSED)).isEqualTo("PROCESSED");
+                assertThat(notifyRefund(paid, pending, ChannelRefundStatus.SUCCESS)).isEqualTo("DUPLICATE_IGNORED");
+                assertThat(refunds.selectByRefundNo(pending.getRefundNo()).getStatus()).isEqualTo(RefundStatus.FAILED);
+            });
+            assertQuota(paid, 0, 0, 100);
+        });
+    }
+
+    @Test
+    @Timeout(40)
+    void simultaneousSuccessNotificationsCreditOnce() throws Exception {
+        long merchant = ids.nextId();
+        PayPayment paid = MerchantContext.callAs(merchant, () -> payment(ids.nextId(), PaymentStatus.SUCCESS, 100L));
+        long sale = ids.nextId();
+        PayRefund pending = MerchantContext.callAs(merchant, () ->
+                refunds.selectByRefundNo(registration.register(paid.getPayOrderId(), sale, 40L)));
+        assertThat(race(merchant, sale, sale, ignored -> notifyRefund(paid, pending, ChannelRefundStatus.SUCCESS)))
+                .containsExactlyInAnyOrder("PROCESSED", "DUPLICATE_IGNORED");
+        MerchantContext.runAs(merchant, () -> assertQuota(paid, 40, 0, 60));
+    }
+
+    @Test
     @Timeout(40)
     void concurrentReplaysShareOneNumberAndDifferentSalesCompeteForLastCent() throws Exception {
         long merchant = ids.nextId();
         PayPayment paid = MerchantContext.callAs(merchant, () -> payment(ids.nextId(), PaymentStatus.SUCCESS, 2L));
         long sale = ids.nextId();
-        List<String> numbers = race(merchant, paid, sale, sale);
+        LongFunction<String> register = saleId -> registration.register(paid.getPayOrderId(), saleId, 1L);
+        List<String> numbers = race(merchant, sale, sale, register);
         assertThat(numbers.getFirst()).matches("[0-9]{20}").isEqualTo(numbers.getLast());
         MerchantContext.runAs(merchant, () -> assertQuota(paid, 0, 1, 1));
-        assertThat(race(merchant, paid, ids.nextId(), ids.nextId())).containsOnlyOnce("rejected");
+        assertThat(race(merchant, ids.nextId(), ids.nextId(), register)).containsOnlyOnce("rejected");
         MerchantContext.runAs(merchant, () -> assertQuota(paid, 0, 2, 0));
     }
 
-    private List<String> race(long merchant, PayPayment paid, long first, long second) throws Exception {
+    private List<String> race(long merchant, long first, long second, LongFunction<String> action) throws Exception {
         var workers = Executors.newFixedThreadPool(2);
         var start = new CyclicBarrier(2);
         try {
             var results = List.of(first, second).stream().map(sale -> workers.submit(() -> {
                 start.await(5, TimeUnit.SECONDS);
                 try {
-                    return MerchantContext.callAs(merchant, () -> registration.register(paid.getPayOrderId(), sale, 1L));
+                    return MerchantContext.callAs(merchant, () -> action.apply(sale));
                 } catch (BizException error) {
                     assertThat(error.errorCode()).isEqualTo(PaymentErrorCode.REFUND_QUOTA_EXCEEDED);
                     return "rejected";

@@ -284,6 +284,57 @@
   --h5-warn-soft: #FFF8E6;
 }
 </style>
+<style>
+  .canceled-card {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 16px 14px;
+    border: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 8px;
+  }
+  .canceled-circle {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: #F2F3F5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .canceled-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .canceled-desc {
+    font-size: 12px;
+    color: var(--sub);
+    line-height: 18px;
+  }
+  .canceled-actions {
+    width: 100%;
+    margin-top: 4px;
+    display: flex;
+    justify-content: center;
+  }
+  .btn-canceled-home {
+    height: 36px;
+    padding: 0 28px;
+    border-radius: 18px;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--text2);
+    font-size: 13px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+</style>
 </head>
 <body>
   <div class="status-bar" data-name="Status Bar"><span>9:41</span><span>5G</span></div>
@@ -343,12 +394,27 @@
         <div class="btn-sm-gray">刷新状态</div>
         <div class="btn-sm-brand">重新支付</div>
       </div>
+    </div><div class="divider-label" data-name="Canceled Divider">
+      <span class="divider-line"></span>
+      <span>订单已取消 / 已关闭态卡片示意</span>
+      <span class="divider-line"></span>
+    </div>
+
+    <div class="canceled-card" data-name="Order Canceled Card">
+      <div class="canceled-circle">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#86909C" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15 9l-6 6"/><path d="M9 9l6 6"/></svg>
+      </div>
+      <div class="canceled-title">订单已取消</div>
+      <div class="canceled-desc">订单已主动取消或超时未支付自动关闭，库存与优惠券已自动退回</div>
+      <div class="canceled-actions">
+        <div class="btn-canceled-home">返回店铺首页</div>
+      </div>
     </div>
   </div>
 
   <div class="anno-footer" data-name="Flow Annotation">
     <div class="anno-title">跳转关系 · 05c 支付结果页</div>
-    <div class="anno-text">入口：05 确认订单拉起支付返回｜「查看订单详情 / 出示二维码」→ 06 快递详情或 07 自提详情｜「返回店铺首页」→ 01 店铺首页</div>
+    <div class="anno-text">入口：05d 订单支付收银台拉起支付回跳；0 元订单建单后直达本页成功态（标题显示「零元订单已支付」）｜「查看订单详情 / 出示二维码」→ 06 快递详情或 07 自提详情｜「返回店铺首页」→ 01 店铺首页</div>
   </div>
 </body>
 </html>

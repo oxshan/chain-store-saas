@@ -184,6 +184,8 @@ class PointsApiTest extends IntegrationTest {
         long inB = member(B, CUSTOMER);
         inTx(A, () -> pointsApi.earn(inA, 50_000, "PAY-ISO-1"));
 
+        assertThat(jdbc.sql("SELECT merchant_id FROM plat_merchant_setting WHERE merchant_id IN (?, ?)")
+                .params(A, B).query(Long.class).list()).containsExactly(A);
         assertThat(inB).isNotEqualTo(inA);
         assertThat(balance(inA)).isEqualTo(500);
         assertThat(balance(inB)).isZero();

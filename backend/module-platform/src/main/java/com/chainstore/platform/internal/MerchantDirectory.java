@@ -118,18 +118,30 @@ class MerchantDirectory implements MerchantApi, MerchantSettingApi {
     }
 
     /**
-     * 这两个 current() 读的是平台级表（多租户插件不加条件），所以商户 ID 只取 {@link MerchantContext#require()}：
+     * 商户和设置都是平台级表（多租户插件不加条件），所以商户 ID 只取 {@link MerchantContext#require()}：
      * 没有商户上下文就抛异常，绝不退化成"查所有商户"或接受外部传入的 ID。
      */
     @Override
     public MerchantSettings current() {
         long merchantId = MerchantContext.require();
-        Merchant m = requireById(merchantId);
-        MerchantSetting s = settingOf(merchantId);
-        return new MerchantSettings(s.getUnpaidCancelMinutes(), s.getAutoConfirmDays(), s.getPointsEarnPerYuan(),
-                s.getPointsPerYuan(), s.getPointsMaxDeductRatio(), s.getAfterSaleDays(), s.getPickupOverdueDays(),
-                s.getSignedAutoConfirmDays(), Boolean.TRUE.equals(m.getExpressEnabled()),
-                Boolean.TRUE.equals(m.getPickupEnabled()), m.getInventoryMode(), Boolean.TRUE.equals(m.getInventoryModeLocked()));
+        Merchant merchant = requireById(merchantId);
+        return toSettings(merchant, settingOf(merchantId));
+    }
+
+    @Override
+    public MerchantSettings currentReadOnly() {
+        long merchantId = MerchantContext.require();
+        Merchant merchant = requireById(merchantId);
+        MerchantSetting setting = settings.selectById(merchantId);
+        return toSettings(merchant, setting == null ? defaultSetting(merchantId) : setting);
+    }
+
+    private static MerchantSettings toSettings(Merchant merchant, MerchantSetting setting) {
+        return new MerchantSettings(setting.getUnpaidCancelMinutes(), setting.getAutoConfirmDays(),
+                setting.getPointsEarnPerYuan(), setting.getPointsPerYuan(), setting.getPointsMaxDeductRatio(),
+                setting.getAfterSaleDays(), setting.getPickupOverdueDays(), setting.getSignedAutoConfirmDays(),
+                Boolean.TRUE.equals(merchant.getExpressEnabled()), Boolean.TRUE.equals(merchant.getPickupEnabled()),
+                merchant.getInventoryMode(), Boolean.TRUE.equals(merchant.getInventoryModeLocked()));
     }
 
     CurrentMerchant currentMerchant() {

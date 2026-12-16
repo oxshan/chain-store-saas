@@ -24,6 +24,7 @@ public enum OrderErrorCode implements ErrorCode {
     ORDER_NOT_EXPIRED(162011, "订单尚未到达自动取消时间"),
     DELIVERY_UNAVAILABLE(162012, "部分商品无法配送到所选地区，请更换地址或商品"),
     QUOTE_INVALID(162013, "商品优惠信息已变更，请刷新后重试"),
+    PICKUP_SLOT_UNAVAILABLE(162014, "所选取货时段不可预约，请重新选择"),
 
     ORDER_NOT_FOUND(163001, "订单不存在"),
     CART_ITEM_NOT_FOUND(163002, "购物车商品不存在"),

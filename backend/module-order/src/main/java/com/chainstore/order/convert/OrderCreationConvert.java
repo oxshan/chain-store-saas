@@ -1,18 +1,51 @@
 package com.chainstore.order.convert;
 
+import com.chainstore.auth.api.dto.CustomerAddressSnapshotDTO;
 import com.chainstore.order.api.dto.OrderStatus;
 import com.chainstore.order.bo.OrderCreationBO;
+import com.chainstore.order.bo.OrderReservationBO;
+import com.chainstore.order.dto.OrderCreateReqDTO;
+import com.chainstore.order.dto.OrderCreateRspDTO;
+import com.chainstore.order.dto.OrderPreviewReqDTO;
 import com.chainstore.order.enums.OrderFulfillmentType;
 import com.chainstore.order.enums.OrderLevel;
 import com.chainstore.order.model.Order;
 import com.chainstore.order.model.OrderAddress;
 import com.chainstore.order.model.OrderOperateLog;
 import com.chainstore.order.service.impl.PricingAmounts;
+import com.chainstore.store.api.dto.PickupSlot;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class OrderCreationConvert {
+
+    public static OrderPreviewReqDTO checkout(OrderCreateReqDTO request, CustomerAddressSnapshotDTO address) {
+        OrderPreviewReqDTO checkout = new OrderPreviewReqDTO();
+        checkout.setStoreId(request.getStoreId());
+        checkout.setFulfillmentType(request.getFulfillmentType());
+        checkout.setProvinceCode(address == null ? null : address.getProvinceCode());
+        checkout.setCartItemIds(request.getCartItemIds());
+        checkout.setItems(request.getItems());
+        checkout.setMemberCouponId(request.getMemberCouponId());
+        checkout.setRequestedPoints(request.getRequestedPoints());
+        return checkout;
+    }
+
+    public static OrderReservationBO reservation(OrderCreationBO creation, PickupSlot slot) {
+        return OrderReservationBO.builder()
+                .checkout(creation.getCheckout()).customerId(creation.getCustomerId()).memberId(creation.getMemberId())
+                .shopOrderId(creation.getShopOrderId()).shopOrderNo(creation.getShopOrderNo())
+                .storeId(creation.getStoreId()).fulfillmentType(creation.getFulfillmentType()).pickupSlot(slot).build();
+    }
+
+    public static OrderCreateRspDTO response(OrderCreationBO creation, OrderStatus status) {
+        return OrderCreateRspDTO.builder()
+                .payOrderId(creation.getPayOrderId()).payOrderNo(creation.getPayOrderNo())
+                .shopOrderId(creation.getShopOrderId()).shopOrderNo(creation.getShopOrderNo())
+                .payAmount(creation.getCheckout().getQuote().getTotals().payAmount())
+                .status(status).expiredAt(status == OrderStatus.CREATED ? creation.getExpiredAt() : null).build();
+    }
 
     public static Order pay(OrderCreationBO creation) {
         Order pay = summary(creation, OrderLevel.PAY, creation.getPayOrderId(), creation.getPayOrderNo());

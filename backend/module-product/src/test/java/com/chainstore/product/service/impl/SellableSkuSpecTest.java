@@ -7,6 +7,11 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.when;
 
 import com.chainstore.common.error.BizException;
+import com.chainstore.common.tenant.MerchantContext;
+import com.chainstore.common.tenant.MissingMerchantContextException;
+import com.chainstore.platform.api.InventoryMode;
+import com.chainstore.platform.api.MerchantApi;
+import com.chainstore.platform.api.MerchantInfo;
 import com.chainstore.product.api.ProductErrorCode;
 import com.chainstore.product.api.dto.SellableSku;
 import com.chainstore.product.bo.SellableProductBO;
@@ -14,12 +19,16 @@ import com.chainstore.product.bo.SellableSkuBO;
 import com.chainstore.product.enums.OwnerType;
 import com.chainstore.product.enums.ProductStatus;
 import com.chainstore.product.enums.SkuStatus;
+import com.chainstore.product.mapper.OptionMapper;
+import com.chainstore.product.mapper.ProductMapper;
+import com.chainstore.product.mapper.SkuMapper;
 import com.chainstore.product.model.Product;
 import com.chainstore.product.model.Sku;
 import com.chainstore.product.service.CatalogReadService;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -31,6 +40,49 @@ class SellableSkuSpecTest {
     private final CatalogReadService catalog = mock(CatalogReadService.class);
     private final SellableSkuApiImpl skus = new SellableSkuApiImpl(catalog);
     private final ProductQueryApiImpl products = new ProductQueryApiImpl(catalog, null);
+
+    @Test
+    void catalogChoosesInventoryScopeFromCurrentMerchantBeforeConverting() {
+        MerchantApi merchants = mock(MerchantApi.class);
+        MerchantInfo shared = mock(MerchantInfo.class);
+        when(shared.inventoryMode()).thenReturn(InventoryMode.SHARED);
+        when(merchants.find(81L)).thenReturn(Optional.of(shared));
+        MerchantInfo perStore = mock(MerchantInfo.class);
+        when(perStore.inventoryMode()).thenReturn(InventoryMode.PER_STORE);
+        when(merchants.find(82L)).thenReturn(Optional.of(perStore));
+        ProductMapper productMapper = mock(ProductMapper.class);
+        SkuMapper skuMapper = mock(SkuMapper.class);
+        CatalogReadService service = new CatalogReadServiceImpl(productMapper, skuMapper, mock(OptionMapper.class),
+                null, new InventoryModeResolver(merchants));
+        SellableSkuApiImpl resolveApi = new SellableSkuApiImpl(service);
+        ProductQueryApiImpl detailApi = new ProductQueryApiImpl(service, null);
+        SellableProductBO hq = product(0, 1, 2, "{\"尺寸\":\"8寸\"}", "8寸");
+        SellableProductBO branch = product(10, 101, 1001, "{\"尺寸\":\"6寸\"}", "6寸");
+        for (SellableProductBO row : List.of(hq, branch)) {
+            Product actual = row.getProduct();
+            when(skuMapper.selectByHqSkuIds(actual.getOwnerType(), actual.getLocationId(), Set.of(2L)))
+                    .thenReturn(row.getSkus());
+            when(productMapper.selectByHqIds(actual.getOwnerType(), actual.getLocationId(), List.of(1L)))
+                    .thenReturn(List.of(actual));
+            when(productMapper.selectByIds(Set.of(actual.getId()))).thenReturn(List.of(actual));
+            when(skuMapper.selectByProductIds(List.of(actual.getId()))).thenReturn(row.getSkus());
+        }
+
+        assertThatExceptionOfType(MissingMerchantContextException.class)
+                .isThrownBy(() -> resolveApi.resolve(List.of(2L), 10));
+        MerchantContext.runAs(81L, () -> {
+            assertThat(resolveApi.resolve(List.of(2L), 10).get(2L).requireSpec()).isEqualTo(Map.of("尺寸", "8寸"));
+            assertThat(detailApi.detail(20, 1).orElseThrow().getSkus().getFirst().requireSpec())
+                    .isEqualTo(Map.of("尺寸", "8寸"));
+        });
+        MerchantContext.runAs(82L, () -> {
+            assertThat(resolveApi.resolve(List.of(2L), 10).get(2L).requireSpec()).isEqualTo(Map.of("尺寸", "6寸"));
+            assertThat(detailApi.detail(10, 1).orElseThrow().getSkus().getFirst().requireSpec())
+                    .isEqualTo(Map.of("尺寸", "6寸"));
+            assertThat(resolveApi.resolve(List.of(2L), 20)).isEmpty();
+            assertThat(detailApi.detail(20, 1)).isEmpty();
+        });
+    }
 
     @Test
     void bothQueriesUseTheSelectedCopyAndKeepDisplayOrderIndependentOfJsonOrder() {
@@ -102,6 +154,15 @@ class SellableSkuSpecTest {
     }
 
     @Test
+    void rejectsTwoActualSkusForTheSameHqSku() {
+        SellableProductBO first = product(10, 101, 1001, "{\"尺寸\":\"6寸\"}", "6寸");
+        SellableProductBO second = product(10, 101, 1002, "{\"尺寸\":\"8寸\"}", "8寸");
+        first.setSkus(List.of(first.getSkus().getFirst(), second.getSkus().getFirst()));
+        givenStore(10, first);
+        assertUnavailable();
+    }
+
+    @Test
     void rejectsSkuLinkedToAnotherMerchantStoreOrProduct() {
         SellableProductBO copy = product(10, 101, 1001, "{\"尺寸\":\"6寸\"}", "6寸");
         Sku sku = spy(copy.getSkus().getFirst());
@@ -113,6 +174,12 @@ class SellableSkuSpecTest {
         sku.setLocationId(20L);
         assertUnavailable();
         sku.setLocationId(10L);
+        sku.setSourceSkuId(null);
+        assertUnavailable();
+        sku.setSourceSkuId(2L);
+        copy.getProduct().setSourceProductId(3L);
+        assertUnavailable();
+        copy.getProduct().setSourceProductId(1L);
         when(sku.getMerchantId()).thenReturn(99L);
         assertUnavailable();
     }
@@ -129,7 +196,8 @@ class SellableSkuSpecTest {
     }
 
     private void givenStore(long store, SellableProductBO product) {
-        when(catalog.resolveSkus(List.of(2L), store)).thenReturn(List.of(new SellableSkuBO(product.getSkus().getFirst(), product)));
+        when(catalog.resolveSkus(List.of(2L), store))
+                .thenReturn(product.getSkus().stream().map(sku -> new SellableSkuBO(sku, product)).toList());
         when(catalog.findOnSale(store, 1)).thenReturn(Optional.of(product));
     }
 

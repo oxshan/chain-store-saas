@@ -1,8 +1,11 @@
 package com.chainstore.product.api.dto;
 
+import com.chainstore.common.error.BizException;
+import com.chainstore.product.api.ProductErrorCode;
 import com.chainstore.product.api.SellableSkuApi;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -13,7 +16,7 @@ import lombok.NoArgsConstructor;
  * 共享库存模式是总部 SKU（此时 {@code productId = hqProductId}、{@code skuId = hqSkuId}）。
  * 下单、计价、写快照、扣库存都用它；订单 ITEM 的 {@code product_id / sku_id} 存实际售卖的，{@code hq_*} 存总部的。
  *
- * <p>除 {@code freightTemplateId} 外字段都不为 null。
+ * <p>除 {@code freightTemplateId} 和缺失的 {@code spec} 外字段都不为 null。
  */
 @Data
 @Builder
@@ -39,8 +42,11 @@ public class SellableSku {
     /** 商品标题（门店改过的话是门店的） */
     private String title;
 
-    /** 规格展示文字，如「6寸 / 海盐橘子」；单规格商品为空串 */
+    /** 规格展示文字，如「6寸 / 海盐橘子」；无规格维度时为空串 */
     private String specText;
+
+    /** 实际售卖 SKU 的规格名值，展示顺序以 specText 为准。无维度为空映射，仅有展示文字时为 null。 */
+    private Map<String, String> spec;
 
     /** 商品主图在 public 桶里的 key；转 URL 用 {@code ObjectStorage} */
     private String imageKey;
@@ -72,4 +78,12 @@ public class SellableSku {
     /** 加购项定义，没有时为空列表 */
     @Builder.Default
     private List<ProductOption> options = new ArrayList<>();
+
+    /** 下单写快照时使用。仅有展示文字的旧数据可继续展示，但不能据此生成规格快照。 */
+    public Map<String, String> requireSpec() {
+        if (spec == null) {
+            throw new BizException(ProductErrorCode.PRODUCT_UNAVAILABLE);
+        }
+        return spec;
+    }
 }

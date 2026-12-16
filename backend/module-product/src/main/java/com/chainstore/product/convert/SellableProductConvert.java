@@ -1,5 +1,7 @@
 package com.chainstore.product.convert;
 
+import com.chainstore.common.error.BizException;
+import com.chainstore.product.api.ProductErrorCode;
 import com.chainstore.product.api.dto.ProductCard;
 import com.chainstore.product.api.dto.ProductDetail;
 import com.chainstore.product.api.dto.ProductOption;
@@ -13,6 +15,7 @@ import com.chainstore.product.model.Option;
 import com.chainstore.product.model.Product;
 import com.chainstore.product.model.Sku;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Function;
 
 /** 门店实际售卖商品（{@link SellableProductBO}）到跨模块 DTO 和 C 端出参的转换。 */
@@ -55,6 +58,11 @@ public final class SellableProductConvert {
 
     public static SellableSku toSellableSku(SellableProductBO bo, Sku sku) {
         Product p = bo.getProduct();
+        if (!Objects.equals(p.getId(), sku.getProductId()) || p.getOwnerType() != sku.getOwnerType()
+                || !Objects.equals(p.getLocationId(), sku.getLocationId())
+                || !Objects.equals(p.getMerchantId(), sku.getMerchantId())) {
+            throw new BizException(ProductErrorCode.PRODUCT_UNAVAILABLE);
+        }
         return SellableSku.builder()
                 .productId(p.getId())
                 .skuId(sku.getId())
@@ -63,6 +71,7 @@ public final class SellableProductConvert {
                 .categoryId(p.getCategoryId())
                 .title(p.getTitle())
                 .specText(sku.getSpecText())
+                .spec(SpecConvert.sellableSpec(sku))
                 .imageKey(p.getMainImageKey())
                 .price(sku.getPrice())
                 .originalPrice(sku.getOriginalPrice())

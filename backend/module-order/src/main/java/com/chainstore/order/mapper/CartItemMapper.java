@@ -12,6 +12,8 @@ public interface CartItemMapper extends BaseMapper<CartItem> {
 
     List<CartItem> listByCustomer(@Param("customerId") long customerId);
 
+    List<CartItem> lockSelectedItems(@Param("customerId") long customerId, @Param("ids") List<Long> ids);
+
     void addOrIncrement(CartItem item);
 
     int updateItem(@Param("customerId") long customerId, @Param("id") long id,

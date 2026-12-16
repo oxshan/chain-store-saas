@@ -44,6 +44,20 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/s/:shopCode/orders/:payOrderId/pay',
+      name: 'order-pay',
+      component: () => import('@/views/order/OrderPayPage.vue'),
+      props: true,
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/s/:shopCode/orders/:payOrderId/pay-result',
+      name: 'order-pay-result',
+      component: () => import('@/views/order/OrderPayResultPage.vue'),
+      props: true,
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/s/:shopCode/products/:id',
       name: 'product-detail',
       component: () => import('@/views/mall/ProductDetail.vue'),

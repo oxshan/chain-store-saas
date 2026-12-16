@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { customerApi } from '@/api/customer'
 import { mallBrowseApi } from '@/api/mall'
 import { useOrderLoad } from '@/composables/useOrderLoad'
@@ -19,6 +19,7 @@ const props = defineProps<{ order: Checkout }>()
 const { shop, source: original } = props.order
 const { shopCode } = shop
 const route = useRoute()
+const router = useRouter()
 const checkout = useCheckoutStore()
 const modes = { EXPRESS: '快递配送', PICKUP: '到店自提' } as const
 const storeId = ref(props.order.storeId)
@@ -60,6 +61,22 @@ const {
 const locked = computed(() => ['submitting', 'unknown', 'created'].includes(phase.value))
 onBeforeUnmount(() => {
   if (locked.value && checkout.current?.checkout === props.order) checkout.current = null
+})
+watch(result, (created) => {
+  if (!created) return
+  if (checkout.current?.checkout === props.order) checkout.current = null
+  if (created.status === 'PAID') {
+    void router.replace({
+      name: 'order-pay-result',
+      params: { shopCode, payOrderId: created.payOrderId },
+      ...(created.payAmount === 0 ? { query: { zero: '1' } } : {}),
+    })
+  } else {
+    void router.replace({
+      name: 'order-pay',
+      params: { shopCode, payOrderId: created.payOrderId },
+    })
+  }
 })
 const totals = computed(() => preview.value?.totals)
 const earliest = computed(() => preview.value?.earliestPickupTime)

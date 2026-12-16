@@ -121,6 +121,7 @@ function makePreview(request: PreviewRequest, options?: { couponValidEnd?: strin
 interface Mounted {
   app: App
   host: HTMLDivElement
+  router: ReturnType<typeof createRouter>
   posts: { key: string; body: Record<string, unknown>; token: string; url: string }[]
   previews: PreviewRequest[]
   checkoutStore: ReturnType<typeof useCheckoutStore>
@@ -178,6 +179,8 @@ async function mountConfirm(
     history: createMemoryHistory(),
     routes: [
       { path: '/s/:shopCode/orders/confirm', name: 'order-confirm', component: { template: '<div />' } },
+      { path: '/s/:shopCode/orders/:payOrderId/pay', name: 'order-pay', component: { template: '<div />' } },
+      { path: '/s/:shopCode/orders/:payOrderId/pay-result', name: 'order-pay-result', component: { template: '<div />' } },
       { path: '/s/:shopCode/addresses/new', name: 'address-new', component: { template: '<div />' } },
     ],
   })
@@ -195,7 +198,7 @@ async function mountConfirm(
   app.mount(host)
 
   const instance: Mounted = {
-    app, host, posts, previews, checkoutStore,
+    app, host, router, posts, previews, checkoutStore,
     buttonByText(text: string) {
       const found = Array.from(host.querySelectorAll('button')).find(btn => btn.textContent?.includes(text))
       if (!found) throw new Error(`Button not found: ${text}\nHTML: ${host.innerHTML}`)
@@ -229,7 +232,7 @@ afterEach(() => {
 })
 
 describe('OrderConfirm 确认页接入建单防重', () => {
-  it('购物车结算：切换配送地址、填留言、提交后展示服务端最终金额并在卸载时清理会话', async () => {
+  it('购物车结算：切换配送地址、填留言、提交后清理会话并 replace 跳转收银台', async () => {
     const view = await mountConfirm(cartCheckout, {
       submit: () => ({ ...createdOrder, payAmount: 1899 }),
     })
@@ -247,9 +250,11 @@ describe('OrderConfirm 确认页接入建单防重', () => {
     textarea.dispatchEvent(new Event('input'))
     await nextTick()
 
+    const replaceSpy = vi.spyOn(view.router, 'replace')
+
     // 提交订单
     view.buttonByText('提交订单').click()
-    await vi.waitFor(() => expect(view.host.textContent).toContain('订单已创建，待支付'), { interval: 5 })
+    await vi.waitFor(() => expect(view.router.currentRoute.value.name).toBe('order-pay'), { interval: 5 })
 
     expect(view.posts).toHaveLength(1)
     expect(view.posts[0]).toMatchObject({
@@ -265,17 +270,15 @@ describe('OrderConfirm 确认页接入建单防重', () => {
         clientExpectedPayAmount: 1800,
       },
     })
-    // 展示服务端最终金额 ¥18.99（非预览 ¥18.00）与订单号、北京时间截止，无支付按钮
-    expect(view.host.textContent).toContain('¥18.99')
-    expect(view.host.textContent).toContain(createdOrder.payOrderNo)
-    expect(view.host.textContent).toContain('2099-02-10 10:30（北京时间）')
-    expect(view.host.textContent).not.toContain('立即支付')
-
-    view.unmount()
+    expect(replaceSpy).toHaveBeenCalledWith({
+      name: 'order-pay',
+      params: { shopCode, payOrderId: createdOrder.payOrderId },
+    })
+    expect(view.router.currentRoute.value.fullPath).toBe(`/s/${shopCode}/orders/${createdOrder.payOrderId}/pay`)
     expect(view.checkoutStore.current).toBeNull()
   })
 
-  it('立即购买：到店自提 + 选券 + 积分抵扣 + 零元 PAID 直接已支付', async () => {
+  it('立即购买：到店自提 + 选券 + 积分抵扣 + 零元 PAID 清理会话并 replace 跳转支付结果页', async () => {
     const view = await mountConfirm(directCheckout, { submit: () => paidOrder })
 
     // 切换到店自提，未选时段时提交禁用
@@ -305,9 +308,11 @@ describe('OrderConfirm 确认页接入建单防重', () => {
     view.buttonByText('确认选择').click()
     await vi.waitFor(() => expect(view.buttonByText('提交订单').disabled).toBe(false), { interval: 5 })
 
+    const replaceSpy = vi.spyOn(view.router, 'replace')
+
     // 提交零元单
     view.buttonByText('提交订单').click()
-    await vi.waitFor(() => expect(view.host.textContent).toContain('零元订单已支付'), { interval: 5 })
+    await vi.waitFor(() => expect(view.router.currentRoute.value.name).toBe('order-pay-result'), { interval: 5 })
 
     expect(view.posts).toHaveLength(1)
     expect(view.posts[0].body).toEqual({
@@ -321,9 +326,13 @@ describe('OrderConfirm 确认页接入建单防重', () => {
       pickupSlotEnd: '11:00',
       clientExpectedPayAmount: 0,
     })
-    expect(view.host.textContent).toContain('¥0.00')
-    expect(view.host.textContent).toContain(paidOrder.payOrderNo)
-    expect(view.host.textContent).not.toContain('支付截止')
+    expect(replaceSpy).toHaveBeenCalledWith({
+      name: 'order-pay-result',
+      params: { shopCode, payOrderId: paidOrder.payOrderId },
+      query: { zero: '1' },
+    })
+    expect(view.router.currentRoute.value.fullPath).toBe(`/s/${shopCode}/orders/${paidOrder.payOrderId}/pay-result?zero=1`)
+    expect(view.checkoutStore.current).toBeNull()
   })
 
   it('报价冲突时展示分组选择并禁用提交，选定一组后可正常建单', async () => {

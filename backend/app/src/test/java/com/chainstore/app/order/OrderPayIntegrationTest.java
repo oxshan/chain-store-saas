@@ -68,6 +68,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -259,6 +260,33 @@ class OrderPayIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void staleSecondItemRollsBackFirstItemAndItsLog() throws Exception {
+        prepare(now());
+        var reader = new TransactionTemplate(transactions.getTransactionManager());
+        reader.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
+        var pool = Executors.newSingleThreadExecutor();
+        Order last = items.getLast();
+        try {
+            runAs(merchant, () -> assertError(() -> reader.executeWithoutResult(status -> {
+                Order stale = orders.selectItemOrderById(last.getId(), last.getLocationId());
+                var write = pool.submit(() -> runAs(merchant,
+                        () -> assertThat(orders.updateItemStatus(stale, CREATED)).isOne()));
+                try {
+                    write.get(5, SECONDS);
+                } catch (Exception failure) {
+                    throw new AssertionError(failure);
+                }
+                payment.markPaid(pay.getId(), PAID_AT, PAY_NO);
+            }), ORDER_STATUS_CONFLICT));
+        } finally {
+            pool.shutdownNow();
+            assertThat(pool.awaitTermination(5, SECONDS)).isTrue();
+        }
+        last.setVersion(1);
+        assertState(CREATED);
+    }
+
+    @Test
     void concurrentCallbacksCommitOnce() throws Exception {
         prepare(now());
         int count = 6;
@@ -386,6 +414,7 @@ class OrderPayIntegrationTest extends IntegrationTest {
         order.setFreightAmount(freight);
         order.setPayAmount(goods - promotion + freight);
         order.setStatus(CREATED);
+        order.setVersion(0);
         if (level != PAY) {
             order.setPayOrderId(pay.getId());
             order.setFulfillmentType("EXPRESS");
@@ -444,7 +473,7 @@ class OrderPayIntegrationTest extends IntegrationTest {
             List<Long> logIds) {
         assertThat(actual.getStatus()).isEqualTo(expected);
         assertThat(actual.getPayAmount()).isEqualTo(original.getPayAmount());
-        assertThat(actual.getVersion()).isEqualTo(expected == CREATED ? 0 : 1);
+        assertThat(actual.getVersion()).isEqualTo(original.getVersion() + (expected == CREATED ? 0 : 1));
         assertThat(actual.getExpiredAt()).isEqualTo(expected == CREATED ? original.getExpiredAt() : null);
         boolean zero = pay.getPayAmount() == 0;
         assertThat(actual.getPayTime()).isEqualTo(expected == PAID ? (zero ? now() : PAID_AT) : null);

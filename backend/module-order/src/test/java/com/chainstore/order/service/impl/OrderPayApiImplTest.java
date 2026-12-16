@@ -79,7 +79,7 @@ class OrderPayApiImplTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"1,99,0", "1,101,0", "1,100,1", "2,100,0", "0,100,0"})
+    @CsvSource({"1,99,0", "1,101,0", "1,100,1", "1,101,-1", "2,100,0", "0,100,0"})
     void inconsistentLineTotalsCannotBePaid(int quantity, long amount, long freight) {
         prepare();
         shop.setFreightAmount(freight);

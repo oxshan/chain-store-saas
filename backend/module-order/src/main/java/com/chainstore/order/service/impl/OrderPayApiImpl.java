@@ -76,8 +76,8 @@ public class OrderPayApiImpl implements OrderPayApi {
             throw new BizException(ORDER_ALREADY_CANCELED);
         }
         requireCreated(pay);
-        if (paidAt == null || pay.getPayAmount() < 0
-                || (pay.getPayAmount() == 0 ? payNo != null : payNo == null || payNo.isBlank())) {
+        boolean validReference = pay.getPayAmount() == 0 ? payNo == null : payNo != null && !payNo.isBlank();
+        if (paidAt == null || pay.getPayAmount() < 0 || !validReference) {
             throw new BizException(ORDER_STATUS_CONFLICT);
         }
 
@@ -116,6 +116,9 @@ public class OrderPayApiImpl implements OrderPayApi {
         long quantity = parent.getQuantity();
         long amount = parent.getPayAmount();
         if (parent.getLevel() == OrderLevel.SHOP && parent.getFreightAmount() != null) {
+            if (parent.getFreightAmount() < 0 || parent.getFreightAmount() > amount) {
+                throw new BizException(ORDER_STATUS_CONFLICT);
+            }
             amount -= parent.getFreightAmount();
         }
         for (Order child : children) {

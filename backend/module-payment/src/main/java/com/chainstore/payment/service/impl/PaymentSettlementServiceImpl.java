@@ -228,11 +228,7 @@ public class PaymentSettlementServiceImpl implements PaymentSettlementService {
         }
         return MerchantContext.callAs(merchantId, () -> requiredTx.execute(status -> {
             PayPayment payment = payments.lockByPayNo(channelRefund.payNo());
-            if (payment == null || !payment.getPayNo().equals(channelRefund.payNo())
-                    || !payment.getSubMchid().equals(channelRefund.subMerchantId())
-                    || payment.getAmount() != channelRefund.totalAmount()
-                    || (payment.getChannelTradeNo() != null
-                            && !payment.getChannelTradeNo().equals(channelRefund.channelTradeNo()))) {
+            if (payment == null || !matchesPayment(payment, channelRefund)) {
                 return SettlementOutcomeBO.failed("退款通知与原支付单不一致");
             }
             PayRefund refund = refunds.lockByRefundNo(channelRefund.refundNo());
@@ -267,7 +263,14 @@ public class PaymentSettlementServiceImpl implements PaymentSettlementService {
         }));
     }
 
-    private static boolean matchesRefund(PayPayment payment, PayRefund refund, ChannelRefund notification) {
+    static boolean matchesPayment(PayPayment payment, ChannelRefund result) {
+        return payment.getPayNo().equals(result.payNo())
+                && payment.getSubMchid().equals(result.subMerchantId())
+                && payment.getAmount() == result.totalAmount()
+                && (payment.getChannelTradeNo() == null || payment.getChannelTradeNo().equals(result.channelTradeNo()));
+    }
+
+    static boolean matchesRefund(PayPayment payment, PayRefund refund, ChannelRefund notification) {
         if (!refund.getRefundNo().equals(notification.refundNo())
                 || !refund.getPaymentId().equals(payment.getId())
                 || !refund.getPayOrderId().equals(payment.getPayOrderId())

@@ -8,6 +8,9 @@ import com.chainstore.common.mq.MqOutbox;
 import com.chainstore.common.mq.MqSender;
 import com.chainstore.common.notification.event.SmsNotificationEvent;
 import com.chainstore.common.tenant.MerchantContext;
+import com.chainstore.fulfillment.api.event.ShipmentCreatedEvent;
+import com.chainstore.order.api.event.OrderPaidEvent;
+import com.chainstore.order.mq.OrderPaidConsumer;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
@@ -50,8 +53,17 @@ class RocketMqEndToEndTest extends IntegrationTest {
      * 应用里业务监听器订阅的主题和消费组（与 deploy/docker-compose.yml 的 rocketmq-init 一致）。
      * 开启 MQ 后这些监听器都会启动，RocketMQ 5 要求主题预先存在，所以这里一并建好。
      */
-    static final List<String> APP_TOPICS = List.of(CustomerLoggedInShop.TOPIC, "product-sync", SmsNotificationEvent.TOPIC);
-    static final List<String> APP_GROUPS = List.of("member-customer-logged-in-shop", "product-sync", SmsNotificationEvent.CONSUMER_GROUP);
+    static final List<String> APP_TOPICS = List.of(
+            CustomerLoggedInShop.TOPIC,
+            "product-sync",
+            OrderPaidEvent.TOPIC,
+            ShipmentCreatedEvent.TOPIC,
+            SmsNotificationEvent.TOPIC);
+    static final List<String> APP_GROUPS = List.of(
+            "member-customer-logged-in-shop",
+            "product-sync",
+            OrderPaidConsumer.GROUP,
+            SmsNotificationEvent.CONSUMER_GROUP);
 
     static final int PROXY_PORT = freePort();
 

@@ -454,6 +454,18 @@ class OrderFulfillmentIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void detectsOverlappingRefundAndShipmentEvenWhenOrderRemainsPaid() {
+        var fixture = fixture(OrderFulfillmentType.EXPRESS, 2);
+        long item = fixture.order().itemId();
+        assertThat(fulfill(fixture, item, 1)).isZero();
+        reserve(fixture, item, AfterSaleType.REFUND_ONLY, AfterSaleStatus.REFUNDED, 2000);
+        reserve(fixture, item, AfterSaleType.REFUND_ONLY, AfterSaleStatus.REFUNDING, 2000);
+        assertThat(fulfill(fixture, item, 1)).isEqualTo(OrderErrorCode.ORDER_STATUS_CONFLICT.code());
+        assertThat(shipped(fixture)).containsExactlyEntriesOf(Map.of(item, 1));
+        assertPartial(fixture);
+    }
+
+    @Test
     void pickupRejectsPartialRefundAndFullyRefundedFreeLineWithoutConsumingCode() throws Exception {
         for (boolean freeLine : List.of(false, true)) {
             var fixture = fixture(OrderFulfillmentType.PICKUP, 2);
@@ -485,8 +497,12 @@ class OrderFulfillmentIntegrationTest extends IntegrationTest {
     @ParameterizedTest
     @CsvSource({"EXPRESS,true", "EXPRESS,false", "PICKUP,true", "PICKUP,false"})
     void sameLastUnitCannotBeReservedAndFulfilled(OrderFulfillmentType type, boolean reservationFirst) throws Exception {
-        var fixture = fixture(type, 1);
+        boolean express = type == OrderFulfillmentType.EXPRESS;
+        var fixture = fixture(type, express ? 2 : 1);
         long item = fixture.order().itemId();
+        if (express) {
+            reserve(fixture, item, AfterSaleType.REFUND_ONLY, AfterSaleStatus.REFUNDED, 2000);
+        }
         var pool = Executors.newSingleThreadExecutor();
         var started = new CountDownLatch(1);
         try {
@@ -512,12 +528,13 @@ class OrderFulfillmentIntegrationTest extends IntegrationTest {
             int expected = type == OrderFulfillmentType.EXPRESS
                     ? OrderErrorCode.SHIPMENT_QUANTITY_EXCEEDED.code() : OrderErrorCode.ORDER_NOT_VERIFIABLE.code();
             assertThat(contender.get(15, TimeUnit.SECONDS)).isEqualTo(reservationFirst ? expected : -1);
-            assertThat(jdbc.sql("SELECT COUNT(*) FROM ord_after_sale WHERE shop_order_id = ?")
+            assertThat(jdbc.sql("SELECT COUNT(*) FROM ord_after_sale WHERE shop_order_id = ? AND status = 'REFUNDING'")
                     .param(fixture.order().shopId()).query(Integer.class).single()).isEqualTo(reservationFirst ? 1 : 0);
             if (reservationFirst) {
                 assertNoFulfillment(fixture);
             } else if (type == OrderFulfillmentType.EXPRESS) {
                 assertThat(shipped(fixture)).containsExactlyEntriesOf(Map.of(item, 1));
+                assertPartial(fixture);
             } else {
                 assertThat(pickup(fixture).getStatus()).isEqualTo(PickupCodeStatus.USED);
             }
@@ -532,8 +549,11 @@ class OrderFulfillmentIntegrationTest extends IntegrationTest {
             long shopId = fixture.order().shopId();
             var review = afterSales.lockAndReview(shopId, fixture.store(), fixture.customer());
             var shop = orderMapper.selectShopOrderByIdForUpdate(shopId);
-            if (shop.getStatus() != OrderStatus.PAID || !shipmentApi.sumShippedQtyByShopOrderId(shopId).isEmpty()
-                    || review.getShop().getPendingQuantity() + review.getShop().getRefundedQuantity() > 0) {
+            long item = fixture.order().itemId();
+            var progress = review.getItems().get(item);
+            int shipped = shipmentApi.sumShippedQtyByShopOrderId(shopId).getOrDefault(item, 0);
+            if (shop.getStatus() != OrderStatus.PAID
+                    || shipped + progress.getPendingQuantity() + progress.getRefundedQuantity() >= shop.getQuantity()) {
                 return -1;
             }
             reserve(fixture, fixture.order().itemId(), AfterSaleType.REFUND_ONLY, AfterSaleStatus.REFUNDING, 2000);

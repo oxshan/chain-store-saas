@@ -1,7 +1,8 @@
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { previewOrder } from '@/api/order'
 import type { OrderPreview, PreviewAmounts, PreviewRequest } from '@/types/order-preview'
 import { couponAvailable, groupSources, previewRequest, supports, type Delivery, type OrderSource } from '@/utils/order'
+import { shanghaiTime } from '@/utils/pickup'
 import { OrderDataError, useOrderLoad } from './useOrderLoad'
 
 interface Context {
@@ -91,5 +92,23 @@ export function useOrderPreview(context: () => Context | null) {
       return quote(baseline.usablePoints)
     },
   )
+  watch(preview, (quote, _, cleanup) => {
+    if (!quote?.memberCouponId) return
+    const selected = quote.availableCoupons.find(coupon => coupon.memberCouponId === quote.memberCouponId)
+    if (!selected) return
+    const expires = shanghaiTime(selected.validEnd)
+    let timer: ReturnType<typeof setTimeout>
+    function checkExpiry() {
+      const remaining = expires - Date.now()
+      if (remaining > 0) {
+        timer = setTimeout(checkExpiry, Math.min(remaining, 2_147_483_647))
+        return
+      }
+      preview.value = null
+      status.error.value = '所选优惠券已过期，请不用券重算'
+    }
+    checkExpiry()
+    cleanup(() => clearTimeout(timer))
+  }, { flush: 'sync' })
   return { preview, couponId, points, ...status }
 }

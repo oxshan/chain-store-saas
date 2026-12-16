@@ -17,6 +17,8 @@ import com.chainstore.fulfillment.api.TrackNode;
 import com.chainstore.fulfillment.api.TrackResult;
 import com.chainstore.fulfillment.api.TrackStates;
 import com.chainstore.fulfillment.api.event.ShipmentSignedEvent;
+import com.chainstore.fulfillment.internal.logistics.LogisticsCompany;
+import com.chainstore.fulfillment.mapper.LogisticsCompanyQueryMapper;
 import com.chainstore.fulfillment.mapper.ShipmentMapper;
 import com.chainstore.fulfillment.mapper.ShipmentTraceMapper;
 import com.chainstore.fulfillment.model.Shipment;
@@ -47,7 +49,11 @@ class ShipmentTraceIngestionServiceImplTest {
         shipmentMapper = mock(ShipmentMapper.class);
         traceMapper = mock(ShipmentTraceMapper.class);
         mqOutbox = mock(MqOutbox.class);
-        service = new ShipmentTraceIngestionServiceImpl(shipmentMapper, traceMapper, mqOutbox, FIXED_CLOCK);
+        LogisticsCompanyQueryMapper companyMapper = mock(LogisticsCompanyQueryMapper.class);
+        LogisticsCompany company = new LogisticsCompany();
+        company.setCode("SF");
+        when(companyMapper.selectByProviderCode("shunfeng")).thenReturn(List.of(company));
+        service = new ShipmentTraceIngestionServiceImpl(shipmentMapper, traceMapper, mqOutbox, FIXED_CLOCK, companyMapper);
     }
 
     @Test
@@ -168,7 +174,23 @@ class ShipmentTraceIngestionServiceImplTest {
         assertThat(TrackStates.defaultNameOf("6")).isEqualTo("退回");
     }
 
-    private static Shipment deliveryShipment(Long id, Long merchantId, Long shopOrderId, LocalDateTime signedAt) {
+    @Test
+    void mismatchedProviderResponseOrNewCollisionCannotSignDelivery() {
+        Shipment delivery = deliveryShipment(1001L, 10L, 2001L, null);
+        when(shipmentMapper.selectByIdForUpdate(1001L)).thenReturn(delivery);
+        assertThat(service.applyTrackResult(1001L, new TrackResult("shunfeng", "OTHER", "3", true, List.of())))
+                .isFalse();
+        assertThat(service.applyTrackResult(1001L, new TrackResult("other", "SF001", "3", true, List.of())))
+                .isFalse();
+        when(shipmentMapper.selectByCompanyAndWaybillAcrossMerchants("SF", "SF001"))
+                .thenReturn(List.of(delivery, new Shipment()));
+        assertThat(service.applyTrackResult(1001L, new TrackResult("shunfeng", "SF001", "3", true, List.of())))
+                .isFalse();
+        verify(shipmentMapper, never()).updateTrackStatus(any(), any(), any(), any(), any(), any());
+        verify(mqOutbox, never()).publish(any(), any(), any(), any());
+    }
+
+    private Shipment deliveryShipment(Long id, Long merchantId, Long shopOrderId, LocalDateTime signedAt) {
         Shipment s = new Shipment();
         s.setId(id);
         s.setMerchantId(merchantId);
@@ -176,7 +198,8 @@ class ShipmentTraceIngestionServiceImplTest {
         s.setShipmentType(ShipmentType.DELIVERY.name());
         s.setPackageSeq(1);
         s.setCompanyCode("SF");
-        s.setWaybillNo("SF-" + id);
+        s.setWaybillNo("SF%03d".formatted(id - 1000));
+        when(shipmentMapper.selectByCompanyAndWaybillAcrossMerchants("SF", s.getWaybillNo())).thenReturn(List.of(s));
         s.setSignedAt(signedAt);
         return s;
     }

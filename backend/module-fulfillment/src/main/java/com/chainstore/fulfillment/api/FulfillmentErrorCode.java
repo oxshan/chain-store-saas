@@ -15,6 +15,7 @@ public enum FulfillmentErrorCode implements ErrorCode {
     FREIGHT_PREVIEW_TEMPLATE_REQUIRED(170007, "请选择运费模板或填写模板内容"),
     SHIPMENT_ITEMS_EMPTY(170008, "发货商品明细不能为空"),
     SHIPMENT_QUANTITY_INVALID(170009, "发货数量必须大于 0"),
+    RETURN_SHIPMENT_INVALID(170010, "寄回运单信息不正确"),
 
     // 类别 2：业务规则
     FREIGHT_TEMPLATE_IN_USE(172001, "该运费模板正在被 {0} 个商品使用，不能删除"),
@@ -26,7 +27,8 @@ public enum FulfillmentErrorCode implements ErrorCode {
     // 类别 3：资源不存在 / 状态冲突
     FREIGHT_TEMPLATE_NOT_FOUND(173001, "运费模板不存在"),
     PICKUP_CODE_NOT_FOUND(173002, "核销码不存在"),
-    SHIPMENT_NOT_FOUND(173003, "包裹不存在");
+    SHIPMENT_NOT_FOUND(173003, "包裹不存在"),
+    RETURN_SHIPMENT_CONFLICT(173004, "寄回运单已登记，请核对运单信息");
 
     private final int code;
     private final String msg;

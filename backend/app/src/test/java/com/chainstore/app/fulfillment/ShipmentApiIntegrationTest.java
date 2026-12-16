@@ -11,10 +11,16 @@ import com.chainstore.fulfillment.api.FulfillmentErrorCode;
 import com.chainstore.fulfillment.api.ShipmentApi;
 import com.chainstore.fulfillment.api.ShipmentType;
 import com.chainstore.fulfillment.api.dto.CreateDeliveryShipmentCmd;
+import com.chainstore.fulfillment.api.dto.CreateReturnShipmentCmd;
 import com.chainstore.fulfillment.api.dto.ShipmentDTO;
 import com.chainstore.fulfillment.api.dto.ShipmentItemCmd;
+import com.chainstore.fulfillment.api.event.ShipmentCreatedEvent;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,6 +45,8 @@ class ShipmentApiIntegrationTest extends IntegrationTest {
     void cleanUp() {
         ensureMerchant(MERCHANT_A);
         ensureMerchant(MERCHANT_B);
+        jdbc.sql("DELETE FROM sys_mq_outbox WHERE merchant_id IN (?, ?) AND topic = ?")
+                .params(MERCHANT_A, MERCHANT_B, ShipmentCreatedEvent.TOPIC).update();
         jdbc.sql("DELETE FROM ful_shipment_item WHERE merchant_id IN (?, ?)").params(MERCHANT_A, MERCHANT_B).update();
         jdbc.sql("DELETE FROM ful_shipment WHERE merchant_id IN (?, ?)").params(MERCHANT_A, MERCHANT_B).update();
     }
@@ -88,16 +96,13 @@ class ShipmentApiIntegrationTest extends IntegrationTest {
                                 ShipmentItemCmd.builder().itemOrderId(item1).quantity(3).build()))
                         .build())));
 
-        // 模拟一条 RETURN 退货寄回包裹，验证 sumShippedQtyByShopOrderId 只聚合 DELIVERY
-        jdbc.sql("""
-                INSERT INTO ful_shipment (id, merchant_id, shop_order_id, shipment_type, after_sale_id, package_seq,
-                    company_code, waybill_no, shipped_by, shipped_at, track_subscribed, created_at, updated_at)
-                VALUES (7509991, ?, ?, 'RETURN', 99001, 1, 'SF', 'SF-RET-001', 11, NOW(3), 0, NOW(3), NOW(3))
-                """).params(MERCHANT_A, shopOrderId).update();
-        jdbc.sql("""
-                INSERT INTO ful_shipment_item (id, merchant_id, shipment_id, item_order_id, quantity, created_at, updated_at)
-                VALUES (7509992, ?, 7509991, ?, 1, NOW(3), NOW(3))
-                """).params(MERCHANT_A, item1).update();
+        ShipmentDTO first = registerReturn(MERCHANT_A, returnCmd(shopOrderId, 99001L, item1));
+        ShipmentDTO second = registerReturn(MERCHANT_A, returnCmd(shopOrderId, 99002L, item1));
+        assertThat(first.getPackageSeq()).isEqualTo(1);
+        assertThat(second.getPackageSeq()).isEqualTo(2);
+        assertThat(second.getId()).isNotEqualTo(first.getId());
+        assertThat(MerchantContext.callAs(MERCHANT_A, () -> shipmentApi.findReturnShipment(shopOrderId, 99002L)))
+                .get().extracting(ShipmentDTO::getId).isEqualTo(second.getId());
 
         assertThat(pkg1.getPackageSeq()).isEqualTo(1);
         assertThat(pkg1.getCompanyName()).isEqualTo("顺丰速运");
@@ -105,7 +110,7 @@ class ShipmentApiIntegrationTest extends IntegrationTest {
         assertThat(pkg2.getCompanyName()).isEqualTo("中通快递");
 
         List<ShipmentDTO> listed = MerchantContext.callAs(MERCHANT_A, () -> shipmentApi.listByShopOrderId(shopOrderId));
-        assertThat(listed).hasSize(3);
+        assertThat(listed).hasSize(4);
         assertThat(listed.stream().filter(s -> s.getShipmentType() == ShipmentType.DELIVERY).toList())
                 .extracting(ShipmentDTO::getPackageSeq)
                 .containsExactly(1, 2);
@@ -113,6 +118,98 @@ class ShipmentApiIntegrationTest extends IntegrationTest {
         Map<Long, Integer> shippedQty = MerchantContext.callAs(
                 MERCHANT_A, () -> shipmentApi.sumShippedQtyByShopOrderId(shopOrderId));
         assertThat(shippedQty).containsExactlyInAnyOrderEntriesOf(Map.of(item1, 5, item2, 1));
+    }
+
+    private CreateReturnShipmentCmd returnCmd(long shopId, long afterSaleId, long itemId) {
+        return CreateReturnShipmentCmd.builder()
+                .shopOrderId(shopId).afterSaleId(afterSaleId).companyCode("SF").waybillNo(" RET-" + afterSaleId + " ")
+                .shippedBy(11L).items(List.of(new ShipmentItemCmd(itemId, 1))).build();
+    }
+
+    private ShipmentDTO registerReturn(long merchantId, CreateReturnShipmentCmd cmd) {
+        return MerchantContext.callAs(merchantId, () -> tx.execute(status -> shipmentApi.createReturnShipment(cmd)));
+    }
+
+    @Test
+    void returnRequiresTransactionAndRollsBackItemsAndOutbox() {
+        CreateReturnShipmentCmd cmd = returnCmd(750_601L, 99003L, 81L);
+        assertThatThrownBy(() -> MerchantContext.runAs(MERCHANT_A, () -> shipmentApi.createReturnShipment(cmd)))
+                .isInstanceOf(IllegalTransactionStateException.class);
+        MerchantContext.runAs(MERCHANT_A, () -> tx.executeWithoutResult(status -> {
+            ShipmentDTO saved = shipmentApi.createReturnShipment(cmd);
+            assertThat(saved.getItems()).hasSize(1);
+            assertThat(shipmentApi.findReturnShipment(750_601L, 99003L)).isPresent();
+            status.setRollbackOnly();
+        }));
+        assertThat(MerchantContext.callAs(MERCHANT_A, () -> shipmentApi.findReturnShipment(750_601L, 99003L))).isEmpty();
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM ful_shipment_item WHERE merchant_id = ?")
+                .param(MERCHANT_A).query(Integer.class).single()).isZero();
+        assertThat(createdKeys()).isEmpty();
+    }
+
+    private List<String> createdKeys() {
+        return jdbc.sql("SELECT msg_key FROM sys_mq_outbox WHERE merchant_id = ? AND topic = ?")
+                .params(MERCHANT_A, ShipmentCreatedEvent.TOPIC).query(String.class).list();
+    }
+
+    @Test
+    void returnIsScopedToMerchantShopAndAfterSaleAndRejectsConflictingReplays() {
+        CreateReturnShipmentCmd cmd = returnCmd(750_602L, 99004L, 82L);
+        ShipmentDTO saved = registerReturn(MERCHANT_A, cmd);
+        assertThat(saved.getWaybillNo()).isEqualTo("RET-99004");
+        assertThat(saved.getAfterSaleId()).isEqualTo(99004L);
+        assertThat(MerchantContext.callAs(MERCHANT_B, () -> shipmentApi.findReturnShipment(750_602L, 99004L))).isEmpty();
+        assertThat(MerchantContext.callAs(MERCHANT_A, () -> shipmentApi.findReturnShipment(750_603L, 99004L))).isEmpty();
+        assertThat(MerchantContext.callAs(MERCHANT_A, () -> shipmentApi.findReturnShipment(750_602L, 99005L))).isEmpty();
+        assertThatThrownBy(() -> registerReturn(MERCHANT_A, returnCmd(750_603L, 99004L, 82L)))
+                .isInstanceOfSatisfying(BizException.class, ex ->
+                        assertThat(ex.errorCode()).isEqualTo(FulfillmentErrorCode.SHIPMENT_NOT_FOUND));
+        assertThatThrownBy(() -> registerReturn(MERCHANT_A, returnCmd(750_602L, 99004L, 83L)))
+                .isInstanceOfSatisfying(BizException.class, ex ->
+                        assertThat(ex.errorCode()).isEqualTo(FulfillmentErrorCode.RETURN_SHIPMENT_CONFLICT));
+        cmd.setAfterSaleId(99005L);
+        assertThatThrownBy(() -> registerReturn(MERCHANT_A, cmd))
+                .isInstanceOfSatisfying(BizException.class, ex ->
+                        assertThat(ex.errorCode()).isEqualTo(FulfillmentErrorCode.RETURN_SHIPMENT_CONFLICT));
+        cmd.setAfterSaleId(99004L);
+        cmd.setWaybillNo("OTHER");
+        assertThatThrownBy(() -> registerReturn(MERCHANT_A, cmd))
+                .isInstanceOfSatisfying(BizException.class, ex ->
+                        assertThat(ex.errorCode()).isEqualTo(FulfillmentErrorCode.RETURN_SHIPMENT_CONFLICT));
+        assertThat(registerReturn(MERCHANT_B, cmd).getId()).isNotEqualTo(saved.getId());
+        assertThat(registerReturn(MERCHANT_A, returnCmd(750_602L, 99004L, 82L)).getId()).isEqualTo(saved.getId());
+        assertThat(createdKeys()).containsExactly("shipment-created:" + saved.getId());
+    }
+
+    @Test
+    void concurrentRetriesWithCallerLockReusePackageEvenAfterSnapshotRead() throws Exception {
+        CreateReturnShipmentCmd cmd = returnCmd(750_604L, 99006L, 84L);
+        ShipmentDTO delivery = MerchantContext.callAs(MERCHANT_A, () -> tx.execute(status ->
+                shipmentApi.createDeliveryShipment(CreateDeliveryShipmentCmd.builder().shopOrderId(cmd.getShopOrderId())
+                        .companyCode("SF").waybillNo("SF604").items(cmd.getItems()).build())));
+        CyclicBarrier ready = new CyclicBarrier(2);
+        Callable<Long> register = () -> MerchantContext.callAs(MERCHANT_A, () -> tx.execute(status -> {
+            assertThat(shipmentApi.findReturnShipment(750_604L, 99006L)).isEmpty();
+            try {
+                ready.await(5, TimeUnit.SECONDS);
+            } catch (Exception ex) {
+                throw new AssertionError(ex);
+            }
+            jdbc.sql("SELECT id FROM ful_shipment WHERE id = ? FOR UPDATE")
+                    .param(delivery.getId()).query(Long.class).single();
+            return shipmentApi.createReturnShipment(cmd).getId();
+        }));
+        var executor = Executors.newFixedThreadPool(2);
+        try {
+            var first = executor.submit(register);
+            var second = executor.submit(register);
+            Long shipmentId = first.get(15, TimeUnit.SECONDS);
+            assertThat(second.get(15, TimeUnit.SECONDS)).isEqualTo(shipmentId);
+            assertThat(createdKeys()).containsExactly("shipment-created:" + shipmentId);
+            assertThat(MerchantContext.callAs(MERCHANT_A, () -> shipmentApi.listByShopOrderId(750_604L))).hasSize(2);
+        } finally {
+            executor.shutdownNow();
+        }
     }
 
     @Test

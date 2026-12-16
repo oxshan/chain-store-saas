@@ -6,6 +6,8 @@ import com.chainstore.fulfillment.api.TrackNode;
 import com.chainstore.fulfillment.api.TrackResult;
 import com.chainstore.fulfillment.api.TrackStates;
 import com.chainstore.fulfillment.api.event.ShipmentSignedEvent;
+import com.chainstore.fulfillment.internal.logistics.LogisticsCompany;
+import com.chainstore.fulfillment.mapper.LogisticsCompanyQueryMapper;
 import com.chainstore.fulfillment.mapper.ShipmentMapper;
 import com.chainstore.fulfillment.mapper.ShipmentTraceMapper;
 import com.chainstore.fulfillment.model.Shipment;
@@ -45,6 +47,7 @@ public class ShipmentTraceIngestionServiceImpl implements ShipmentTraceIngestion
     private final ShipmentTraceMapper shipmentTraceMapper;
     private final MqOutbox mqOutbox;
     private final Clock clock;
+    private final LogisticsCompanyQueryMapper companyMapper;
 
     /** 计算轨迹去重哈希：{@code md5(trace_time + context)}（32 位小写十六进制）。 */
     public static String computeTraceHash(LocalDateTime traceTime, String context) {
@@ -59,14 +62,18 @@ public class ShipmentTraceIngestionServiceImpl implements ShipmentTraceIngestion
 
     @Override
     @Transactional
-    public void applyTrackResult(Long shipmentId, TrackResult result) {
+    public boolean applyTrackResult(Long shipmentId, TrackResult result) {
         if (shipmentId == null || result == null) {
-            return;
+            return false;
         }
         Shipment shipment = shipmentMapper.selectByIdForUpdate(shipmentId);
         if (shipment == null) {
             log.warn("包裹不存在，忽略轨迹入库: shipmentId={}", shipmentId);
-            return;
+            return false;
+        }
+        if (!shipment.getWaybillNo().equals(result.waybillNo())
+                || !hasUniqueWaybill(shipment, result.providerCompanyCode())) {
+            return false;
         }
 
         List<TrackNode> nodes = result.nodes();
@@ -142,6 +149,27 @@ public class ShipmentTraceIngestionServiceImpl implements ShipmentTraceIngestion
             log.info("发货包裹首次签收，已登记 shipment-signed 事件: shipmentId={} shopOrderId={} signedAt={}",
                     shipment.getId(), shipment.getShopOrderId(), newSignedAt);
         }
+        return true;
+    }
+
+    @Override
+    public boolean hasUniqueWaybill(Shipment shipment, String providerCode) {
+        if (providerCode == null || providerCode.isBlank()) {
+            return false;
+        }
+        boolean found = false;
+        for (LogisticsCompany company : companyMapper.selectByProviderCode(providerCode)) {
+            List<Shipment> matches = shipmentMapper.selectByCompanyAndWaybillAcrossMerchants(
+                    company.getCode(), shipment.getWaybillNo());
+            if (matches.isEmpty()) {
+                continue;
+            }
+            if (found || matches.size() != 1 || !matches.getFirst().getId().equals(shipment.getId())) {
+                return false;
+            }
+            found = true;
+        }
+        return found;
     }
 
     private static String resolveTrackState(TrackResult result, TrackNode latestNode, Shipment shipment) {

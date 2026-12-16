@@ -1,9 +1,11 @@
 package com.chainstore.fulfillment.api;
 
 import com.chainstore.fulfillment.api.dto.CreateDeliveryShipmentCmd;
+import com.chainstore.fulfillment.api.dto.CreateReturnShipmentCmd;
 import com.chainstore.fulfillment.api.dto.ShipmentDTO;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * 包裹与分包发货跨模块契约（{@code ful_shipment}、{@code ful_shipment_item}）。
@@ -19,6 +21,15 @@ public interface ShipmentApi {
      * 校验物流公司启用、明细非空且数量大于 0，自动递增 {@code package_seq}。
      */
     ShipmentDTO createDeliveryShipment(CreateDeliveryShipmentCmd cmd);
+
+    /**
+     * 调用方须在同一事务中锁定店铺单和售后单，核实顾客、售后状态、明细归属及可退数量。
+     * 每个售后单仅登记一个寄回包裹，相同请求复用原包裹。履约侧负责写入订阅事件。
+     */
+    ShipmentDTO createReturnShipment(CreateReturnShipmentCmd cmd);
+
+    /** 仅返回当前商户、店铺单与售后单共同匹配的寄回包裹。 */
+    Optional<ShipmentDTO> findReturnShipment(long shopOrderId, long afterSaleId);
 
     /** 按 {@code package_seq} 升序查询店铺单下的全部包裹及其明细。 */
     List<ShipmentDTO> listByShopOrderId(long shopOrderId);

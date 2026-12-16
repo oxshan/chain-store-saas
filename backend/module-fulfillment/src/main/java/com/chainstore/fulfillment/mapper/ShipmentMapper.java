@@ -18,6 +18,12 @@ public interface ShipmentMapper extends BaseMapper<Shipment> {
 
     List<Shipment> selectByShopOrderId(@Param("shopOrderId") Long shopOrderId);
 
+    Shipment selectReturn(@Param("afterSaleId") long afterSaleId, @Param("forUpdate") boolean forUpdate);
+
+    Integer selectLastReturnSeqForUpdate(@Param("shopOrderId") long shopOrderId);
+
+    Long selectWaybillIdForUpdate(@Param("companyCode") String companyCode, @Param("waybillNo") String waybillNo);
+
     Shipment selectByIdForUpdate(@Param("id") Long id);
 
     int markTrackSubscribed(
@@ -33,8 +39,8 @@ public interface ShipmentMapper extends BaseMapper<Shipment> {
             @Param("updatedAt") LocalDateTime updatedAt);
 
     /**
-     * 快递 100 异步回调入口尚无商户上下文，按 {@code (company_code, waybill_no)} 只读反查命中包裹列表，
-     * 查到后逐个切入 {@code MerchantContext.runAs(shipment.getMerchantId(), ...)} 处理轨迹入库。
+     * 按公司和运单号只读反查，供回调定位唯一商户及轨迹入库事务复核唯一归属。
+     * 只需区分零个、一个和多个匹配，事务内共享锁防止复核后并发插入同号包裹。
      */
     @InterceptorIgnore(tenantLine = "true")
     List<Shipment> selectByCompanyAndWaybillAcrossMerchants(

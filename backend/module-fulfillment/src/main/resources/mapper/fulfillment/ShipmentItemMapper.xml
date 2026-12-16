@@ -30,6 +30,13 @@
         ORDER BY id ASC
     </select>
 
+    <select id="selectByShipmentIdForUpdate" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM ful_shipment_item
+        WHERE shipment_id = #{shipmentId}
+        ORDER BY id ASC FOR UPDATE
+    </select>
+
     <select id="sumShippedQtyByShopOrderId" resultType="com.chainstore.fulfillment.bo.ItemShippedQtyBO">
         SELECT i.item_order_id AS itemOrderId, SUM(i.quantity) AS quantity
         FROM ful_shipment_item i

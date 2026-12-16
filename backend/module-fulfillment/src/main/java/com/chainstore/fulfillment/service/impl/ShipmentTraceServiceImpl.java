@@ -43,7 +43,7 @@ public class ShipmentTraceServiceImpl implements ShipmentTraceService {
     public ShipmentTraceSummaryDTO refreshAndListTraces(long shipmentId) {
         Shipment shipment = requireShipment(shipmentId);
         LogisticsCompany company = logisticsCompanyQueryMapper.selectByCode(shipment.getCompanyCode());
-        if (company != null && company.getProviderCode() != null && !company.getProviderCode().isBlank()) {
+        if (company != null && ingestionService.hasUniqueWaybill(shipment, company.getProviderCode())) {
             try {
                 Optional<TrackResult> liveResult = logisticsTracker.query(
                         company.getProviderCode(), shipment.getWaybillNo(), null);

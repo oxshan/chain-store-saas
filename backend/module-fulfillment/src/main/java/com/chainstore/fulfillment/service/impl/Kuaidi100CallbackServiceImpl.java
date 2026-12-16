@@ -73,14 +73,16 @@ public class Kuaidi100CallbackServiceImpl implements Kuaidi100CallbackService {
                 return Kuaidi100CallbackRspDTO.ok();
             }
 
-            for (Shipment shipment : matchedShipments) {
-                MerchantContext.runAs(shipment.getMerchantId(),
-                        () -> ingestionService.applyTrackResult(shipment.getId(), result));
+            if (matchedShipments.size() != 1) {
+                notifyLogService.record(provider, logCompanyCode, waybillNo, param, true, "AMBIGUOUS");
+                return Kuaidi100CallbackRspDTO.ok();
             }
 
-            notifyLogService.record(provider, logCompanyCode, waybillNo, param, true, "PROCESSED");
-            log.info("logistics.callback.processed companyCode={} waybillNo={} matched={} state={}",
-                    logCompanyCode, waybillNo, matchedShipments.size(), result.state());
+            Shipment shipment = matchedShipments.getFirst();
+            boolean applied = MerchantContext.callAs(shipment.getMerchantId(),
+                    () -> ingestionService.applyTrackResult(shipment.getId(), result));
+            notifyLogService.record(provider, logCompanyCode, waybillNo, param, true,
+                    applied ? "PROCESSED" : "AMBIGUOUS");
             return Kuaidi100CallbackRspDTO.ok();
         } catch (RuntimeException e) {
             notifyLogService.record(provider, logCompanyCode, waybillNo, param, true, "FAILED");

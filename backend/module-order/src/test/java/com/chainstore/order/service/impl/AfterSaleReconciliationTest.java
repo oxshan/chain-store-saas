@@ -84,6 +84,17 @@ class AfterSaleReconciliationTest {
     }
 
     @Test
+    void orphanedReservationCannotBeSilentlyReleased() {
+        item.setReverseStatus("IN_PROGRESS");
+        shop.setReverseStatus("IN_PROGRESS");
+        invalid();
+        add(AfterSaleStatus.REJECTED, other, 1, 100, 5, 0);
+        invalid();
+        add(AfterSaleStatus.CANCELLED, item, 1, 32, 2, 0);
+        assertThat(review().getShop().reverseStatus(4)).isEqualTo("NONE");
+    }
+
+    @Test
     void paymentAndShopMustMatchTheOriginalItems() {
         pay.setPayAmount(219L);
         invalid();

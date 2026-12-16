@@ -30,6 +30,7 @@ import com.chainstore.order.service.OrderAutoCompleteService;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
@@ -184,6 +185,39 @@ class OrderAfterSaleIntegrationTest extends IntegrationTest {
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    @Test
+    void concurrentResultsOnlyBookTheSameSuccessOnce() throws Exception {
+        long pending = MerchantContext.callAs(merchant, () -> {
+            long saleId = sale(paidItem, REFUNDING, 50, 3, 0);
+            sync();
+            return saleId;
+        });
+        var barrier = new CyclicBarrier(2);
+        var pool = Executors.newFixedThreadPool(2);
+        Callable<Integer> result = () -> {
+            barrier.await(5, TimeUnit.SECONDS);
+            return MerchantContext.callAs(merchant, () -> transactions.execute(transaction -> {
+                service.lockAndReview(shop, LOCATION, CUSTOMER);
+                int changed = sales.markRefunded(pending, shop, LOCATION, LocalDateTime.now(clock), null);
+                var review = service.synchronize(shop, LOCATION, CUSTOMER);
+                assertThat(review.getShop().getRefundedAmount()).isEqualTo(50);
+                return changed;
+            }));
+        };
+        try {
+            var first = pool.submit(result);
+            var second = pool.submit(result);
+            assertThat(first.get(15, TimeUnit.SECONDS) + second.get(15, TimeUnit.SECONDS)).isOne();
+        } finally {
+            pool.shutdownNow();
+            assertThat(pool.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
+        }
+        MerchantContext.runAs(merchant, () -> {
+            assertProgress("PARTIAL_REFUNDED", "PARTIAL_REFUNDED", "NONE", 1);
+            assertThat(orders.selectItemOrderById(paidItem, LOCATION).getVersion()).isEqualTo(2);
+        });
     }
 
     @Test

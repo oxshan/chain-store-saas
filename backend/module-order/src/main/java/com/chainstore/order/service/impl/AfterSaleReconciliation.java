@@ -7,6 +7,7 @@ import com.chainstore.order.model.AfterSale;
 import com.chainstore.order.model.AfterSaleItem;
 import com.chainstore.order.model.Order;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -21,10 +22,12 @@ final class AfterSaleReconciliation {
 
     static AfterSaleReviewBO review(Order shop, Order pay, List<Order> items,
                                     List<AfterSale> sales, List<AfterSaleItem> lines) {
-        require(pay != null && pay.getLevel() == OrderLevel.PAY && pay.getId().equals(shop.getPayOrderId())
+        require(shop.getFreightAmount() != null && pay != null && pay.getLevel() == OrderLevel.PAY
+                && pay.getId().equals(shop.getPayOrderId())
                 && pay.getId().equals(shop.getParentOrderId()) && sameOwner(shop, pay)
                 && shop.getQuantity().equals(pay.getQuantity()) && shop.getPayAmount().equals(pay.getPayAmount())
-                && shop.getPointsUsed().equals(pay.getPointsUsed()) && shop.getFreightAmount().equals(pay.getFreightAmount()));
+                && shop.getPointsUsed().equals(pay.getPointsUsed())
+                && shop.getFreightAmount().equals(pay.getFreightAmount()));
         AfterSaleHistory history = AfterSaleHistory.from(shop, sales, lines);
         Map<Long, Order> byId = new HashMap<>();
         long quantity = 0;
@@ -41,11 +44,14 @@ final class AfterSaleReconciliation {
         }
         require(quantity > 0 && quantity == shop.getQuantity() && cash == shop.getPayAmount()
                 && points == shop.getPointsUsed());
+        Set<Long> recorded = new HashSet<>();
         for (AfterSaleItem line : lines) {
             Order item = byId.get(line.getItemOrderId());
             require(item != null && line.getQuantity() <= item.getQuantity()
                     && line.getRefundAmount() <= item.getPayAmount() && line.getRefundPoints() <= item.getPointsUsed());
+            recorded.add(line.getItemOrderId());
         }
+        require(!"IN_PROGRESS".equals(shop.getReverseStatus()) || !recorded.isEmpty());
         var refunded = history.refunded().stream().collect(Collectors.groupingBy(AfterSaleItem::getItemOrderId));
         var pending = history.pending().stream().collect(Collectors.groupingBy(AfterSaleItem::getItemOrderId));
         Map<Long, AfterSaleProgressBO> progress = new HashMap<>();
@@ -55,6 +61,7 @@ final class AfterSaleReconciliation {
         int pendingPoints = 0;
         for (Order item : items) {
             Long id = item.getId();
+            require(!"IN_PROGRESS".equals(item.getReverseStatus()) || recorded.contains(id));
             AfterSaleProgressBO row = reconcileItem(item, refunded.getOrDefault(id, List.of()),
                     pending.getOrDefault(id, List.of()));
             progress.put(id, row);

@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.chainstore.order.mapper.OrderMapper">
+    <resultMap id="BaseResultMap" type="com.chainstore.order.model.Order" autoMapping="true">
+        <id column="id" property="id"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        ord.id, ord.merchant_id, ord.order_no, ord.level, ord.parent_order_id, ord.pay_order_id,
+        ord.customer_id, ord.member_id, ord.location_id, ord.pickup_location_id, ord.fulfillment_type,
+        ord.product_id, ord.sku_id, ord.hq_product_id, ord.hq_sku_id, ord.snapshot_id, ord.quantity,
+        ord.goods_amount, ord.promotion_amount, ord.points_used, ord.points_amount, ord.freight_amount,
+        ord.pay_amount, ord.promotion_detail, ord.status, ord.status_ex, ord.reverse_status,
+        ord.refunded_quantity, ord.refunded_amount, ord.expired_at, ord.pickup_date,
+        ord.pickup_slot_start, ord.pickup_slot_end, ord.expected_ship_date, ord.buyer_remark, ord.seller_remark,
+        ord.pay_time, ord.ship_time, ord.receive_time, ord.complete_time, ord.cancel_time, ord.receive_type,
+        ord.cancel_reason, ord.visible, ord.platform_type, ord.source, ord.extra, ord.version,
+        ord.created_at, ord.updated_at, ord.created_by, ord.updated_by
+    </sql>
+
+    <sql id="CommonInsertColumns">
+        id, order_no, customer_id, member_id, quantity, goods_amount, promotion_amount, points_used,
+        points_amount, pay_amount, status, pay_time, extra, created_at, updated_at, created_by, updated_by
+    </sql>
+    <sql id="CommonInsertValues">
+        #{id}, #{orderNo}, #{customerId}, #{memberId}, #{quantity}, #{goodsAmount}, #{promotionAmount},
+        #{pointsUsed}, #{pointsAmount}, #{payAmount}, #{status}, #{payTime}, #{extra},
+        #{createdAt}, #{createdAt}, #{createdBy}, #{createdBy}
+    </sql>
+
+    <insert id="insertPayOrder">
+        INSERT INTO ord_order
+            (<include refid="CommonInsertColumns"/>, level, freight_amount, expired_at, visible, platform_type, source)
+        VALUES
+            (<include refid="CommonInsertValues"/>,
+             CASE WHEN #{level} = 'PAY' AND #{parentOrderId} IS NULL AND #{payOrderId} IS NULL THEN 'PAY' END,
+             #{freightAmount}, #{expiredAt}, 1, #{platformType}, #{source})
+    </insert>
+
+    <insert id="insertShopOrder">
+        INSERT INTO ord_order
+            (<include refid="CommonInsertColumns"/>, level, parent_order_id, pay_order_id, location_id,
+             pickup_location_id, fulfillment_type, freight_amount, promotion_detail, reverse_status, expired_at,
+             pickup_date, pickup_slot_start, pickup_slot_end, expected_ship_date, buyer_remark, seller_remark, visible)
+        SELECT <include refid="CommonInsertValues"/>, 'SHOP', pay.id, pay.id, #{locationId},
+               #{pickupLocationId}, #{fulfillmentType}, #{freightAmount}, #{promotionDetail}, 'NONE', #{expiredAt},
+               #{pickupDate}, #{pickupSlotStart}, #{pickupSlotEnd}, #{expectedShipDate}, #{buyerRemark}, #{sellerRemark}, 1
+        FROM ord_order pay
+        WHERE pay.level = 'PAY' AND pay.id = #{parentOrderId} AND pay.id = #{payOrderId}
+          AND pay.customer_id = #{customerId} AND pay.member_id = #{memberId}
+          AND #{level} = 'SHOP' AND #{locationId} IS NOT NULL AND #{fulfillmentType} IN ('PICKUP', 'EXPRESS')
+    </insert>
+
+    <insert id="insertItemOrder">
+        INSERT INTO ord_order
+            (<include refid="CommonInsertColumns"/>, level, parent_order_id, pay_order_id, location_id,
+             fulfillment_type, product_id, sku_id, hq_product_id, hq_sku_id, snapshot_id,
+             reverse_status, refunded_quantity, refunded_amount)
+        SELECT <include refid="CommonInsertValues"/>, 'ITEM', shop.id, shop.pay_order_id, shop.location_id,
+               shop.fulfillment_type, #{productId}, #{skuId}, #{hqProductId}, #{hqSkuId}, #{snapshotId},
+               'NONE', 0, 0
+        FROM ord_order shop
+        WHERE shop.level = 'SHOP' AND shop.id = #{parentOrderId} AND shop.pay_order_id = #{payOrderId}
+          AND shop.customer_id = #{customerId} AND shop.member_id = #{memberId}
+          AND shop.location_id = #{locationId} AND shop.fulfillment_type = #{fulfillmentType}
+          AND #{level} = 'ITEM'
+          AND EXISTS (SELECT 1 FROM ord_order pay WHERE pay.level = 'PAY' AND pay.id = shop.pay_order_id)
+          AND EXISTS (SELECT 1 FROM ord_item_snapshot snap WHERE snap.id = #{snapshotId})
+    </insert>
+
+    <select id="selectPayOrderById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM ord_order ord
+        WHERE ord.level = 'PAY' AND ord.id = #{id}
+    </select>
+
+    <select id="selectShopOrderById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM ord_order ord
+        WHERE ord.level = 'SHOP' AND ord.id = #{id} AND ord.location_id = #{locationId}
+    </select>
+
+    <select id="selectItemOrderById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM ord_order ord
+        WHERE ord.level = 'ITEM' AND ord.id = #{id} AND ord.location_id = #{locationId}
+    </select>
+
+    <select id="selectShopOrdersByPayId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM ord_order ord
+        JOIN ord_order pay ON pay.id = ord.parent_order_id AND pay.level = 'PAY'
+        WHERE ord.level = 'SHOP' AND ord.parent_order_id = #{payId} AND ord.pay_order_id = pay.id
+        ORDER BY ord.id
+    </select>
+
+    <select id="selectItemsByShopId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM ord_order ord
+        JOIN ord_order shop ON shop.id = ord.parent_order_id AND shop.level = 'SHOP'
+        WHERE ord.level = 'ITEM' AND ord.parent_order_id = #{shopId} AND ord.pay_order_id = shop.pay_order_id
+          AND ord.location_id = #{locationId} AND shop.location_id = #{locationId}
+        ORDER BY ord.id
+    </select>
+
+    <sql id="UpdateStatus">
+        UPDATE ord_order
+        SET status = #{order.status}, pay_time = #{order.payTime}, cancel_time = #{order.cancelTime},
+            cancel_reason = #{order.cancelReason}, updated_at = #{order.updatedAt}, updated_by = #{order.updatedBy},
+            version = version + 1
+    </sql>
+    <sql id="ExpectedOrder">
+        id = #{order.id} AND level = #{order.level} AND status = #{expectedStatus} AND version = #{order.version}
+    </sql>
+
+    <update id="updatePayStatus">
+        <include refid="UpdateStatus"/>, expired_at = #{order.expiredAt}
+        WHERE level = 'PAY' AND <include refid="ExpectedOrder"/>
+    </update>
+
+    <update id="updateShopStatus">
+        <include refid="UpdateStatus"/>, expired_at = #{order.expiredAt}
+        WHERE level = 'SHOP' AND location_id = #{order.locationId} AND <include refid="ExpectedOrder"/>
+    </update>
+
+    <update id="updateItemStatus">
+        <include refid="UpdateStatus"/>
+        WHERE level = 'ITEM' AND location_id = #{order.locationId} AND <include refid="ExpectedOrder"/>
+    </update>
+</mapper>

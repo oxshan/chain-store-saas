@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.chainstore.order.mapper.OrderAddressMapper">
+    <resultMap id="BaseResultMap" type="com.chainstore.order.model.OrderAddress" autoMapping="true">
+        <id column="id" property="id"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        addr.id, addr.merchant_id, addr.order_id, addr.address_type, addr.name, addr.phone,
+        addr.province_code, addr.city_code, addr.district_code, addr.province, addr.city,
+        addr.district, addr.street, addr.detail, addr.created_at, addr.updated_at, addr.created_by, addr.updated_by
+    </sql>
+
+    <insert id="insertShopAddress">
+        INSERT INTO ord_order_address
+            (id, order_id, address_type, name, phone, province_code, city_code, district_code,
+             province, city, district, street, detail, created_at, updated_at, created_by, updated_by)
+        SELECT #{address.id}, shop.id, #{address.addressType}, #{address.name}, #{address.phone},
+               #{address.provinceCode}, #{address.cityCode}, #{address.districtCode}, #{address.province},
+               #{address.city}, #{address.district}, #{address.street}, #{address.detail},
+               #{address.createdAt}, #{address.createdAt}, #{address.createdBy}, #{address.createdBy}
+        FROM ord_order shop
+        WHERE shop.level = 'SHOP' AND shop.id = #{address.orderId} AND shop.location_id = #{locationId}
+          AND #{address.addressType} IN ('SHIP_TO', 'SHIP_FROM')
+    </insert>
+
+    <select id="selectShopAddresses" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM ord_order_address addr
+        JOIN ord_order shop ON shop.id = addr.order_id AND shop.level = 'SHOP'
+        WHERE addr.order_id = #{shopId} AND shop.location_id = #{locationId}
+        ORDER BY addr.id
+    </select>
+</mapper>

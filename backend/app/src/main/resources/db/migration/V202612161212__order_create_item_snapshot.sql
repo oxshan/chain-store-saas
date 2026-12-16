@@ -1,0 +1,21 @@
+CREATE TABLE ord_item_snapshot (
+    id                   BIGINT       NOT NULL,
+    merchant_id          BIGINT       NOT NULL,
+    md5                  CHAR(32)     NOT NULL,
+    title                VARCHAR(128) NOT NULL,
+    image_key            VARCHAR(255) NOT NULL,
+    spec_text            VARCHAR(255) NOT NULL,
+    spec_json            JSON         NOT NULL,
+    options_json         JSON         NOT NULL,
+    original_price       BIGINT       NOT NULL,
+    price                BIGINT       NOT NULL,
+    seven_day_return     TINYINT(1)   NOT NULL,
+    presale_lead_minutes INT          NOT NULL,
+    detail               JSON         NOT NULL,
+    created_at           DATETIME(3)  NOT NULL,
+    updated_at           DATETIME(3)  NOT NULL,
+    created_by           BIGINT       NULL,
+    updated_by           BIGINT       NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_item_snapshot_md5 (merchant_id, md5)
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci COMMENT = 'M5 商品行快照';

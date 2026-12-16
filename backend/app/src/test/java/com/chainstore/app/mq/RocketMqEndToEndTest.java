@@ -21,7 +21,6 @@ import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -29,6 +28,7 @@ import org.apache.rocketmq.client.annotation.RocketMQMessageListener;
 import org.apache.rocketmq.client.apis.consumer.ConsumeResult;
 import org.apache.rocketmq.client.apis.message.MessageView;
 import org.apache.rocketmq.client.core.RocketMQListener;
+import org.apache.rocketmq.client.support.DefaultListenerContainer;
 import org.awaitility.Awaitility;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,6 +36,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -43,6 +44,7 @@ import org.testcontainers.containers.FixedHostPortGenericContainer;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.images.builder.Transferable;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * 端到端验证 RocketMQ 的 Spring 集成（rocketmq-v5-client-spring-boot-starter）在 Spring Boot 4 下可用：
@@ -50,6 +52,7 @@ import org.testcontainers.images.builder.Transferable;
  * 包括立即消息和 {@code deliver_at} 延时消息。
  */
 @Import(RocketMqEndToEndTest.Config.class)
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class RocketMqEndToEndTest extends IntegrationTest {
 
     static final String TOPIC = "foundation-e2e";
@@ -58,7 +61,8 @@ class RocketMqEndToEndTest extends IntegrationTest {
      * 应用里业务监听器订阅的主题和消费组（与 deploy/docker-compose.yml 的 rocketmq-init 一致）。
      * 开启 MQ 后这些监听器都会启动，RocketMQ 5 要求主题预先存在，所以这里一并建好。
      */
-    static final List<String> APP_TOPICS = List.of(
+    static final List<String> TOPICS = List.of(
+            TOPIC,
             CustomerLoggedInShop.TOPIC,
             "product-sync",
             OrderUnpaidTimeoutEvent.TOPIC,
@@ -66,7 +70,8 @@ class RocketMqEndToEndTest extends IntegrationTest {
             ShipmentCreatedEvent.TOPIC,
             ShipmentSignedEvent.TOPIC,
             SmsNotificationEvent.TOPIC);
-    static final List<String> APP_GROUPS = List.of(
+    static final List<String> GROUPS = List.of(
+            GROUP,
             "member-customer-logged-in-shop",
             "product-sync",
             OrderUnpaidTimeoutConsumer.GROUP,
@@ -87,7 +92,14 @@ class RocketMqEndToEndTest extends IntegrationTest {
             .withCopyToContainer(Transferable.of(
                     "brokerClusterName=DefaultCluster\nbrokerName=broker-a\nbrokerId=0\nbrokerIP1=127.0.0.1\n"), "/tmp/broker.conf")
             .withCopyToContainer(Transferable.of(
-                    "{\"rocketMQClusterName\":\"DefaultCluster\",\"grpcServerPort\":" + PROXY_PORT + "}"), "/tmp/proxy.json")
+                    """
+                    {
+                      "rocketMQClusterName": "DefaultCluster",
+                      "grpcServerPort": %d,
+                      "grpcClientConsumerMinLongPollingTimeoutMillis": 1000,
+                      "grpcClientConsumerMaxLongPollingTimeoutMillis": 2000
+                    }
+                    """.formatted(PROXY_PORT)), "/tmp/proxy.json")
             .withCommand("sh", "-c",
                     "sh mqnamesrv & sleep 3; exec sh mqbroker -n localhost:9876 -c /tmp/broker.conf --enable-proxy -pc /tmp/proxy.json")
             .waitingFor(Wait.forLogMessage(".*rocketmq-proxy startup successfully.*", 1))
@@ -97,44 +109,43 @@ class RocketMqEndToEndTest extends IntegrationTest {
         ROCKETMQ.start();
         try {
             createTopicAndGroup();
-        } catch (IOException | InterruptedException e) {
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        } catch (IOException e) {
             throw new IllegalStateException(e);
         }
     }
 
-    /**
-     * 建主题和消费组，并等到 namesrv 里能查到全部主题路由为止。
-     * 代理就绪时 broker 可能还没向 namesrv 注册完，这时建主题会失败或路由还查不到，所以带重试。
-     */
     private static void createTopicAndGroup() throws IOException, InterruptedException {
-        List<String> topics = new ArrayList<>(APP_TOPICS);
-        topics.add(TOPIC);
-        List<String> groups = new ArrayList<>(APP_GROUPS);
-        groups.add(GROUP);
-        String last = "";
-        for (int attempt = 0; attempt < 60; attempt++) {
-            boolean ready = true;
-            for (String topic : topics) {
-                ROCKETMQ.execInContainer("sh", "mqadmin", "updateTopic", "-n", "localhost:9876", "-c", "DefaultCluster",
-                        "-t", topic, "-a", "+message.type=NORMAL");
-            }
-            for (String group : groups) {
-                ROCKETMQ.execInContainer("sh", "mqadmin", "updateSubGroup", "-n", "localhost:9876", "-c", "DefaultCluster", "-g", group);
-            }
-            for (String topic : topics) {
-                var route = ROCKETMQ.execInContainer("sh", "mqadmin", "topicRoute", "-n", "localhost:9876", "-t", topic);
-                if (route.getExitCode() != 0 || !route.getStdout().contains("brokerDatas") || !route.getStdout().contains("broker-a")) {
-                    last = topic + ": " + route.getStdout() + route.getStderr();
-                    ready = false;
-                    break;
-                }
-            }
-            if (ready) {
+        updateBatch("updateTopicList", TOPICS.stream().map(topic -> Map.of(
+                "topicName", topic, "readQueueNums", 8, "writeQueueNums", 8,
+                "attributes", Map.of("+message.type", "NORMAL"))).toList());
+        updateBatch("updateSubGroupList", GROUPS.stream().map(group -> Map.of("groupName", group)).toList());
+        long deadline = System.nanoTime() + Duration.ofSeconds(60).toNanos();
+        do {
+            var routes = ROCKETMQ.execInContainer("timeout", "15", "sh", "mqadmin", "topicList", "-n", "localhost:9876", "-c");
+            var registered = routes.getStdout().lines().map(line -> line.split("\\s+"))
+                    .filter(fields -> fields.length >= 2 && fields[0].equals("DefaultCluster"))
+                    .map(fields -> fields[1]).toList();
+            if (routes.getExitCode() == 0 && registered.containsAll(TOPICS)) {
                 return;
             }
+            if (System.nanoTime() >= deadline) {
+                throw new IllegalStateException("RocketMQ 主题路由未就绪: " + routes.getStdout() + routes.getStderr());
+            }
             Thread.sleep(1000);
+        } while (true);
+    }
+
+    private static void updateBatch(String command, List<?> configs) throws IOException, InterruptedException {
+        String file = "/tmp/" + command + ".json";
+        ROCKETMQ.copyFileToContainer(Transferable.of(new JsonMapper().writeValueAsBytes(configs)), file);
+        var result = ROCKETMQ.execInContainer("timeout", "30", "sh", "mqadmin", command,
+                "-n", "localhost:9876", "-b", "127.0.0.1:10911", "-f", file);
+        if (result.getExitCode() != 0 || !result.getStdout().contains("success")) {
+            throw new IllegalStateException(command + " 失败: " + result.getStdout() + result.getStderr());
         }
-        throw new IllegalStateException("RocketMQ 主题路由 60 秒内没有就绪: " + last);
     }
 
     private static int freePort() {
@@ -191,6 +202,13 @@ class RocketMqEndToEndTest extends IntegrationTest {
     TransactionTemplate tx;
     @Autowired
     JdbcClient jdbc;
+
+    @Test
+    void allConfiguredConsumersAreRunning(@Autowired List<DefaultListenerContainer> containers) {
+        assertThat(containers).allMatch(DefaultListenerContainer::isRunning);
+        assertThat(containers).extracting(DefaultListenerContainer::getTopic).containsExactlyInAnyOrderElementsOf(TOPICS);
+        assertThat(containers).extracting(DefaultListenerContainer::getConsumerGroup).containsExactlyInAnyOrderElementsOf(GROUPS);
+    }
 
     @Test
     void outboxMessagesReachARealRocketMqConsumerIncludingDelayedOnes() {

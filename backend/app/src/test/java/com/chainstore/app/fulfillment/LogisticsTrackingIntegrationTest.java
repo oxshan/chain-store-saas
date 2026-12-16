@@ -19,6 +19,7 @@ import com.chainstore.fulfillment.api.TrackNode;
 import com.chainstore.fulfillment.api.TrackResult;
 import com.chainstore.fulfillment.api.TrackSubscription;
 import com.chainstore.fulfillment.api.dto.CreateDeliveryShipmentCmd;
+import com.chainstore.fulfillment.api.dto.CreateReturnShipmentCmd;
 import com.chainstore.fulfillment.api.dto.ShipmentDTO;
 import com.chainstore.fulfillment.api.dto.ShipmentItemCmd;
 import com.chainstore.fulfillment.api.dto.ShipmentTraceSummaryDTO;
@@ -46,6 +47,7 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * F16-1 物流轨迹核心 MySQL/Redis 集成测试：
@@ -105,6 +107,8 @@ class LogisticsTrackingIntegrationTest extends IntegrationTest {
     TransactionTemplate tx;
     @Autowired
     JdbcClient jdbc;
+    @Autowired
+    JsonMapper jsonMapper;
 
     @BeforeEach
     void setUp() {
@@ -115,8 +119,44 @@ class LogisticsTrackingIntegrationTest extends IntegrationTest {
         jdbc.sql("DELETE FROM ful_shipment_item WHERE merchant_id IN (?, ?)").params(MERCHANT_A, MERCHANT_B).update();
         jdbc.sql("DELETE FROM ful_shipment WHERE merchant_id IN (?, ?)").params(MERCHANT_A, MERCHANT_B).update();
         jdbc.sql("DELETE FROM ful_track_notify_log WHERE waybill_no LIKE 'F16-%'").update();
-        jdbc.sql("DELETE FROM sys_mq_outbox WHERE merchant_id IN (?, ?) AND topic = ?")
-                .params(MERCHANT_A, MERCHANT_B, ShipmentSignedEvent.TOPIC).update();
+        jdbc.sql("DELETE FROM sys_mq_outbox WHERE merchant_id IN (?, ?) AND topic IN (?, ?)")
+                .params(MERCHANT_A, MERCHANT_B, ShipmentSignedEvent.TOPIC, ShipmentCreatedEvent.TOPIC).update();
+    }
+
+    @Test
+    void returnOutboxSubscribesOnceAndSignedTraceDoesNotPublishDeliveryEvent() throws Exception {
+        CreateReturnShipmentCmd cmd = CreateReturnShipmentCmd.builder()
+                .shopOrderId(760_102L).afterSaleId(760_103L).companyCode("SF").waybillNo("F16-RET-001")
+                .items(List.of(new ShipmentItemCmd(760_104L, 1))).build();
+        ShipmentDTO shipment = MerchantContext.callAs(MERCHANT_A, () -> tx.execute(status ->
+                shipmentApi.createReturnShipment(cmd)));
+        String payload = jdbc.sql("SELECT payload FROM sys_mq_outbox WHERE merchant_id = ? AND topic = ?")
+                .params(MERCHANT_A, ShipmentCreatedEvent.TOPIC).query(String.class).single();
+        ShipmentCreatedEvent event = jsonMapper.readValue(payload, ShipmentCreatedEvent.class);
+        assertThat(event.getShipmentType()).isEqualTo(ShipmentType.RETURN);
+        assertThat(event.getShipmentId()).isEqualTo(shipment.getId());
+        subscribeService.handleShipmentCreated(event);
+        subscribeService.handleShipmentCreated(event);
+        assertThat(fakeTracker.subscriptions).containsExactly(new TrackSubscription("shunfeng", "F16-RET-001", null));
+
+        String param = """
+                {"status":"shutdown","lastResult":{"com":"shunfeng","nu":"F16-RET-001","state":"301","ischeck":"1","data":[
+                  {"ftime":"2026-12-16 16:45:00","context":"商户已签收","status":"本人签收","statusCode":"301","areaName":"上海"}
+                ]}}
+                """.trim();
+        mvc.perform(post("/api/callback/v1/logistics/kuaidi100")
+                        .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                        .param("param", param).param("sign", sign(param)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.result").value(true));
+        MerchantContext.runAs(MERCHANT_A, () -> {
+            ShipmentDTO saved = shipmentApi.findReturnShipment(760_102L, 760_103L).orElseThrow();
+            assertThat(saved.getTrackSubscribed()).isTrue();
+            assertThat(saved.getSignedAt()).isNotNull();
+            assertThat(saved.getTrackState()).isEqualTo("301");
+            assertThat(shipmentTraceApi.getTracesByShipmentId(saved.getId()).getTraces()).hasSize(1);
+        });
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM sys_mq_outbox WHERE merchant_id = ? AND topic = ?")
+                .params(MERCHANT_A, ShipmentSignedEvent.TOPIC).query(Integer.class).single()).isZero();
     }
 
     @Test

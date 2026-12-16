@@ -1,14 +1,14 @@
 package com.chainstore.payment.api.dto;
 
-import lombok.Value;
+import lombok.Data;
 
 /** 成功支付的退款额度快照，金额单位为分。 */
-@Value
+@Data
 public class RefundQuotaDTO {
-    Long payOrderId;
-    Long paymentId;
-    Long paidAmount;
-    Long refundedAmount;
-    Long pendingAmount;
-    Long refundableAmount;
+    private final Long payOrderId;
+    private final Long paymentId;
+    private final Long paidAmount;
+    private final Long refundedAmount;
+    private final Long pendingAmount;
+    private final Long refundableAmount;
 }

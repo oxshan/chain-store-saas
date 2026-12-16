@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.chainstore.order.mapper.AfterSaleQueryMapper">
+    <resultMap id="BaseResultMap" type="com.chainstore.order.bo.AfterSaleRowBO" autoMapping="true">
+        <id column="id" property="id"/>
+    </resultMap>
+    <sql id="Base_Column_List">
+        sale.id, sale.after_sale_no, sale.shop_order_id, sale.location_id, sale.type, sale.status,
+        sale.refund_amount, sale.refund_points, sale.created_at, shop.order_no, shop.freight_amount, shop.pay_amount
+    </sql>
+    <sql id="VisibleSales">
+        FROM ord_after_sale sale
+        JOIN ord_order shop ON shop.id = sale.shop_order_id AND shop.location_id = sale.location_id
+        WHERE shop.level = 'SHOP'
+        <if test="query.customerId != null">
+            AND shop.customer_id = #{query.customerId} AND shop.visible = 1
+        </if>
+        <choose>
+            <when test="query.locationIds != null and query.locationIds.isEmpty()">AND 1 = 0</when>
+            <when test="query.locationIds != null">
+                AND sale.location_id IN
+                <foreach collection="query.locationIds" item="location" open="(" separator="," close=")">
+                    #{location}
+                </foreach>
+            </when>
+        </choose>
+        <if test="query.storeId != null">AND sale.location_id = #{query.storeId}</if>
+        <if test="query.locationId != null">AND sale.location_id = #{query.locationId}</if>
+        <if test="query.status != null">AND sale.status = #{query.status}</if>
+        <if test="query.afterSaleNo != null and query.afterSaleNo != ''">
+            AND sale.after_sale_no = #{query.afterSaleNo}
+        </if>
+        <if test="query.orderNo != null and query.orderNo != ''">AND shop.order_no = #{query.orderNo}</if>
+    </sql>
+    <select id="pageMerchant" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        <include refid="VisibleSales"/>
+        ORDER BY sale.id DESC
+    </select>
+    <select id="listMall" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        <include refid="VisibleSales"/>
+        <if test="query.cursorId != null">AND sale.id &lt; #{query.cursorId}</if>
+        ORDER BY sale.id DESC LIMIT #{limit}
+    </select>
+    <select id="detail" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>, sale.reason, sale.description, sale.reject_reason,
+               sale.reviewed_at, sale.refunded_at, sale.return_company_code, sale.return_waybill_no
+        <include refid="VisibleSales"/>
+        AND sale.id = #{query.id}
+    </select>
+    <select id="lines" resultType="com.chainstore.order.bo.AfterSaleLineBO">
+        SELECT line.after_sale_id, line.item_order_id, line.quantity, line.refund_amount, line.refund_points,
+               item.quantity AS ordered_quantity, item.pay_amount, item.points_used, snap.title, snap.spec_text
+        FROM ord_after_sale_item line
+        JOIN ord_after_sale sale ON sale.id = line.after_sale_id
+        JOIN ord_order shop ON shop.id = sale.shop_order_id
+        LEFT JOIN ord_order item ON item.id = line.item_order_id AND item.level = 'ITEM'
+            AND item.parent_order_id = shop.id AND item.pay_order_id = shop.pay_order_id
+            AND item.customer_id = shop.customer_id AND item.member_id = shop.member_id
+            AND item.location_id = shop.location_id
+        LEFT JOIN ord_item_snapshot snap ON snap.id = item.snapshot_id
+        WHERE line.after_sale_id IN
+        <foreach collection="ids" item="saleId" open="(" separator="," close=")">#{saleId}</foreach>
+        ORDER BY line.after_sale_id, line.item_order_id
+    </select>
+</mapper>

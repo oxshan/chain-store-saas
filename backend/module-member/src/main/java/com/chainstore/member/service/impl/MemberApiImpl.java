@@ -9,11 +9,12 @@ import com.chainstore.member.model.Member;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 入会：按 (商户, 顾客) 幂等建会员。 */
+/** 按当前商户和顾客查询会员或幂等入会。 */
 @Service
 public class MemberApiImpl implements MemberApi {
 
@@ -25,6 +26,13 @@ public class MemberApiImpl implements MemberApi {
         this.members = members;
         this.customers = customers;
         this.clock = clock;
+    }
+
+    @Override
+    public Optional<Long> findMemberId(long customerId) {
+        MerchantContext.require();
+        Member member = members.selectByCustomerId(customerId);
+        return member == null ? Optional.empty() : Optional.of(member.getId());
     }
 
     /**

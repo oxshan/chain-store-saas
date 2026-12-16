@@ -25,7 +25,9 @@ require(sys.argv[1:] in ([], ["--init"]), "只支持 --init 或无参数复跑�
 require(os.environ.get("SPRING_PROFILES_ACTIVE") == "dev", "必须显式设置 SPRING_PROFILES_ACTIVE=dev")
 for key in ("DOCKER_HOST", "DOCKER_CONTEXT", "COMPOSE_FILE", "COMPOSE_PROJECT_NAME", "BASE_URL",
             "API_BASE_URL", "DEMO_BASE_URL", "SEED_BASE_URL", "BACKEND_URL", "SMS_MOCK_URL", "MYSQL_HOST",
-            "REDIS_HOST", "ROCKETMQ_ENDPOINTS", "SPRING_DATASOURCE_URL", "SPRING_APPLICATION_JSON"):
+            "REDIS_HOST", "ROCKETMQ_ENDPOINTS", "SPRING_DATASOURCE_URL", "SPRING_APPLICATION_JSON",
+            "WECHATPAY_BASE_URL", "WECHATPAY_NOTIFY_URL", "WECHATPAY_MOCK_PUBLIC_URL", "KUAIDI100_URL",
+            "LOGISTICS_CALLBACK_URL"):
     require(not os.environ.get(key), f"请移除外部目标设置 {key}")
 
 root = Path.cwd()
@@ -33,6 +35,8 @@ work = root / "target/seed-demo"
 state_file = work / "state.json"
 config_file = work / "compose.json"
 clean_env = {key: os.environ[key] for key in ("PATH", "HOME")}
+cashier = "http://mock-wechatpay:8091"
+notify = "http://backend:8080/api/callback/v1/payments/wechat"
 
 
 def run(*args, env=clean_env):
@@ -67,6 +71,8 @@ def prepare():
                                "deploy/docker-compose.yml", "config", "--format", "json", env=env))
     services = config["services"]
     del services["admin-web"]
+    services["backend"]["environment"]["WECHATPAY_NOTIFY_URL"] = notify
+    services["mock-wechatpay"]["environment"]["WECHATPAY_MOCK_PUBLIC_URL"] = cashier
     services["backend"]["environment"]["BITIFUL_ENDPOINT"] = "http://127.0.0.1:1"
     config["networks"]["default"]["internal"] = True
     config["networks"]["web"] = {}
@@ -128,7 +134,10 @@ def check_instance():
     require(backend["Cmd"] == ["java", "-jar", "/app.jar"]
             and "BACKEND_URL=http://backend:8080" in services["mall-h5"]["Config"]["Env"]
             and "MYSQL_HOST=mysql" in services["mock-sms"]["Config"]["Env"], "服务目标异常")
+    require(f"WECHATPAY_MOCK_PUBLIC_URL={cashier}" in services["mock-wechatpay"]["Config"]["Env"],
+            "模拟收银台配置异常")
     for setting in ("SPRING_PROFILES_ACTIVE=dev", "MYSQL_HOST=mysql", "REDIS_HOST=redis",
+                    f"WECHATPAY_NOTIFY_URL={notify}", "LOGISTICS_CALLBACK_URL=http://backend:8080/api/callback/v1/logistics/kuaidi100",
                     "ROCKETMQ_ENDPOINTS=rocketmq-broker:8081", "SMS_MOCK_URL=http://mock-sms:8092",
                     "AMAP_URL=http://mock-map:8094", "WECHATPAY_BASE_URL=http://mock-wechatpay:8091",
                     "KUAIDI100_URL=http://mock-logistics:8093", "PLATFORM_ADMIN_USERNAME=f21admin"):
@@ -139,7 +148,7 @@ def check_instance():
         require(len(bindings) == 1 and bindings[0]["HostIp"] == "127.0.0.1", "只允许本机回环端口")
         return int(bindings[0]["HostPort"])
 
-    return port("mall-h5", "80"), port("mock-sms", "8092")
+    return port("mall-h5", "80"), port("mock-sms", "8092"), services["mall-h5"]["Id"]
 
 
 state = {}
@@ -154,7 +163,7 @@ if sys.argv[1:]:
 else:
     require(state_file.is_file() and not state_file.is_symlink(), "没有本工作区创建的隔离实例，请先使用 --init")
     state = json.loads(state_file.read_text())
-web_port, sms_port = check_instance()
+web_port, sms_port, web_id = check_instance()
 print("隔离检查通过", state["project"], web_port, sms_port)
 
 

@@ -1,9 +1,9 @@
 package com.chainstore.order.service.impl;
 
-record PricingAmounts(int quantity, Long goodsAmount, Long fullReductionAmount, Long couponAmount,
+public record PricingAmounts(int quantity, Long goodsAmount, Long fullReductionAmount, Long couponAmount,
         int pointsUsed, Long pointsAmount, Long freightAmount, Long payAmount) {
 
-    long promotionAmount() {
+    public long promotionAmount() {
         return Math.addExact(fullReductionAmount, couponAmount);
     }
 

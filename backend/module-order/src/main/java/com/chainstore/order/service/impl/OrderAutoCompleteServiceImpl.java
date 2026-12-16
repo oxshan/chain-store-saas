@@ -30,7 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class OrderAutoCompleteServiceImpl implements OrderAutoCompleteService {
 
     private static final Set<String> ALLOW_COMPLETE_REVERSE_STATUS =
-            Set.of("NONE", "CLOSED", "REJECTED", "COMPLETED");
+            Set.of("NONE", "CLOSED", "REJECTED", "COMPLETED", "PARTIAL_REFUNDED", "REFUNDED");
 
     private final OrderMapper orderMapper;
     private final OrderOperateLogMapper orderOperateLogMapper;
@@ -45,6 +45,7 @@ public class OrderAutoCompleteServiceImpl implements OrderAutoCompleteService {
         LocalDateTime now = LocalDateTime.now(clock);
         if (shop == null
                 || shop.getStatus() != RECEIVED
+                || blocksCompletion(shop)
                 || shop.getExpiredAt() == null
                 || shop.getExpiredAt().isAfter(now)) {
             return false;
@@ -55,12 +56,16 @@ public class OrderAutoCompleteServiceImpl implements OrderAutoCompleteService {
             throw new BizException(ORDER_STATUS_CONFLICT);
         }
         for (Order item : items) {
-            if (hasActiveAfterSale(item)) {
+            if (blocksCompletion(item)) {
                 return false;
             }
         }
 
+        boolean completedAnyItem = false;
         for (Order item : items) {
+            if (item.getStatus() == CLOSED && "REFUNDED".equals(item.getReverseStatus())) {
+                continue;
+            }
             if (item.getStatus() != RECEIVED) {
                 throw new BizException(ORDER_STATUS_CONFLICT);
             }
@@ -71,6 +76,10 @@ public class OrderAutoCompleteServiceImpl implements OrderAutoCompleteService {
             if (orderOperateLogMapper.insertItemLog(itemLog, item.getLocationId()) != 1) {
                 throw new BizException(ORDER_STATUS_CONFLICT);
             }
+            completedAnyItem = true;
+        }
+        if (!completedAnyItem) {
+            return false;
         }
 
         OrderOperateLog shopLog = OrderTimerConvert.markAutoCompleted(shop, idGenerator.nextId(), now);
@@ -85,8 +94,8 @@ public class OrderAutoCompleteServiceImpl implements OrderAutoCompleteService {
         return true;
     }
 
-    private static boolean hasActiveAfterSale(Order item) {
-        String reverseStatus = item.getReverseStatus();
+    private static boolean blocksCompletion(Order order) {
+        String reverseStatus = order.getReverseStatus();
         return reverseStatus != null && !ALLOW_COMPLETE_REVERSE_STATUS.contains(reverseStatus);
     }
 

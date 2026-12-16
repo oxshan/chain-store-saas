@@ -2,7 +2,7 @@ export type PaymentScene = 'H5'
 
 export type PaymentPollState = 'PENDING' | 'SUCCESS' | 'CLOSED'
 
-export type PaymentOrderStatus = 'CREATED' | 'PAID' | 'CANCELED' | 'CLOSED'
+export type PaymentOrderStatus = 'CREATED' | 'PAID' | 'SHIPPED' | 'RECEIVED' | 'COMPLETED' | 'CANCELED' | 'CLOSED'
 
 export type PaymentFulfillmentType = 'EXPRESS' | 'PICKUP'
 
@@ -20,7 +20,7 @@ export interface CreatePaymentResult {
   payOrderId: string
   payOrderNo: string
   amount: number
-  status: string
+  status: LatestPaymentStatus
   payUrl: string
   expireAt: string | null
 }

@@ -16,6 +16,7 @@ import {
   formatFenFixed,
   isSafePayUrl,
   isValidShopCode,
+  resolvePayUrlRedirect,
   type PayUrlNavigator,
 } from '@/utils/payment'
 
@@ -191,7 +192,7 @@ async function handlePay() {
       return
     }
     payIdempotencyKey.value = null
-    props.navigate(res.payUrl)
+    props.navigate(resolvePayUrlRedirect(res.payUrl, props.shopCode))
   } catch (err) {
     if (unmounted) return
     if (err instanceof ApiError && err.httpStatus === 200) {

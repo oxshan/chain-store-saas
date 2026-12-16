@@ -36,6 +36,36 @@ export function defaultNavigateToPayUrl(url: string): void {
   window.location.assign(url)
 }
 
+/**
+ * 将 payUrl 中本店铺相对路径的 redirect_url 补全为当前站点的绝对 URL，
+ * 以兼容跨源收银台（如微信支付 H5 与 mock-services/wechatpay 仅接受 http/https 绝对回跳地址）。
+ */
+export function resolvePayUrlRedirect(
+  payUrl: string,
+  shopCode: string,
+  origin: string = typeof window !== 'undefined' ? window.location.origin : '',
+): string {
+  if (!isSafePayUrl(payUrl) || !isValidShopCode(shopCode) || !origin) return payUrl
+  if (!/^https?:\/\//i.test(payUrl) || !/^https?:\/\//i.test(origin)) return payUrl
+  try {
+    const parsed = new URL(payUrl)
+    const redirect = parsed.searchParams.get('redirect_url')
+    const shopPrefix = `/s/${encodeURIComponent(shopCode)}`
+    if (
+      redirect &&
+      redirect.startsWith(shopPrefix) &&
+      (redirect.length === shopPrefix.length || ['/', '?', '#'].includes(redirect[shopPrefix.length])) &&
+      !redirect.startsWith('//')
+    ) {
+      parsed.searchParams.set('redirect_url', `${origin.replace(/\/$/, '')}${redirect}`)
+      return parsed.toString()
+    }
+    return payUrl
+  } catch {
+    return payUrl
+  }
+}
+
 /** 分 → 固定两位小数元字符串（如 18800 → '188.00'，0 → '0.00'）。 */
 export function formatFenFixed(fen: number | null | undefined): string {
   if (typeof fen !== 'number' || !Number.isFinite(fen)) return '0.00'

@@ -8,6 +8,7 @@ import {
   formatPickupSchedule,
   isSafePayUrl,
   isValidShopCode,
+  resolvePayUrlRedirect,
 } from './payment'
 
 describe('payment utils', () => {
@@ -47,6 +48,37 @@ describe('payment utils', () => {
 
   it('构造本店铺支付结果页路径', () => {
     expect(buildPayResultPath('orange-cake', '9007199254741001')).toBe('/s/orange-cake/orders/9007199254741001/pay-result')
+  })
+
+  it('将本店铺相对 redirect_url 补全为绝对 URL，且不改写跨店或非相对回跳地址', () => {
+    expect(
+      resolvePayUrlRedirect(
+        'http://localhost:8091/cashier?prepay_id=p1&redirect_url=%2Fs%2Forange-cake%2Forders%2F1001%2Fpay-result',
+        'orange-cake',
+        'http://localhost:5174',
+      ),
+    ).toBe(
+      'http://localhost:8091/cashier?prepay_id=p1&redirect_url=http%3A%2F%2Flocalhost%3A5174%2Fs%2Forange-cake%2Forders%2F1001%2Fpay-result',
+    )
+
+    // 无 redirect_url 或已是绝对地址或跨店路径时保持不变
+    expect(
+      resolvePayUrlRedirect('https://wxpay.mock.local/cashier?prepay_id=p1', 'orange-cake', 'http://localhost:5174'),
+    ).toBe('https://wxpay.mock.local/cashier?prepay_id=p1')
+    expect(
+      resolvePayUrlRedirect(
+        'http://localhost:8091/cashier?prepay_id=p1&redirect_url=%2Fs%2Fother-shop%2Forders%2F1001%2Fpay-result',
+        'orange-cake',
+        'http://localhost:5174',
+      ),
+    ).toBe('http://localhost:8091/cashier?prepay_id=p1&redirect_url=%2Fs%2Fother-shop%2Forders%2F1001%2Fpay-result')
+    expect(
+      resolvePayUrlRedirect(
+        'http://localhost:8091/cashier?prepay_id=p1&redirect_url=https%3A%2F%2Fevil.example%2Fx',
+        'orange-cake',
+        'http://localhost:5174',
+      ),
+    ).toBe('http://localhost:8091/cashier?prepay_id=p1&redirect_url=https%3A%2F%2Fevil.example%2Fx')
   })
 
   it('金额、倒计时与履约文案格式化', () => {

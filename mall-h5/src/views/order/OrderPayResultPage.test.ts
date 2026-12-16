@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import Vant, { showToast } from 'vant'
-import { createApp, nextTick, type App } from 'vue'
+import { Button, Empty, Icon, Loading, showToast } from 'vant'
+import { createApp, defineComponent, h, nextTick, type App } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mallHttp } from '@/api'
@@ -55,6 +55,20 @@ interface Mounted {
 
 const mountedApps: Mounted[] = []
 
+// Stub VanNavBar 避免 Vant usePlaceholder/useHeight 在 onMounted 中调度无法取消的真实 setTimeout，
+// 防止 jsdom 销毁 window 后触发 ReferenceError: window is not defined。
+const VanNavBarStub = defineComponent({
+  name: 'VanNavBar',
+  props: {
+    title: { type: String, default: '' },
+    leftArrow: { type: Boolean, default: false },
+  },
+  emits: ['click-left', 'click-right'],
+  setup(props) {
+    return () => h('header', { class: 'van-nav-bar-stub' }, props.title)
+  },
+})
+
 async function mountResult(options?: {
   shopCode?: string
   payOrderId?: string
@@ -98,9 +112,11 @@ async function mountResult(options?: {
   document.body.appendChild(host)
   const app = createApp(OrderPayResultPage, { shopCode: code, payOrderId: orderId })
   app.use(router)
-  app.use(Vant)
+  app.use(Button).use(Empty).use(Icon).use(Loading)
+  app.component('VanNavBar', VanNavBarStub)
   app.mount(host)
 
+  let unmounted = false
   const instance: Mounted = {
     app,
     host,
@@ -113,6 +129,8 @@ async function mountResult(options?: {
       return found
     },
     unmount() {
+      if (unmounted) return
+      unmounted = true
       app.unmount()
       host.remove()
     },
@@ -131,6 +149,7 @@ beforeEach(() => {
 afterEach(() => {
   while (mountedApps.length) mountedApps.pop()!.unmount()
   clearToken()
+  vi.clearAllTimers()
   vi.useRealTimers()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()

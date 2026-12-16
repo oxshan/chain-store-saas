@@ -100,6 +100,12 @@ chainstore:
     reconcile:
       # 定时查单补偿开关（防回调丢包）
       enabled: ${PAYMENT_RECONCILE_ENABLED:true}
+  order:
+    timer:
+      # 订单定时兜底扫描开关（超时取消、自动确认收货、售后期到期完结、超期未自提标记）
+      enabled: ${ORDER_TIMER_ENABLED:true}
+      batch-size: ${ORDER_TIMER_BATCH_SIZE:100}
+      fixed-delay-ms: ${ORDER_TIMER_FIXED_DELAY_MS:60000}
   logistics:
     # 物流轨迹：快递 100 协议。第一期对接物流模拟服务（mock-services/logistics）；换成真实快递 100 时
     # base-url 改为 https://poll.kuaidi100.com，并填真实的 customer / key

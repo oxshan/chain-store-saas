@@ -12,7 +12,10 @@ import com.chainstore.fulfillment.api.event.ShipmentCreatedEvent;
 import com.chainstore.fulfillment.api.event.ShipmentSignedEvent;
 import com.chainstore.fulfillment.mq.ShipmentCreatedConsumer;
 import com.chainstore.order.api.event.OrderPaidEvent;
+import com.chainstore.order.api.event.OrderUnpaidTimeoutEvent;
 import com.chainstore.order.mq.OrderPaidConsumer;
+import com.chainstore.order.mq.OrderUnpaidTimeoutConsumer;
+import com.chainstore.order.mq.ShipmentSignedConsumer;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
@@ -58,6 +61,7 @@ class RocketMqEndToEndTest extends IntegrationTest {
     static final List<String> APP_TOPICS = List.of(
             CustomerLoggedInShop.TOPIC,
             "product-sync",
+            OrderUnpaidTimeoutEvent.TOPIC,
             OrderPaidEvent.TOPIC,
             ShipmentCreatedEvent.TOPIC,
             ShipmentSignedEvent.TOPIC,
@@ -65,8 +69,10 @@ class RocketMqEndToEndTest extends IntegrationTest {
     static final List<String> APP_GROUPS = List.of(
             "member-customer-logged-in-shop",
             "product-sync",
+            OrderUnpaidTimeoutConsumer.GROUP,
             OrderPaidConsumer.GROUP,
             ShipmentCreatedConsumer.GROUP,
+            ShipmentSignedConsumer.GROUP,
             SmsNotificationEvent.CONSUMER_GROUP);
 
     static final int PROXY_PORT = freePort();

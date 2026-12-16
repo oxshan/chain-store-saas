@@ -127,7 +127,7 @@ class NotificationIntegrationTest extends IntegrationTest {
     void reset() {
         jdbc.sql("DELETE FROM sys_notification_log").update();
         jdbc.sql("DELETE FROM sys_sms_log").update();
-        jdbc.sql("DELETE FROM sys_mq_outbox WHERE topic = ?").param(SmsNotificationEvent.TOPIC).update();
+        jdbc.sql("DELETE FROM sys_mq_outbox").update();
         mqSender.dispatched.clear();
         smsSender.sent.clear();
         smsSender.failing = false;

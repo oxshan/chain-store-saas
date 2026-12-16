@@ -111,6 +111,8 @@ services:
         topic product-sync
         group product-sync
         topic order-unpaid-timeout
+        # F13-2：未支付订单超时自动取消消费组
+        group order-unpaid-timeout-cancel
         topic order-paid
         # F14：支付成功后生成自提核销码与短信通知
         group order-paid-pickup
@@ -119,6 +121,7 @@ services:
         group shipment-created-track
         # F16：包裹首次签收事件（供 F13-2 订单模块缩短自动确认收货倒计时）
         topic shipment-signed
+        group order-shipment-signed-confirm
         # F19：顾客侧短信通知（即时 + 延时）
         topic notification-sms
         group notification-sms

@@ -51,7 +51,15 @@ class ModuleBoundaryTest {
             // 微信退款异步回调入口尚无商户上下文，按全局唯一 refund_no 只读反查 merchant_id 后立即切入 MerchantContext.callAs（F12）
             "com.chainstore.payment.mapper.PayRefundMapper#selectMerchantLookupByRefundNo",
             // 快递 100 异步回调入口尚无商户上下文，按 (company_code, waybill_no) 只读反查命中包裹后立即切入 MerchantContext.runAs（F16）
-            "com.chainstore.fulfillment.mapper.ShipmentMapper#selectByCompanyAndWaybillAcrossMerchants");
+            "com.chainstore.fulfillment.mapper.ShipmentMapper#selectByCompanyAndWaybillAcrossMerchants",
+            // 订单定时兜底扫描全平台到期未支付 PAY 单（只读），逐笔切入 MerchantContext 后取消（F13-2）
+            "com.chainstore.order.mapper.OrderMapper#selectPayExpiredUnpaidAcrossMerchants",
+            // 订单定时兜底扫描全平台到期已发货 SHOP 单（只读），逐笔切入 MerchantContext 后自动确认收货（F13-2）
+            "com.chainstore.order.mapper.OrderMapper#selectShopExpiredShippedAcrossMerchants",
+            // 订单定时兜底扫描全平台售后期到期已收货 SHOP 单（只读），逐笔切入 MerchantContext 后自动完结（F13-2）
+            "com.chainstore.order.mapper.OrderMapper#selectShopExpiredReceivedAcrossMerchants",
+            // 订单定时兜底扫描存在超期未自提候选单的商户列表（只读），逐商户切入 MerchantContext 后标记（F13-2）
+            "com.chainstore.order.mapper.OrderMapper#selectShopPickupOverdueCandidateMerchantIdsAcrossMerchants");
 
     @BeforeAll
     static void importClasses() {

@@ -17,11 +17,14 @@ import com.chainstore.order.mapper.OrderMapper;
 import com.chainstore.order.model.Order;
 import com.chainstore.order.service.OrderOutboxService;
 import java.time.LocalDateTime;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,6 +48,16 @@ class OrderOutboxIntegrationTest extends IntegrationTest {
     JdbcClient jdbc;
     @Autowired
     JsonMapper json;
+
+    private final Set<String> orderNumbers = new HashSet<>();
+
+    @AfterEach
+    void removeTestMessages() {
+        for (String orderNo : orderNumbers) {
+            jdbc.sql("DELETE FROM sys_mq_outbox WHERE msg_key IN (?, ?)")
+                    .params("order-paid:" + orderNo, "order-unpaid-timeout:" + orderNo).update();
+        }
+    }
 
     @Test
     void samePayOrderHasOneTimeoutAndOneImmediatePaymentAcrossRetries() {
@@ -149,6 +162,7 @@ class OrderOutboxIntegrationTest extends IntegrationTest {
         Order pay = new Order();
         pay.setId(9007199254740993L + merchantId);
         pay.setOrderNo("20261216%010d".formatted(merchantId));
+        orderNumbers.add(pay.getOrderNo());
         pay.setLevel(OrderLevel.PAY);
         pay.setCustomerId(101L);
         pay.setMemberId(102L);

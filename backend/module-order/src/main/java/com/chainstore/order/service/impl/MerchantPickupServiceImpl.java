@@ -36,6 +36,7 @@ import com.chainstore.order.model.ItemSnapshot;
 import com.chainstore.order.model.Order;
 import com.chainstore.order.model.OrderOperateLog;
 import com.chainstore.order.service.MerchantPickupService;
+import com.chainstore.order.service.OrderAfterSaleService;
 import com.chainstore.platform.api.MerchantSettingApi;
 import com.chainstore.store.api.StoreLocationApi;
 import com.chainstore.store.api.dto.LocationInfo;
@@ -75,6 +76,7 @@ public class MerchantPickupServiceImpl implements MerchantPickupService {
     private final NotificationPublisher notificationPublisher;
     private final SnowflakeIdGenerator idGenerator;
     private final Clock clock;
+    private final OrderAfterSaleService afterSales;
 
     @Override
     public PickupPreviewRspDTO previewByCode(String code) {
@@ -135,6 +137,9 @@ public class MerchantPickupServiceImpl implements MerchantPickupService {
         List<Order> items = orderMapper.selectItemsByShopIdForUpdate(shop.getId(), shop.getLocationId());
         if (items.isEmpty()) {
             throw new BizException(ORDER_STATUS_CONFLICT);
+        }
+        if (!afterSales.lockFulfillmentReservations(shop, items, Map.of()).isEmpty()) {
+            throw new BizException(ORDER_NOT_VERIFIABLE);
         }
         for (Order item : items) {
             if (item.getStatus() != PAID) {

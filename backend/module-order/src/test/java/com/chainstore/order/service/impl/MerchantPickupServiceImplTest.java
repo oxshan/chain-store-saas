@@ -32,6 +32,7 @@ import com.chainstore.order.mapper.OrderMapper;
 import com.chainstore.order.mapper.OrderOperateLogMapper;
 import com.chainstore.order.model.ItemSnapshot;
 import com.chainstore.order.model.Order;
+import com.chainstore.order.service.OrderAfterSaleService;
 import com.chainstore.order.model.OrderOperateLog;
 import com.chainstore.platform.api.InventoryMode;
 import com.chainstore.platform.api.MerchantSettingApi;
@@ -72,7 +73,7 @@ class MerchantPickupServiceImplTest {
     private final MerchantPickupServiceImpl service = new MerchantPickupServiceImpl(
             pickupCodeApi, orderMapper, itemSnapshotMapper, orderOperateLogMapper,
             storeLocationApi, customerApi, merchantSettingApi, notificationPublisher,
-            idGenerator, clock);
+            idGenerator, clock, mock(OrderAfterSaleService.class));
 
     @BeforeEach
     void setUp() {

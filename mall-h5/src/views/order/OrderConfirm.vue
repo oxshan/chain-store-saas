@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { customerApi } from '@/api/customer'
 import { mallBrowseApi } from '@/api/mall'
 import { useOrderLoad } from '@/composables/useOrderLoad'
-import { useOrderPreview } from '@/composables/useOrderPreview'
+import { useOrderSubmit } from '@/composables/useOrderSubmit'
+import { useCheckoutStore } from '@/stores/useCheckoutStore'
 import type { PickupSlotItem } from '@/types/store'
 import { fullAddressText } from '@/utils/address'
 import { fulfillmentNames } from '@/utils/cart'
@@ -18,6 +19,7 @@ const props = defineProps<{ order: Checkout }>()
 const { shop, source: original } = props.order
 const { shopCode } = shop
 const route = useRoute()
+const checkout = useCheckoutStore()
 const modes = { EXPRESS: '快递配送', PICKUP: '到店自提' } as const
 const storeId = ref(props.order.storeId)
 const addressId = ref('')
@@ -49,9 +51,15 @@ const { data: addresses, loading: loadingAddresses, error: addressError, retry: 
 )
 const address = computed(() => addresses.value?.find(item => item.id === addressId.value) ??
   addresses.value?.find(item => item.isDefault) ?? addresses.value?.[0])
-const { preview, loading, error, retry, couponId, points } = useOrderPreview(() => {
+const {
+  preview, loading, error, retry, couponId, points, phase, submitError, result, submit, retrySubmit,
+} = useOrderSubmit(() => {
   if (!available.value || !store.value || !(pickup.value ? store.value.pickupEnabled : store.value.expressEnabled)) return null
   return { shopCode, source: source.value, mode: mode.value, storeId: store.value.id, address: address.value }
+}, () => ({ buyerRemark: remark.value, slot: slot.value, businessHours: store.value?.businessHours }))
+const locked = computed(() => ['submitting', 'unknown', 'created'].includes(phase.value))
+onBeforeUnmount(() => {
+  if (locked.value && checkout.current?.checkout === props.order) checkout.current = null
 })
 const totals = computed(() => preview.value?.totals)
 const earliest = computed(() => preview.value?.earliestPickupTime)
@@ -59,11 +67,38 @@ const earliestText = computed(() => earliest.value && shanghaiText(shanghaiTime(
 const coupon = computed(() => preview.value?.availableCoupons.find(item => item.memberCouponId === couponId.value))
 
 watch([storeId, mode, source], () => { slot.value = null })
+watch(slot, (value, _, cleanup) => {
+  if (!value) return
+  const start = shanghaiTime(`${value.date}T${value.start}`)
+  let timer: ReturnType<typeof setTimeout>
+  function expire() {
+    const remaining = start - Date.now()
+    if (remaining > 0) timer = setTimeout(expire, Math.min(remaining, 2147483647))
+    else slot.value = null
+  }
+  expire()
+  cleanup(() => clearTimeout(timer))
+})
 watch(preview, value => {
   sheet.value = null
+  if (value && !locked.value) submitError.value = ''
   if (value && slot.value && (!value.earliestPickupTime ||
     slotProblem(slot.value, value.earliestPickupTime, store.value?.businessHours ?? []))) slot.value = null
 })
+watch([loading, error], () => {
+  if (!locked.value && (loading.value || error.value)) submitError.value = ''
+})
+
+const canSubmit = computed(() => !!totals.value && !loading.value && !error.value &&
+  !preview.value?.fulfillmentConflict && (pickup.value ? !!slot.value : !!address.value) &&
+  (phase.value === 'idle' || phase.value === 'rejected' || phase.value === 'unknown'))
+
+function confirm() {
+  if (!canSubmit.value) return
+  sheet.value = null
+  if (phase.value === 'unknown') void retrySubmit()
+  else void submit()
+}
 
 function chooseGroup(group: OrderSource) {
   selection.value = { source: group, mode: initialMode(group) }
@@ -77,7 +112,17 @@ function chooseSlot(value: PickupSlotItem) {
 </script>
 
 <template>
-  <main>
+  <main v-if="result">
+    <section role="status" class="receipt">
+      <van-icon name="checked" size="42" class="accent" />
+      <h2>{{ result.status === 'PAID' ? '零元订单已支付' : '订单已创建，待支付' }}</h2>
+      <div>订单金额 <strong class="accent">{{ money(result.payAmount) }}</strong></div>
+      <p>订单号 {{ result.payOrderNo }}</p>
+      <small v-if="result.expiredAt">支付截止 {{ shanghaiText(shanghaiTime(result.expiredAt)) }}（北京时间）</small>
+    </section>
+  </main>
+  <main v-else>
+    <fieldset :disabled="locked" :inert="locked">
     <section class="delivery" :class="{ express: !pickup }">
       <nav>
         <button
@@ -122,7 +167,7 @@ function chooseSlot(value: PickupSlotItem) {
     </section>
 
     <section v-if="source !== original" class="row group">
-      {{ fulfillmentNames[source.restriction] }}组 · 仅预览所选商品
+      {{ fulfillmentNames[source.restriction] }}组 · 仅结算所选商品
       <button class="accent" @click="chooseGroup(original)">重新分组</button>
     </section>
     <section v-if="loading"><van-loading size="18" class="loader">正在计算订单金额</van-loading></section>
@@ -173,20 +218,13 @@ function chooseSlot(value: PickupSlotItem) {
           <small v-else>{{ preview.usablePoints }} 积分最多抵 {{ money(preview.maxPointsAmount) }}</small>
         </span>
         <b class="accent">-{{ money(totals.pointsAmount) }}</b>
-        <van-switch v-model="points" aria-label="使用积分" :disabled="!points && !preview.usablePoints" size="21" />
+        <van-switch v-model="points" aria-label="使用积分" :disabled="locked || (!points && !preview.usablePoints)" size="21" />
       </div>
       <div class="row">运费 <b>+{{ money(totals.freightAmount) }}</b></div>
     </section>
     <section>
-      <van-field v-model="remark" label="买家留言" label-width="5em" maxlength="255" type="textarea" rows="1" autosize placeholder="选填，仅本页保留" />
+      <van-field v-model="remark" :disabled="locked" label="买家留言" label-width="5em" maxlength="255" type="textarea" rows="1" autosize placeholder="选填，请输入留言" />
     </section>
-    <footer>
-      <div>
-        实付 <b class="accent">{{ totals ? money(totals.payAmount) : '—' }}</b>
-        <small>当前仅供预览，暂不可提交</small>
-      </div>
-      <van-button type="primary" round disabled>提交订单</van-button>
-    </footer>
 
     <van-popup :show="!!sheet" position="bottom" round closeable safe-area-inset-bottom @update:show="sheet = null">
       <div v-if="sheet === 'addresses'" class="list">
@@ -212,11 +250,27 @@ function chooseSlot(value: PickupSlotItem) {
         @confirm="couponId = $event; sheet = null"
       />
     </van-popup>
+    </fieldset>
+    <footer>
+      <div>
+        <small v-if="submitError" role="alert">{{ submitError }}</small>
+        实付 <b class="accent">{{ totals ? money(totals.payAmount) : '—' }}</b>
+      </div>
+      <van-button v-if="phase === 'rejected' && !preview && !error" type="primary" round :loading="loading" @click="retry">
+        重新报价
+      </van-button>
+      <van-button v-else type="primary" round :loading="phase === 'submitting'" :disabled="!canSubmit" @click="confirm">
+        {{ phase === 'unknown' ? '按原信息重试' : '提交订单' }}
+      </van-button>
+    </footer>
   </main>
 </template>
 
 <style scoped>
-main { padding: 10px 12px calc(80px + env(safe-area-inset-bottom)); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+main { padding: 10px 12px calc(112px + env(safe-area-inset-bottom)); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.receipt { padding: 32px 12px; text-align: center; }
+.receipt h2, .receipt strong { font-size: 19px; }
 :where(button:not(.van-button)) { font: inherit; padding: 0; background: transparent; color: inherit; text-align: left; border: 0; }
 button:disabled:not(.van-button) { color: var(--strike); }
 section { margin-bottom: 10px; border-radius: 13px; background: var(--card); padding: 0 14px; overflow: hidden; }
@@ -251,5 +305,6 @@ small { display: block; color: var(--sub); font-size: 12px; }
 .van-field { padding: 12px 0; }
 footer { position: fixed; inset: auto 0 0; background: var(--card); padding: 10px 15px calc(10px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); z-index: 2; }
 footer b { font-size: 21px; }
-footer button { min-width: 106px; }
+footer button { min-width: 106px; flex-shrink: 0; }
+footer [role=alert] { padding: 0; }
 </style>

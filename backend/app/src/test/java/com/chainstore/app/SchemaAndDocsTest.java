@@ -65,7 +65,76 @@ class SchemaAndDocsTest extends IntegrationTest {
                 "V202612161105__order_create_cart_item.sql",
                 "V202612161212__order_create_item_snapshot.sql",
                 "V202612161237__order_create_orders.sql",
-                "V202612162200__payment_create_tables.sql");
+                "V202612162200__payment_create_tables.sql",
+                "V202612170100__fulfillment_create_pickup_and_shipment.sql");
+    }
+
+    @Test
+    void pickupAndShipmentTablesMatchTheDataModel() {
+        assertThat(columns("ful_pickup_code")).hasSize(13)
+                .containsEntry("id", "bigint")
+                .containsEntry("merchant_id", "bigint")
+                .containsEntry("shop_order_id", "bigint")
+                .containsEntry("location_id", "bigint")
+                .containsEntry("code", "char(12)")
+                .containsEntry("status", "varchar(32)")
+                .containsEntry("verified_by", "bigint")
+                .containsEntry("verified_at", "datetime(3)")
+                .containsEntry("version", "int")
+                .containsEntry("created_at", "datetime(3)")
+                .containsEntry("updated_at", "datetime(3)")
+                .containsEntry("created_by", "bigint")
+                .containsEntry("updated_by", "bigint")
+                .doesNotContainKey("deleted");
+        assertThat(orderIndexes("ful_pickup_code")).containsExactlyInAnyOrder(
+                "0:id",
+                "0:merchant_id,code",
+                "0:shop_order_id",
+                "1:merchant_id,location_id,status,verified_at");
+
+        assertThat(columns("ful_shipment")).hasSize(19)
+                .containsEntry("id", "bigint")
+                .containsEntry("merchant_id", "bigint")
+                .containsEntry("shop_order_id", "bigint")
+                .containsEntry("shipment_type", "varchar(16)")
+                .containsEntry("after_sale_id", "bigint")
+                .containsEntry("package_seq", "int")
+                .containsEntry("company_code", "varchar(32)")
+                .containsEntry("waybill_no", "varchar(64)")
+                .containsEntry("shipped_by", "bigint")
+                .containsEntry("shipped_at", "datetime(3)")
+                .containsEntry("track_subscribed", "tinyint(1)")
+                .containsEntry("track_state", "varchar(8)")
+                .containsEntry("track_state_name", "varchar(32)")
+                .containsEntry("last_track_at", "datetime(3)")
+                .containsEntry("signed_at", "datetime(3)")
+                .containsEntry("created_at", "datetime(3)")
+                .containsEntry("updated_at", "datetime(3)")
+                .containsEntry("created_by", "bigint")
+                .containsEntry("updated_by", "bigint")
+                .doesNotContainKey("deleted");
+        assertThat(orderIndexes("ful_shipment")).containsExactlyInAnyOrder(
+                "0:id",
+                "0:merchant_id,shop_order_id,shipment_type,package_seq",
+                "1:merchant_id,shop_order_id",
+                "1:company_code,waybill_no",
+                "1:merchant_id,after_sale_id");
+
+        assertThat(columns("ful_shipment_item")).hasSize(9)
+                .containsEntry("id", "bigint")
+                .containsEntry("merchant_id", "bigint")
+                .containsEntry("shipment_id", "bigint")
+                .containsEntry("item_order_id", "bigint")
+                .containsEntry("quantity", "int")
+                .containsEntry("created_at", "datetime(3)")
+                .containsEntry("updated_at", "datetime(3)")
+                .containsEntry("created_by", "bigint")
+                .containsEntry("updated_by", "bigint")
+                .doesNotContainKey("deleted");
+        assertThat(orderIndexes("ful_shipment_item")).containsExactlyInAnyOrder(
+                "0:id",
+                "1:merchant_id,shipment_id",
+                "1:merchant_id,item_order_id");
     }
 
     @Test
@@ -562,7 +631,7 @@ class SchemaAndDocsTest extends IntegrationTest {
                 + "FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name <> 'flyway_schema_history'")
                 .query().listOfRows();
 
-        assertThat(tables).hasSize(50).allSatisfy(row -> {
+        assertThat(tables).hasSize(53).allSatisfy(row -> {
             assertThat(row.get("e")).isEqualTo("InnoDB");
             assertThat(row.get("c")).isEqualTo("utf8mb4_0900_ai_ci");
         });

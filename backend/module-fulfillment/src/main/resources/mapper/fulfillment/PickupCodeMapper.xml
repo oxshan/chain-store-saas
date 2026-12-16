@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 多租户插件为 ful_pickup_code 自动注入 merchant_id 条件 -->
+<mapper namespace="com.chainstore.fulfillment.mapper.PickupCodeMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.fulfillment.model.PickupCode">
+        <id column="id" property="id"/>
+        <result column="merchant_id" property="merchantId"/>
+        <result column="shop_order_id" property="shopOrderId"/>
+        <result column="location_id" property="locationId"/>
+        <result column="code" property="code"/>
+        <result column="status" property="status"/>
+        <result column="verified_by" property="verifiedBy"/>
+        <result column="verified_at" property="verifiedAt"/>
+        <result column="version" property="version"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, merchant_id, shop_order_id, location_id, code, status, verified_by, verified_at,
+        version, created_at, updated_at, created_by, updated_by
+    </sql>
+
+    <select id="selectByShopOrderId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM ful_pickup_code
+        WHERE shop_order_id = #{shopOrderId}
+    </select>
+
+    <select id="selectByCode" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM ful_pickup_code
+        WHERE code = #{code}
+    </select>
+
+    <select id="selectByIdForUpdate" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM ful_pickup_code
+        WHERE id = #{id}
+        FOR UPDATE
+    </select>
+
+    <update id="casVerify">
+        UPDATE ful_pickup_code
+        SET status = 'USED',
+            verified_by = #{verifiedBy},
+            verified_at = #{verifiedAt},
+            version = version + 1,
+            updated_at = #{updatedAt},
+            updated_by = #{updatedBy}
+        WHERE id = #{id}
+          AND status = 'UNUSED'
+    </update>
+
+    <update id="voidByShopOrderId">
+        UPDATE ful_pickup_code
+        SET status = 'VOID',
+            version = version + 1,
+            updated_at = #{updatedAt},
+            updated_by = #{updatedBy}
+        WHERE shop_order_id = #{shopOrderId}
+          AND status = 'UNUSED'
+    </update>
+
+    <select id="selectVerifiedPage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM ful_pickup_code
+        WHERE status = 'USED'
+        <if test="locationIds != null and locationIds.size() > 0">
+            AND location_id IN
+            <foreach collection="locationIds" item="locationId" open="(" separator="," close=")">
+                #{locationId}
+            </foreach>
+        </if>
+        <if test="verifiedFrom != null">
+            AND verified_at &gt;= #{verifiedFrom}
+        </if>
+        <if test="verifiedTo != null">
+            AND verified_at &lt; #{verifiedTo}
+        </if>
+        ORDER BY verified_at DESC, id DESC
+    </select>
+</mapper>

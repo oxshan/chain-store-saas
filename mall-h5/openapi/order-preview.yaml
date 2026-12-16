@@ -1,15 +1,14 @@
 openapi: 3.1.0
-info: { title: Mall order preview payloads, version: e651 }
+info: { title: Mall order preview and creation payloads, version: 8af97dc }
 paths: {}
 components:
   schemas:
-    PreviewRequest:
+    OrderInput:
       type: object
       required: [storeId, fulfillmentType]
       properties:
         storeId: { type: string }
         fulfillmentType: { type: string, enum: [EXPRESS, PICKUP] }
-        provinceCode: { type: string }
         memberCouponId: { type: string }
         requestedPoints: { type: integer }
       oneOf:
@@ -28,15 +27,67 @@ components:
                 required: [hqSkuId, qty]
                 properties:
                   hqSkuId: { type: string }
-                  qty: { type: integer }
+                  qty: { type: integer, minimum: 1, maximum: 999 }
                   options:
                     type: array
+                    maxItems: 10
                     items:
                       type: object
                       required: [optionId, value]
                       properties:
                         optionId: { type: string }
-                        value: { type: string }
+                        value: { type: string, minLength: 1, maxLength: 200 }
+    PreviewRequest:
+      allOf:
+        - $ref: '#/components/schemas/OrderInput'
+        - type: object
+          properties:
+            provinceCode: { type: string }
+    OrderCreateRequest:
+      allOf:
+        - $ref: '#/components/schemas/OrderInput'
+        - type: object
+          properties:
+            buyerRemark: { type: string, maxLength: 255 }
+            clientExpectedPayAmount: { type: integer, minimum: 0 }
+          oneOf:
+            - type: object
+              required: [fulfillmentType, addressId]
+              properties:
+                fulfillmentType: { const: EXPRESS }
+                addressId: { type: string }
+                pickupDate: false
+                pickupSlotStart: false
+                pickupSlotEnd: false
+            - type: object
+              required: [fulfillmentType, pickupDate, pickupSlotStart, pickupSlotEnd]
+              properties:
+                fulfillmentType: { const: PICKUP }
+                addressId: false
+                pickupDate: { type: string, format: date }
+                pickupSlotStart: { type: string }
+                pickupSlotEnd: { type: string }
+    OrderCreateResult:
+      type: object
+      required: [payOrderId, payOrderNo, shopOrderId, shopOrderNo, payAmount, status, expiredAt]
+      properties:
+        payOrderId: { type: string }
+        payOrderNo: { type: string, pattern: '^[0-9]{18}$' }
+        shopOrderId: { type: string }
+        shopOrderNo: { type: string, pattern: '^[0-9]{18}$' }
+      oneOf:
+        - type: object
+          required: [payAmount, status, expiredAt]
+          properties:
+            payAmount: { type: integer, minimum: 1 }
+            status: { const: CREATED }
+            expiredAt: { type: string, format: date-time }
+        - type: object
+          required: [payAmount, status, expiredAt]
+          properties:
+            payAmount: { const: 0 }
+            status: { const: PAID }
+            expiredAt: { type: 'null' }
     PreviewCoupon:
       type: object
       required: [memberCouponId, templateId, name, type, thresholdAmount, discountAmount, discountRate, maxDiscountAmount, validStart, validEnd, usable, estimatedDiscountAmount, unusableReason]
@@ -89,6 +140,8 @@ components:
             required: [itemIndex, amounts]
             properties:
               itemIndex: { type: integer }
+              cartItemId: { type: [string, 'null'] }
+              hqSkuId: { type: string }
               title: { type: string }
               specText: { type: [string, 'null'] }
               mainImageUrl: { type: [string, 'null'] }

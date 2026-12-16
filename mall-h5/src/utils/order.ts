@@ -5,6 +5,11 @@ import type { CartSelection } from './cart'
 import { shanghaiTime } from './pickup'
 
 export type Delivery = PreviewRequest['fulfillmentType']
+export function validOrderId(value: unknown): value is string {
+  return typeof value === 'string' && /^[1-9]\d{0,18}$/.test(value) &&
+    (value.length < 19 || value <= '9223372036854775807')
+}
+
 type ProductLine = Pick<CartItem, 'title' | 'mainImageUrl' | 'specText' | 'qty'> & { extras?: string }
 export type OrderSource = { lines: ProductLine[]; restriction: FulfillmentType } & (
   | { kind: 'cart'; ids: string[] }
@@ -79,7 +84,7 @@ export function previewRequest(
 ): PreviewRequest {
   return {
     storeId, fulfillmentType,
-    ...(source.kind === 'cart' ? { cartItemIds: source.ids } : {
+    ...(source.kind === 'cart' ? { cartItemIds: [...source.ids] } : {
       items: source.items.map(({ hqSkuId, qty, options }) => ({
         hqSkuId, qty, options: options.map(({ optionId, value }) => ({ optionId, value })),
       })),

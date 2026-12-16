@@ -44,6 +44,9 @@ public class OrderQuoteServiceImpl implements OrderQuoteService {
         List<PricingItemDTO> original = items.stream().map(item -> new PricingItemDTO(
                 item.getSku().getHqProductId(), item.getSku().getSkuId(), item.goodsAmount())).toList();
         FullReductionQuoteDTO reduction = marketing.quoteFullReduction(storeId, original);
+        if (reduction == null) {
+            throw new BizException(OrderErrorCode.QUOTE_INVALID);
+        }
         long reductionAmount = reduction.getTotalDiscountAmount();
         long[] reductions = align(original, reduction.getItemDiscounts(), reductionAmount);
         List<PricingItemAfterFullReductionDTO> after = new ArrayList<>(items.size());
@@ -57,13 +60,17 @@ public class OrderQuoteServiceImpl implements OrderQuoteService {
         }
 
         List<ApplicableCouponDTO> coupons = marketing.listApplicableCoupons(customerId, storeId, after);
+        Long memberCouponId = null;
         long couponAmount = 0;
         long[] discounts = new long[items.size()];
         if (request.getMemberCouponId() != null) {
             CouponQuoteDTO coupon = quoteCoupon(customerId, storeId, request.getMemberCouponId(), after, coupons);
+            memberCouponId = coupon.getMemberCouponId();
             couponAmount = coupon.getDiscountAmount();
             discounts = align(original, coupon.getItemDiscounts(), couponAmount);
         }
+        OrderPromotionSnapshot promotion = new OrderPromotionSnapshot(reduction.getHits(), reductionAmount,
+                memberCouponId, couponAmount);
 
         List<PricingLine> lines = new ArrayList<>(items.size());
         long beforePoints = 0;
@@ -91,7 +98,9 @@ public class OrderQuoteServiceImpl implements OrderQuoteService {
         ShopQuote shop = new ShopQuote(lines, reductionAmount, couponAmount, applied.getUsablePoints(),
                 applied.getDeductAmount(), pickup, freightAmount);
         OrderPrice price = OrderPricingCalculator.calculate(List.of(shop));
-        return new OrderQuoteBO(price.shops().getFirst().items(), price.totals(), coupons, maximum);
+        ShopPrice shopPrice = price.shops().getFirst();
+        return new OrderQuoteBO(shopPrice.items(), price.totals(), coupons, maximum,
+                promotion.toJson(shopPrice.totals().promotionAmount()));
     }
 
     private CouponQuoteDTO quoteCoupon(long customerId, long storeId, long couponId,
@@ -101,7 +110,8 @@ public class OrderQuoteServiceImpl implements OrderQuoteService {
                 .findFirst().orElseThrow(() -> new BizException(OrderErrorCode.COUPON_NOT_USABLE));
         try {
             CouponQuoteDTO quote = marketing.quoteCoupon(customerId, storeId, couponId, items);
-            if (quote.getMemberCouponId() != couponId || quote.getDiscountAmount() != selected.getEstimatedDiscountAmount()) {
+            if (quote == null || quote.getMemberCouponId() != couponId
+                    || quote.getDiscountAmount() != selected.getEstimatedDiscountAmount()) {
                 throw new BizException(OrderErrorCode.QUOTE_INVALID);
             }
             return quote;

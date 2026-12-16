@@ -64,7 +64,8 @@ class OrderPreviewServiceImplTest {
         PricingAmounts zero = new PricingAmounts(1, 0L, 0L, 0L, 0, 0L, 0L, 0L);
         when(quotes.quote(eq(40L), eq(request), anyList())).thenAnswer(invocation -> {
             assertThat(MerchantContext.require()).isEqualTo(10L);
-            return new OrderQuoteBO(List.of(zero, zero), zero.plus(zero), List.of(), new PointsQuoteDTO(0, 0));
+            return new OrderQuoteBO(List.of(zero, zero), zero.plus(zero), List.of(), new PointsQuoteDTO(0, 0),
+                    new OrderPromotionSnapshot(List.of(), 0, null, 0).toJson(0));
         });
         var checkout = new OrderCheckoutServiceImpl(settings, stores, null, skus, stocks, quotes);
         var previews = new OrderPreviewServiceImpl(merchants, checkout, null, clock);

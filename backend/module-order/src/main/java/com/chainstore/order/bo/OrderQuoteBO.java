@@ -12,4 +12,5 @@ public class OrderQuoteBO {
     private final PricingAmounts totals;
     private final List<ApplicableCouponDTO> coupons;
     private final PointsQuoteDTO maxPoints;
+    private final String promotionDetail;
 }

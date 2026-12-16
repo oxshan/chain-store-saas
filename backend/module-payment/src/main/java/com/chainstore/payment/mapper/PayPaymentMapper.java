@@ -20,6 +20,8 @@ public interface PayPaymentMapper extends BaseMapper<PayPayment> {
 
     PayPayment selectSuccessByPayOrderId(@Param("payOrderId") long payOrderId);
 
+    PayPayment lockSuccessByPayOrderId(@Param("payOrderId") long payOrderId);
+
     int updatePrepayResult(
             @Param("id") long id,
             @Param("prepayId") String prepayId,

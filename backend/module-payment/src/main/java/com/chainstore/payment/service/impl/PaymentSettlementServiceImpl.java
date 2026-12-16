@@ -234,6 +234,13 @@ public class PaymentSettlementServiceImpl implements PaymentSettlementService {
             }
 
             LocalDateTime now = LocalDateTime.now(clock);
+            PayPayment lockedPayment = null;
+            if (refund.getRefundType() == RefundType.AFTER_SALE && targetStatus == RefundStatus.SUCCESS) {
+                lockedPayment = payments.lockSuccessByPayOrderId(refund.getPayOrderId());
+                if (lockedPayment == null || !lockedPayment.getId().equals(refund.getPaymentId())) {
+                    return SettlementOutcomeBO.failed("关联支付单不存在");
+                }
+            }
             LocalDateTime refundedAt = targetStatus == RefundStatus.SUCCESS
                     ? (channelRefund.refundedAt() != null ? channelRefund.refundedAt() : now)
                     : null;
@@ -243,7 +250,12 @@ public class PaymentSettlementServiceImpl implements PaymentSettlementService {
                 return SettlementOutcomeBO.of("DUPLICATE_IGNORED");
             }
 
-            if (targetStatus == RefundStatus.SUCCESS) {
+            if (lockedPayment != null) {
+                if (payments.addRefundedAmountCas(lockedPayment.getId(), refund.getAmount(),
+                        lockedPayment.getVersion(), now) != 1) {
+                    throw new IllegalStateException("售后退款累计金额更新失败");
+                }
+            } else if (targetStatus == RefundStatus.SUCCESS) {
                 accumulateRefundedAmount(refund.getPaymentId(), refund.getAmount(), now);
             }
             log.info("payment.refund.settle merchantId={} payOrderId={} refundNo={} amount={} status={}",

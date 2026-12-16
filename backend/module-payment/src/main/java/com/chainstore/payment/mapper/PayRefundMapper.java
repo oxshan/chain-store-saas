@@ -6,6 +6,7 @@ import com.chainstore.payment.enums.RefundStatus;
 import com.chainstore.payment.enums.RefundType;
 import com.chainstore.payment.model.PayRefund;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -13,6 +14,10 @@ import org.apache.ibatis.annotations.Param;
 public interface PayRefundMapper extends BaseMapper<PayRefund> {
 
     PayRefund selectByRefundNo(@Param("refundNo") String refundNo);
+
+    List<PayRefund> lockByAfterSaleId(@Param("afterSaleId") long afterSaleId);
+
+    List<PayRefund> lockPendingAfterSales(@Param("paymentId") long paymentId);
 
     PayRefund selectAutoRefundByPaymentIdAndType(
             @Param("paymentId") long paymentId,

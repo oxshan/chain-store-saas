@@ -44,6 +44,13 @@
         LIMIT 1
     </select>
 
+    <select id="lockSuccessByPayOrderId" resultMap="BaseResultMap" flushCache="true">
+        SELECT <include refid="Base_Column_List"/>
+        FROM pay_payment p
+        WHERE p.success_order_id = #{payOrderId}
+        FOR UPDATE
+    </select>
+
     <update id="updatePrepayResult">
         UPDATE pay_payment
         SET prepay_id = #{prepayId},

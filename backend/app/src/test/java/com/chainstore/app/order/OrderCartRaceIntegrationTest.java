@@ -1,5 +1,6 @@
 package com.chainstore.app.order;
 
+import static com.chainstore.common.tenant.MerchantContext.callAs;
 import static com.chainstore.common.tenant.MerchantContext.runAs;
 import static com.chainstore.order.enums.OrderFulfillmentType.PICKUP;
 import static java.util.concurrent.TimeUnit.SECONDS;
@@ -124,9 +125,14 @@ class OrderCartRaceIntegrationTest extends IntegrationTest {
         try {
             var left = pool.submit(() -> attempt(first, null, awaitBothQuotes));
             var right = pool.submit(() -> attempt(second, null, awaitBothQuotes));
-            boolean firstWon = left.get(20, SECONDS);
-            assertThat(right.get(20, SECONDS)).isNotEqualTo(firstWon);
-            assertCommitted(firstWon ? first : second);
+            Long firstItem = left.get(20, SECONDS);
+            Long secondItem = right.get(20, SECONDS);
+            assertThat(firstItem == null).isNotEqualTo(secondItem == null);
+            if (firstItem != null) {
+                assertCommitted(first, firstItem);
+            } else {
+                assertCommitted(second, secondItem);
+            }
         } finally {
             pool.shutdownNow();
             assertThat(pool.awaitTermination(5, SECONDS)).isTrue();
@@ -153,7 +159,7 @@ class OrderCartRaceIntegrationTest extends IntegrationTest {
             assertThat(attempt(order(), coupon, () -> CompletableFuture.runAsync(() -> runAs(merchant,
                     () -> transactions.executeWithoutResult(status -> assertThat(carts.updateItem(
                             customer, pickup, 3, null, LocalDateTime.now(clock))).isOne())), pool)
-                    .orTimeout(10, SECONDS).join())).isFalse();
+                    .orTimeout(10, SECONDS).join())).isNull();
         } finally {
             pool.shutdownNow();
             assertThat(pool.awaitTermination(5, SECONDS)).isTrue();
@@ -162,7 +168,11 @@ class OrderCartRaceIntegrationTest extends IntegrationTest {
         assertExpressGroup();
         assertBalances(10, 100);
         assertCoupon("UNUSED", null);
-        for (String table : List.of("ord_order", "ord_order_operate_log", "ord_item_snapshot", "inv_stock_ledger",
+        for (String level : List.of("PAY", "SHOP", "ITEM")) {
+            assertThat(jdbc.sql("SELECT COUNT(*) FROM ord_order WHERE merchant_id = ? AND level = ?")
+                    .params(merchant, level).query(Integer.class).single()).as(level).isZero();
+        }
+        for (String table : List.of("ord_order_operate_log", "ord_item_snapshot", "inv_stock_ledger",
                 "store_pickup_slot_booking", "store_pickup_slot_reservation", "mbr_points_ledger")) {
             assertThat(jdbc.sql("SELECT COUNT(*) FROM " + table + " WHERE merchant_id = ?")
                     .param(merchant).query(Integer.class).single()).as(table).isZero();
@@ -178,7 +188,7 @@ class OrderCartRaceIntegrationTest extends IntegrationTest {
                 .pickupSlotEnd(LocalTime.of(11, 0)).build();
     }
 
-    private boolean attempt(OrderCreationBO order, Long couponId, Runnable afterQuote) {
+    private Long attempt(OrderCreationBO order, Long couponId, Runnable afterQuote) {
         var request = new OrderPreviewReqDTO();
         request.setStoreId(store);
         request.setFulfillmentType(PICKUP);
@@ -187,7 +197,7 @@ class OrderCartRaceIntegrationTest extends IntegrationTest {
         request.setMemberCouponId(couponId);
         var consuming = new AtomicBoolean();
         try {
-            runAs(merchant, () -> transactions.executeWithoutResult(status -> {
+            return callAs(merchant, () -> transactions.execute(status -> {
                 var prepared = checkout.prepare(customer, request, order.getCreatedAt());
                 assertThat(prepared.getItems()).singleElement().satisfies(item -> {
                     assertThat(item.getCartItemId()).isEqualTo(pickup);
@@ -200,23 +210,26 @@ class OrderCartRaceIntegrationTest extends IntegrationTest {
                         .memberId(member).storeId(store).fulfillmentType(PICKUP).pickupSlot(slot)
                         .shopOrderId(order.getShopOrderId()).shopOrderNo(order.getShopOrderNo()).build());
                 writer.write(order.toBuilder().checkout(prepared).build());
+                long itemId = jdbc.sql("""
+                        SELECT id FROM ord_order WHERE merchant_id = ? AND level = 'ITEM' AND parent_order_id = ?
+                        """).params(merchant, order.getShopOrderId()).query(Long.class).single();
                 if (couponId != null) {
-                    assertCommitted(order);
+                    assertCommitted(order, itemId);
                     assertCoupon("LOCKED", order.getShopOrderId());
                 }
                 consuming.set(true);
                 cartCheckout.consume(customer, prepared.getItems());
                 consuming.set(false);
+                return itemId;
             }));
-            return true;
         } catch (BizException failure) {
             assertThat(consuming.get()).as("仅清车阶段允许失败").isTrue();
             assertThat(failure.errorCode()).isEqualTo(OrderErrorCode.CART_ITEM_NOT_FOUND);
-            return false;
+            return null;
         }
     }
 
-    private void assertCommitted(OrderCreationBO order) {
+    private void assertCommitted(OrderCreationBO order, long itemId) {
         assertBalances(8, 90);
         for (String table : List.of("inv_stock_ledger", "store_pickup_slot_reservation", "mbr_points_ledger")) {
             assertThat(jdbc.sql("SELECT biz_no FROM " + table + " WHERE merchant_id = ?")
@@ -224,14 +237,22 @@ class OrderCartRaceIntegrationTest extends IntegrationTest {
         }
         assertThat(jdbc.sql("SELECT booked FROM store_pickup_slot_booking WHERE merchant_id = ?")
                 .param(merchant).query(Integer.class).list()).containsExactly(1);
-        var item = jdbc.sql("SELECT id FROM ord_order WHERE merchant_id = ? AND level = 'ITEM' AND parent_order_id = ?")
-                .params(merchant, order.getShopOrderId()).query(Long.class).single();
-        assertThat(jdbc.sql("SELECT id FROM ord_order WHERE merchant_id = ?")
-                .param(merchant).query(Long.class).list()).containsExactlyInAnyOrder(order.getPayOrderId(), order.getShopOrderId(), item);
+        long payId = order.getPayOrderId();
+        long shopId = order.getShopOrderId();
+        assertThat(jdbc.sql("SELECT id FROM ord_order WHERE merchant_id = ? AND level = 'PAY'")
+                .param(merchant).query(Long.class).list()).containsExactly(payId);
+        assertThat(childOrders("SHOP")).containsExactly(List.of(shopId, payId, payId));
+        assertThat(childOrders("ITEM")).containsExactly(List.of(itemId, shopId, payId));
         assertThat(jdbc.sql("SELECT order_id FROM ord_order_operate_log WHERE merchant_id = ?")
-                .param(merchant).query(Long.class).list()).containsExactlyInAnyOrder(order.getPayOrderId(), order.getShopOrderId(), item);
+                .param(merchant).query(Long.class).list()).containsExactlyInAnyOrder(payId, shopId, itemId);
         assertThat(jdbc.sql("SELECT COUNT(*) FROM ord_item_snapshot WHERE merchant_id = ?")
                 .param(merchant).query(Integer.class).single()).isOne();
+    }
+
+    private List<List<Long>> childOrders(String level) {
+        return jdbc.sql("SELECT id, parent_order_id, pay_order_id FROM ord_order WHERE merchant_id = ? AND level = ?")
+                .params(merchant, level).query((row, index) -> List.of(row.getLong("id"),
+                        row.getLong("parent_order_id"), row.getLong("pay_order_id"))).list();
     }
 
     private void assertCoupon(String state, Long shopOrderId) {

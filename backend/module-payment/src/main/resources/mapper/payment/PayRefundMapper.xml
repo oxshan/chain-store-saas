@@ -18,6 +18,13 @@
         LIMIT 1
     </select>
 
+    <select id="lockByRefundNo" resultMap="BaseResultMap" flushCache="true">
+        SELECT <include refid="Base_Column_List"/>
+        FROM pay_refund r
+        WHERE r.refund_no = #{refundNo}
+        FOR UPDATE
+    </select>
+
     <select id="lockByAfterSaleId" resultMap="BaseResultMap" flushCache="true">
         SELECT <include refid="Base_Column_List"/>
         FROM pay_refund r

@@ -217,6 +217,9 @@ public class WechatPartnerChannel implements PaymentChannel {
                 return new ChannelNotification(id, ChannelNotification.Type.PAYMENT, order(plain), null);
             }
             if (eventType.startsWith("REFUND.")) {
+                if (!text(plain, "sp_mchid").equals(properties.spMchid())) {
+                    throw invalidNotification("退款通知服务商号不匹配", null);
+                }
                 return new ChannelNotification(id, ChannelNotification.Type.REFUND, null,
                         refund(plain, text(plain, "sub_mchid"), "refund_status"));
             }

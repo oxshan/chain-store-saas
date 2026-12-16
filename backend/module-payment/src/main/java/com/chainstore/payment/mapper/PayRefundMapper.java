@@ -15,6 +15,8 @@ public interface PayRefundMapper extends BaseMapper<PayRefund> {
 
     PayRefund selectByRefundNo(@Param("refundNo") String refundNo);
 
+    PayRefund lockByRefundNo(@Param("refundNo") String refundNo);
+
     List<PayRefund> lockByAfterSaleId(@Param("afterSaleId") long afterSaleId);
 
     List<PayRefund> lockPendingAfterSales(@Param("paymentId") long paymentId);

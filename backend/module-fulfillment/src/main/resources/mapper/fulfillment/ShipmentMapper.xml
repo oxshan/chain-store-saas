@@ -46,6 +46,25 @@
         ORDER BY package_seq ASC, id ASC
     </select>
 
+    <select id="selectReturn" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM ful_shipment
+        WHERE after_sale_id = #{afterSaleId} AND shipment_type = 'RETURN'
+        <if test="forUpdate">FOR UPDATE</if>
+    </select>
+
+    <select id="selectLastReturnSeqForUpdate" resultType="java.lang.Integer">
+        SELECT package_seq FROM ful_shipment
+        WHERE shop_order_id = #{shopOrderId} AND shipment_type = 'RETURN'
+        ORDER BY package_seq DESC LIMIT 1 FOR UPDATE
+    </select>
+
+    <select id="selectWaybillIdForUpdate" resultType="java.lang.Long">
+        SELECT id FROM ful_shipment
+        WHERE company_code = #{companyCode} AND waybill_no = #{waybillNo}
+        LIMIT 1 FOR UPDATE
+    </select>
+
     <select id="selectByIdForUpdate" resultMap="BaseResultMap">
         SELECT <include refid="Base_Column_List"/>
         FROM ful_shipment

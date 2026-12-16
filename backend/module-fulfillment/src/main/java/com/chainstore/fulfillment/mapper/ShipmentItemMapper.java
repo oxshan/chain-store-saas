@@ -13,6 +13,8 @@ public interface ShipmentItemMapper extends BaseMapper<ShipmentItem> {
 
     List<ShipmentItem> selectByShipmentIds(@Param("shipmentIds") List<Long> shipmentIds);
 
+    List<ShipmentItem> selectByShipmentIdForUpdate(@Param("shipmentId") long shipmentId);
+
     List<ItemShippedQtyBO> sumShippedQtyByShopOrderId(
             @Param("shopOrderId") Long shopOrderId,
             @Param("shipmentType") String shipmentType);

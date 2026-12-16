@@ -9,9 +9,11 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.chainstore.common.error.BizException;
+import com.chainstore.common.mq.MqOutbox;
 import com.chainstore.fulfillment.api.FulfillmentErrorCode;
 import com.chainstore.fulfillment.api.ShipmentType;
 import com.chainstore.fulfillment.api.dto.CreateDeliveryShipmentCmd;
+import com.chainstore.fulfillment.api.dto.CreateReturnShipmentCmd;
 import com.chainstore.fulfillment.api.dto.ShipmentDTO;
 import com.chainstore.fulfillment.api.dto.ShipmentItemCmd;
 import com.chainstore.fulfillment.internal.logistics.LogisticsCompany;
@@ -44,7 +46,25 @@ class ShipmentApiImplTest {
         shipmentMapper = mock(ShipmentMapper.class);
         shipmentItemMapper = mock(ShipmentItemMapper.class);
         companyMapper = mock(LogisticsCompanyQueryMapper.class);
-        api = new ShipmentApiImpl(shipmentMapper, shipmentItemMapper, companyMapper, FIXED_CLOCK);
+        api = new ShipmentApiImpl(shipmentMapper, shipmentItemMapper, companyMapper, FIXED_CLOCK, mock(MqOutbox.class));
+    }
+
+    @Test
+    void rejectsInvalidReturnIdentityWaybillAndQuantityOverflow() {
+        CreateReturnShipmentCmd cmd = CreateReturnShipmentCmd.builder()
+                .shopOrderId(10L).companyCode("SF").waybillNo("R".repeat(64))
+                .items(List.of(new ShipmentItemCmd(1L, Integer.MAX_VALUE), new ShipmentItemCmd(1L, 1))).build();
+        assertThatThrownBy(() -> api.createReturnShipment(cmd))
+                .isInstanceOfSatisfying(BizException.class, ex ->
+                        assertThat(ex.errorCode()).isEqualTo(FulfillmentErrorCode.RETURN_SHIPMENT_INVALID));
+        cmd.setAfterSaleId(11L);
+        assertThatThrownBy(() -> api.createReturnShipment(cmd))
+                .isInstanceOfSatisfying(BizException.class, ex ->
+                        assertThat(ex.errorCode()).isEqualTo(FulfillmentErrorCode.SHIPMENT_QUANTITY_INVALID));
+        cmd.setWaybillNo("R".repeat(65));
+        assertThatThrownBy(() -> api.createReturnShipment(cmd))
+                .isInstanceOfSatisfying(BizException.class, ex ->
+                        assertThat(ex.errorCode()).isEqualTo(FulfillmentErrorCode.RETURN_SHIPMENT_INVALID));
     }
 
     @Test

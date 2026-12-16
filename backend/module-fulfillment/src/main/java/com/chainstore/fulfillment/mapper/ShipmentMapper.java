@@ -18,6 +18,12 @@ public interface ShipmentMapper extends BaseMapper<Shipment> {
 
     List<Shipment> selectByShopOrderId(@Param("shopOrderId") Long shopOrderId);
 
+    Shipment selectReturn(@Param("afterSaleId") long afterSaleId, @Param("forUpdate") boolean forUpdate);
+
+    Integer selectLastReturnSeqForUpdate(@Param("shopOrderId") long shopOrderId);
+
+    Long selectWaybillIdForUpdate(@Param("companyCode") String companyCode, @Param("waybillNo") String waybillNo);
+
     Shipment selectByIdForUpdate(@Param("id") Long id);
 
     int markTrackSubscribed(

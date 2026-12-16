@@ -17,6 +17,10 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface OrderMapper {
 
+    int updateShopReverseStatus(@Param("order") Order order, @Param("now") LocalDateTime now);
+
+    int updateItemReverseStatus(@Param("order") Order order, @Param("now") LocalDateTime now);
+
     int insertPayOrder(Order order);
 
     int insertShopOrder(Order order);

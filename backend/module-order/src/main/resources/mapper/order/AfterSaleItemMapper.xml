@@ -10,6 +10,14 @@
         line.refund_amount, line.refund_points, line.created_at, line.updated_at, line.created_by, line.updated_by
     </sql>
 
+    <select id="selectHistoryForUpdate" resultMap="BaseResultMap" useCache="false" flushCache="true">
+        SELECT <include refid="Base_Column_List"/>
+        FROM ord_after_sale_item line
+        JOIN ord_after_sale sale ON sale.id = line.after_sale_id
+        WHERE sale.shop_order_id = #{shopId}
+        ORDER BY line.after_sale_id, line.item_order_id FOR UPDATE
+    </select>
+
     <insert id="insertForShop">
         INSERT INTO ord_after_sale_item
             (id, after_sale_id, item_order_id, quantity, refund_amount, refund_points,

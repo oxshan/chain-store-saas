@@ -12,6 +12,12 @@
         sale.reject_reason, sale.refunded_at, sale.created_at, sale.updated_at, sale.created_by, sale.updated_by
     </sql>
 
+    <select id="selectHistoryForUpdate" resultMap="BaseResultMap" useCache="false" flushCache="true">
+        SELECT <include refid="Base_Column_List"/> FROM ord_after_sale sale
+        WHERE sale.shop_order_id = #{shopId}
+        ORDER BY sale.id FOR UPDATE
+    </select>
+
     <insert id="insertForShop">
         INSERT INTO ord_after_sale
             (id, after_sale_no, shop_order_id, location_id, type, status, reason, description,

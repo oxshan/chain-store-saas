@@ -39,8 +39,8 @@ cashier = "http://mock-wechatpay:8091"
 notify = "http://backend:8080/api/callback/v1/payments/wechat"
 
 
-def run(*args, env=clean_env):
-    return subprocess.check_output(args, env=env, text=True, timeout=300).strip()
+def run(*args, env=clean_env, input=None):
+    return subprocess.check_output(args, env=env, input=input, text=True, timeout=300).strip()
 
 
 endpoint = run("docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}")
@@ -185,13 +185,13 @@ class Api:
         self.token = ""
         self.writes = 0
 
-    def call(self, path, body=None, method=None):
+    def call(self, path, body=None, method=None, *, key=None):
         headers = {"Content-Type": "application/json"}
         if self.token:
             headers["Authorization"] = "Bearer " + self.token
         if body is not None:
-            if "bizNo" in body:
-                headers["Idempotency-Key"] = body["bizNo"]
+            if key or "bizNo" in body:
+                headers["Idempotency-Key"] = key or body["bizNo"]
             if not path.startswith("/auth/"):
                 self.writes += 1
         result = request(web_port, method or ("GET" if body is None else "POST"),
@@ -402,7 +402,110 @@ def address():
         key="detail", rows=addresses)
 
 
-def verify(ids, branches):
+def place_order(kind, location, sku, key):
+    orders = merchant.page("/orders?fulfillmentType=" + kind)
+    require(len(orders) <= 1, "同类订单不唯一")
+    if kind not in state:
+        require(not orders, "发现非本次演示订单")
+        body = dict(storeId=location, fulfillmentType=kind, items=[dict(hqSkuId=sku["hqSkuId"], qty=1)])
+        if kind == "PICKUP":
+            date = (now.date() + dt.timedelta(days=1)).isoformat()
+            slot = mall.call(f"/locations/{location}/pickup-slots?date={date}")[0]
+            delivery = dict(pickupDate=date, pickupSlotStart=slot["start"], pickupSlotEnd=slot["end"])
+        else:
+            receiver, = mall.call("/addresses")
+            body["provinceCode"] = receiver["provinceCode"]
+            delivery = dict(addressId=receiver["id"])
+        preview = mall.call("/orders/preview", body)
+        body.pop("provinceCode", None)
+        state[kind] = dict(body, **delivery, buyerRemark=key, clientExpectedPayAmount=preview["totals"]["payAmount"])
+        save()
+    body = state[kind]
+    progress = state.setdefault("orders", {}).setdefault(kind, {})
+    if orders:
+        order = orders[0]
+    else:
+        require("path" not in progress, "已记录的订单不可见，停止补单")
+        order = mall.call("/orders", body, key=key)
+    path = "/orders/" + order["shopOrderId"]
+    detail = mall.call(path)
+    require(detail["buyerRemark"] == key and detail["locationId"] == location and detail["fulfillmentType"] == kind
+            and detail["quantity"] == 1 and detail["items"][0]["skuId"] == sku["skuId"]
+            and detail["payAmount"] == body["clientExpectedPayAmount"] > 0
+            and progress.get("path", path) == path, "演示订单与预期不符")
+    if "path" not in progress:
+        progress["path"] = path
+        save()
+    return detail, progress
+
+
+def pay(order, progress, key):
+    pay_id = order["payOrderId"]
+    path = f"/orders/{pay_id}/payment-status"
+    status = mall.call(path)
+    if status["pollState"] == "PENDING":
+        if "payment" not in progress:
+            payment = mall.call("/payments", dict(payOrderId=pay_id, scene="H5"), key=key + "-pay")
+            require(payment["payOrderId"] == pay_id and int(payment["amount"]) == order["payAmount"],
+                    "模拟支付单不符")
+            progress["payment"] = dict(number=payment["payNo"], url=payment["payUrl"])
+            save()
+        payment = progress["payment"]
+        match = re.fullmatch(re.escape(cashier) + r"/cashier\?prepay_id=([A-Za-z0-9_-]+)", payment["url"] or "")
+        require(match and status["latestPayNo"] in (None, payment["number"]), "模拟支付目标或支付单不符")
+        form = "prepay_id=" + match[1] + "\n"
+        page = docker("exec", "-i", web_id, "sh", "-ec",
+                      f'read -r form; wget -T 10 -qO- "{cashier}/cashier?$form"', input=form)
+        if 'formaction="/cashier/pay"' in page:
+            mall.writes += 1
+            page = docker("exec", "-i", web_id, "sh", "-ec",
+                          f'read -r form; wget -T 10 -qO- --post-data="$form" {cashier}/cashier/pay', input=form)
+        require("支付成功" in page or "订单已支付" in page, "模拟收银台未确认，停止支付")
+        for attempt in range(30):
+            status = mall.call(path)
+            if status["pollState"] != "PENDING":
+                break
+            time.sleep(1)
+    require(status["pollState"] == status["latestPaymentStatus"] == "SUCCESS"
+            and status["latestPayNo"] == progress.get("payment", {}).get("number")
+            and status["shopOrderId"] == order["shopOrderId"] and status["payAmount"] == order["payAmount"],
+            "支付未成功，请检查模拟回调后复跑")
+
+
+def fulfill(kind, store, product):
+    location = store["id"]
+    sku = mall.call(f"/catalog/products/{product}?storeId={location}")["skus"][0]
+    key = "F21-" + kind + "-" + location
+    order, progress = place_order(kind, location, sku, key)
+    pay(order, progress, key)
+    path = progress["path"]
+    detail = mall.call(path)
+    if detail["status"] == "PAID":
+        if kind == "PICKUP":
+            for attempt in range(60):
+                if detail["pickupCode"]:
+                    break
+                time.sleep(1)
+                detail = mall.call(path)
+            require(detail["pickupCode"], "核销码尚未生成，请检查本地 RocketMQ 后复跑")
+            merchant.call("/pickups/verify", dict(code=detail["pickupCode"]["code"]), key=key + "-verify")
+        else:
+            item = detail["items"][0]
+            merchant.call(path + "/shipments", dict(companyCode="SF", waybillNo="SF" + location,
+                          items=[dict(itemOrderId=item["itemOrderId"], quantity=1)]), key=key + "-ship")
+        detail = mall.call(path)
+    if kind == "PICKUP":
+        records = merchant.page("/pickups/records")
+        require(detail["status"] in ("RECEIVED", "COMPLETED") and len(records) == 1
+                and records[0]["shopOrderId"] == order["shopOrderId"], "核销记录异常")
+    else:
+        require(detail["status"] in ("SHIPPED", "RECEIVED", "COMPLETED") and len(detail["shipments"]) == 1
+                and detail["items"][0]["shippedQty"] == 1, "发货记录异常")
+    print(f"{store['name']} {kind} 模拟支付 {detail['payAmount']} 分，{detail['status']}，履约 1 次")
+    return order["orderNo"]
+
+
+def verify(ids, branches, deductions):
     require(len(mall.call("/stores")) == len(branches), "C 端门店数量不符")
     for client, paths in ((platform, ["/plans", "/merchant-applications", "/merchants"]),
                           (merchant, ["/freight-templates", "/coupons", "/full-reductions"])):
@@ -422,6 +525,8 @@ def verify(ids, branches):
         stocks = merchant.page("/inventory/stocks?locationId=" + location)
         ledgers = merchant.page("/inventory/ledgers?locationId=" + location)
         total = sum(row["available"] for row in stocks)
+        require([(row["bizNo"], row["changeQty"]) for row in ledgers if row["bizType"] == "ORDER_DEDUCT"]
+                == deductions.get(location, []), "订单扣减流水异常")
         require(len(stocks) == 21 and {row["skuId"] for row in stocks} == {row["skuId"] for row in ledgers}
                 and total == sum(card["totalStock"] for card in cards), "库存记录、流水与 C 端不符")
         cake = mall.call(f"/catalog/products/{ids[0]}?storeId={location}")
@@ -440,7 +545,10 @@ for index, store in enumerate(branches, 1):
     stock_store(store, index, ids)
 marketing()
 address()
-verify(ids, branches)
+deductions = {}
+for kind, store, product in [("PICKUP", branches[0], ids[0]), ("EXPRESS", branches[1], ids[-1])]:
+    deductions[store["id"]] = [(fulfill(kind, store, product), -1)]
+verify(ids, branches, deductions)
 print(f"http://127.0.0.1:{web_port}/s/{shop_code}")
 print(f"本地短信 http://127.0.0.1:{sms_port}/")
 PYTHON

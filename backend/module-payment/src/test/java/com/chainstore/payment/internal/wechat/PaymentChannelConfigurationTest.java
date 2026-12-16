@@ -15,7 +15,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import tools.jackson.databind.json.JsonMapper;
 
 /** 渠道的装配：按配置创建、配置不完整时启动失败、可以关掉或替换。 */
 class PaymentChannelConfigurationTest {
@@ -25,7 +24,6 @@ class PaymentChannelConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withUserConfiguration(PaymentChannelConfiguration.class)
-            .withBean(JsonMapper.class, () -> JsonMapper.builder().build())
             .withBean(Clock.class, Clock::systemUTC);
 
     private ApplicationContextRunner configured() {

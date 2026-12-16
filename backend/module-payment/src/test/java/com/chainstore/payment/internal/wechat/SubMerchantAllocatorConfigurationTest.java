@@ -8,7 +8,6 @@ import com.chainstore.platform.api.SubMerchantAllocator;
 import java.time.Clock;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
  * {@link SubMerchantAllocatorConfiguration} 条件装配测试：
@@ -21,7 +20,6 @@ class SubMerchantAllocatorConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withUserConfiguration(SubMerchantAllocatorConfiguration.class)
-            .withBean(JsonMapper.class, () -> JsonMapper.builder().build())
             .withBean(Clock.class, Clock::systemUTC);
 
     private ApplicationContextRunner configured() {

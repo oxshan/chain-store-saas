@@ -58,6 +58,17 @@ public class CustomerApiImpl implements CustomerApi {
                 .map(path -> CustomerAddressConvert.snapshot(address, path));
     }
 
+    @Override
+    public Optional<String> findNotificationPhone(long customerId) {
+        if (customerId <= 0) {
+            return Optional.empty();
+        }
+        return mapper.selectBriefsByIds(List.of(customerId)).stream()
+                .map(c -> c.getPhone() == null ? null : c.getPhone().trim())
+                .filter(phone -> phone != null && !phone.isBlank())
+                .findFirst();
+    }
+
     /** {@code 13988206620} → {@code 139****6620}（与顾客资料接口的脱敏规则一致）。 */
     static String maskPhone(String phone) {
         if (phone == null || phone.length() < 7) {

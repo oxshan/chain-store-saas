@@ -22,7 +22,10 @@ public class PaymentChannelConfiguration {
 
     @Bean
     @ConditionalOnProperty(name = "chainstore.payment.provider", havingValue = "wechat", matchIfMissing = true)
-    public PaymentChannel wechatPartnerChannel(WechatPayProperties properties, JsonMapper jsonMapper, Clock clock) {
-        return new WechatPartnerChannel(properties, jsonMapper, clock);
+    public PaymentChannel wechatPartnerChannel(WechatPayProperties properties, Clock clock) {
+        // 微信支付 APIv3 等三方渠道协议要求 amount.total / amount.refund 等整型字段输出为 JSON Number，
+        // 不得复用面向前端注册了 ApiJacksonModule（Long 转字符串防 JS 精度丢失）的 Spring 全局 JsonMapper。
+        JsonMapper channelJsonMapper = JsonMapper.builder().build();
+        return new WechatPartnerChannel(properties, channelJsonMapper, clock);
     }
 }

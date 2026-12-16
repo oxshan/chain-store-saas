@@ -32,8 +32,11 @@ public class SubMerchantAllocatorConfiguration {
     @Primary
     @Conditional(MockSubMerchantEnabledCondition.class)
     public WechatMockSubMerchantAllocator wechatMockSubMerchantAllocator(
-            WechatPayProperties properties, JsonMapper jsonMapper, Clock clock) {
-        return new WechatMockSubMerchantAllocator(properties, jsonMapper, clock);
+            WechatPayProperties properties, Clock clock) {
+        // 微信支付模拟渠道协议要求整型字段输出为标准 JSON Number，
+        // 不得复用面向前端注册了 ApiJacksonModule（Long 转字符串防 JS 精度丢失）的 Spring 全局 JsonMapper。
+        JsonMapper channelJsonMapper = JsonMapper.builder().build();
+        return new WechatMockSubMerchantAllocator(properties, channelJsonMapper, clock);
     }
 
     @Bean

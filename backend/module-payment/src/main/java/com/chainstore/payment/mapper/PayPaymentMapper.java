@@ -18,6 +18,8 @@ public interface PayPaymentMapper extends BaseMapper<PayPayment> {
 
     PayPayment selectByPayNo(@Param("payNo") String payNo);
 
+    PayPayment lockByPayNo(@Param("payNo") String payNo);
+
     PayPayment selectSuccessByPayOrderId(@Param("payOrderId") long payOrderId);
 
     PayPayment lockSuccessByPayOrderId(@Param("payOrderId") long payOrderId);

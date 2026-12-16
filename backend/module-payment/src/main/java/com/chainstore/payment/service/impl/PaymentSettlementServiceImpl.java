@@ -37,8 +37,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 public class PaymentSettlementServiceImpl implements PaymentSettlementService {
 
-    private static final int MAX_REFUND_AMOUNT_CAS_RETRIES = 3;
-
     private final PayPaymentMapper payments;
     private final PayRefundMapper refunds;
     private final OrderPayApi orderPayApi;
@@ -220,10 +218,26 @@ public class PaymentSettlementServiceImpl implements PaymentSettlementService {
 
     @Override
     public SettlementOutcomeBO settleRefundNotification(long merchantId, ChannelRefund channelRefund) {
+        Long current = MerchantContext.get();
+        if (current != null && current != merchantId) {
+            return SettlementOutcomeBO.failed("退款单不存在");
+        }
+        if (channelRefund == null || channelRefund.refundNo() == null || channelRefund.refundNo().isBlank()
+                || channelRefund.payNo() == null || channelRefund.payNo().isBlank()) {
+            return SettlementOutcomeBO.failed("缺少退款单号或原支付单号");
+        }
         return MerchantContext.callAs(merchantId, () -> requiredTx.execute(status -> {
-            PayRefund refund = refunds.selectByRefundNo(channelRefund.refundNo());
-            if (refund == null) {
-                return SettlementOutcomeBO.failed("退款单不存在");
+            PayPayment payment = payments.lockByPayNo(channelRefund.payNo());
+            if (payment == null || !payment.getPayNo().equals(channelRefund.payNo())
+                    || !payment.getSubMchid().equals(channelRefund.subMerchantId())
+                    || payment.getAmount() != channelRefund.totalAmount()
+                    || (payment.getChannelTradeNo() != null
+                            && !payment.getChannelTradeNo().equals(channelRefund.channelTradeNo()))) {
+                return SettlementOutcomeBO.failed("退款通知与原支付单不一致");
+            }
+            PayRefund refund = refunds.lockByRefundNo(channelRefund.refundNo());
+            if (refund == null || !matchesRefund(payment, refund, channelRefund)) {
+                return SettlementOutcomeBO.failed("退款通知与退款单不一致");
             }
             if (refund.getStatus() != RefundStatus.PROCESSING) {
                 return SettlementOutcomeBO.of("DUPLICATE_IGNORED");
@@ -234,13 +248,6 @@ public class PaymentSettlementServiceImpl implements PaymentSettlementService {
             }
 
             LocalDateTime now = LocalDateTime.now(clock);
-            PayPayment lockedPayment = null;
-            if (refund.getRefundType() == RefundType.AFTER_SALE && targetStatus == RefundStatus.SUCCESS) {
-                lockedPayment = payments.lockSuccessByPayOrderId(refund.getPayOrderId());
-                if (lockedPayment == null || !lockedPayment.getId().equals(refund.getPaymentId())) {
-                    return SettlementOutcomeBO.failed("关联支付单不存在");
-                }
-            }
             LocalDateTime refundedAt = targetStatus == RefundStatus.SUCCESS
                     ? (channelRefund.refundedAt() != null ? channelRefund.refundedAt() : now)
                     : null;
@@ -250,13 +257,9 @@ public class PaymentSettlementServiceImpl implements PaymentSettlementService {
                 return SettlementOutcomeBO.of("DUPLICATE_IGNORED");
             }
 
-            if (lockedPayment != null) {
-                if (payments.addRefundedAmountCas(lockedPayment.getId(), refund.getAmount(),
-                        lockedPayment.getVersion(), now) != 1) {
-                    throw new IllegalStateException("售后退款累计金额更新失败");
-                }
-            } else if (targetStatus == RefundStatus.SUCCESS) {
-                accumulateRefundedAmount(refund.getPaymentId(), refund.getAmount(), now);
+            if (targetStatus == RefundStatus.SUCCESS
+                    && payments.addRefundedAmountCas(payment.getId(), refund.getAmount(), payment.getVersion(), now) != 1) {
+                throw new IllegalStateException("退款累计金额更新失败");
             }
             log.info("payment.refund.settle merchantId={} payOrderId={} refundNo={} amount={} status={}",
                     merchantId, refund.getPayOrderId(), refund.getRefundNo(), refund.getAmount(), targetStatus);
@@ -264,25 +267,28 @@ public class PaymentSettlementServiceImpl implements PaymentSettlementService {
         }));
     }
 
-    private void accumulateRefundedAmount(long paymentId, long deltaAmount, LocalDateTime now) {
-        for (int attempt = 0; attempt < MAX_REFUND_AMOUNT_CAS_RETRIES; attempt++) {
-            PayPayment payment = payments.selectById(paymentId);
-            if (payment == null) {
-                throw new IllegalStateException("关联支付单不存在: paymentId=" + paymentId);
-            }
-            int updated = payments.addRefundedAmountCas(payment.getId(), deltaAmount, payment.getVersion(), now);
-            if (updated == 1) {
-                return;
-            }
+    private static boolean matchesRefund(PayPayment payment, PayRefund refund, ChannelRefund notification) {
+        if (!refund.getRefundNo().equals(notification.refundNo())
+                || !refund.getPaymentId().equals(payment.getId())
+                || !refund.getPayOrderId().equals(payment.getPayOrderId())
+                || !refund.getSubMchid().equals(payment.getSubMchid())
+                || refund.getAmount() <= 0 || refund.getAmount() != notification.refundAmount()) {
+            return false;
         }
-        throw new IllegalStateException("累加支付单已退金额失败（乐观锁冲突或超额）: paymentId=" + paymentId);
+        if (refund.getRefundType() == RefundType.AFTER_SALE) {
+            return payment.getStatus() == PaymentStatus.SUCCESS && refund.getAfterSaleId() != null
+                    && (refund.getChannelRefundNo() == null
+                            || refund.getChannelRefundNo().equals(notification.channelRefundNo()));
+        }
+        return payment.getStatus() == PaymentStatus.CLOSED && refund.getAfterSaleId() == null;
     }
 
     private static RefundStatus mapRefundStatus(ChannelRefundStatus channelStatus) {
-        if (channelStatus == null || channelStatus == ChannelRefundStatus.PROCESSING) {
-            return null;
-        }
-        return channelStatus == ChannelRefundStatus.SUCCESS ? RefundStatus.SUCCESS : RefundStatus.FAILED;
+        return switch (channelStatus) {
+            case SUCCESS -> RefundStatus.SUCCESS;
+            case CLOSED -> RefundStatus.FAILED;
+            case null, default -> null;
+        };
     }
 
     private static boolean isSingleSuccessConflict(DuplicateKeyException e) {

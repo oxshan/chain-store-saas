@@ -1,5 +1,6 @@
 package com.chainstore.app.payment;
 
+import static com.chainstore.common.tenant.MerchantContext.callAs;
 import static com.chainstore.common.tenant.MerchantContext.runAs;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
@@ -42,6 +43,7 @@ import com.chainstore.payment.mapper.PayPaymentMapper;
 import com.chainstore.payment.mapper.PayRefundMapper;
 import com.chainstore.payment.model.PayPayment;
 import com.chainstore.payment.model.PayRefund;
+import com.chainstore.payment.service.AfterSaleRefundService;
 import com.chainstore.payment.service.PaymentReconcileService;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -183,6 +185,7 @@ class PaymentCoreIntegrationTest extends IntegrationTest {
     @Autowired RecordingSubMerchantRegistrar registrar;
     @Autowired PayPaymentMapper paymentMapper;
     @Autowired PayRefundMapper refundMapper;
+    @Autowired AfterSaleRefundService registration;
     @Autowired PaymentReconcileService reconcileService;
     @Autowired OrderMapper orderMapper;
     @Autowired ItemSnapshotMapper snapshotMapper;
@@ -324,6 +327,58 @@ class PaymentCoreIntegrationTest extends IntegrationTest {
                         .content(json.writeValueAsString(Map.of("payOrderId", payOrder.getId().toString()))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(PaymentErrorCode.SUB_MERCHANT_NOT_CONFIGURED.code()));
+    }
+
+    @Test
+    void refundCallbackAuditsMismatchThenSettlesOnlyTheRegisteredAmount() throws Exception {
+        Order order = seedOrderTree(merchant, customer, 2500L, false, false);
+        String payNo = createPaymentViaHttp(order.getId());
+        String sub = "MOCK-" + shop;
+        String trade = "WX_" + payNo;
+        stubChannel.queryOrders.put(payNo, new ChannelOrder(sub, payNo, trade, ChannelTradeStatus.PAID,
+                "SUCCESS", 2500L, 2500L, LocalDateTime.now(clock), null));
+        mvc.perform(get("/api/mall/v1/{shopCode}/orders/{payOrderId}/payment-status", shop, order.getId())
+                        .param("sync", "true").header("Authorization", customerToken))
+                .andExpect(jsonPath("$.data.orderStatus").value("PAID"));
+        String number = callAs(merchant, () -> registration.register(order.getId(), ids.nextId(), 300L));
+        refundCallback(new ChannelRefund(sub, payNo, number, "WX_" + number, trade,
+                ChannelRefundStatus.CLOSED, 301, 2500, null), "FAILED");
+        refundCallback(new ChannelRefund("1900009999", payNo, number, "WX_" + number, trade,
+                ChannelRefundStatus.SUCCESS, 300, 2500, null), "FAILED");
+        refundCallback(new ChannelRefund(sub, payNo, number, "WX_" + number, "other",
+                ChannelRefundStatus.SUCCESS, 300, 2500, null), "FAILED");
+        runAs(merchant, () -> {
+            assertThat(refundMapper.selectByRefundNo(number).getStatus()).isEqualTo(RefundStatus.PROCESSING);
+            assertThat(paymentMapper.selectByPayNo(payNo).getRefundedAmount()).isZero();
+        });
+        ChannelRefund success = new ChannelRefund(sub, payNo, number, "WX_" + number, trade,
+                ChannelRefundStatus.SUCCESS, 300, 2500, LocalDateTime.now(clock).withNano(0));
+        refundCallback(success, "PROCESSED");
+        refundCallback(success, "DUPLICATE_IGNORED");
+        runAs(merchant, () -> {
+            PayRefund settled = refundMapper.selectByRefundNo(number);
+            assertThat(settled.getStatus()).isEqualTo(RefundStatus.SUCCESS);
+            assertThat(settled.getRefundedAt()).isEqualTo(success.refundedAt());
+            assertThat(paymentMapper.selectByPayNo(payNo).getRefundedAmount()).isEqualTo(300L);
+        });
+        assertThat(stubChannel.refundCommands).isEmpty();
+    }
+
+    private void refundCallback(ChannelRefund refund, String result) throws Exception {
+        String notificationId = UUID.randomUUID().toString();
+        notifyIdsToClean.add(notificationId);
+        stubChannel.notificationsBySignature.put(notificationId, new ChannelNotification(
+                notificationId, ChannelNotification.Type.REFUND, null, refund));
+        mvc.perform(post("/api/callback/v1/payments/wechat")
+                        .header("Wechatpay-Signature", notificationId)
+                        .contentType(APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("id", notificationId))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value("SUCCESS"));
+        assertThat(jdbc.sql("""
+                SELECT process_result FROM pay_notify_log
+                WHERE notification_id = ? AND biz_no = ? AND signature_valid = 1 AND notify_type = 'REFUND'
+                """).params(notificationId, refund.refundNo()).query(String.class).single()).isEqualTo(result);
     }
 
     @Test

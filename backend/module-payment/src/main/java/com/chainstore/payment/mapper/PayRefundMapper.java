@@ -21,6 +21,9 @@ public interface PayRefundMapper extends BaseMapper<PayRefund> {
 
     List<PayRefund> lockPendingAfterSales(@Param("paymentId") long paymentId);
 
+    int claimAfterSale(@Param("id") long id, @Param("version") int version,
+            @Param("retryBefore") LocalDateTime retryBefore, @Param("now") LocalDateTime now);
+
     PayRefund selectAutoRefundByPaymentIdAndType(
             @Param("paymentId") long paymentId,
             @Param("refundType") RefundType refundType);

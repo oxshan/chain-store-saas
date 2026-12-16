@@ -74,7 +74,7 @@ public class AfterSaleQueryServiceImpl implements AfterSaleQueryService {
     @Override
     public PageResult<AfterSaleSummaryRspDTO> pageMerchant(MerchantAfterSalePageReqDTO query) {
         var filter = AfterSaleFilterBO.builder().locationIds(StaffContext.locationScope().orElse(null))
-                .locationId(query.getLocationId()).status(query.getStatus())
+                .storeId(query.getStoreId()).locationId(query.getLocationId()).status(query.getStatus())
                 .afterSaleNo(query.getAfterSaleNo()).orderNo(query.getOrderNo()).build();
         var page = mapper.pageMerchant(query.toPage(Map.of("createdAt", "sale.created_at", "id", "sale.id")), filter);
         return PageResult.of(summaries(page.getRecords()), query, page.getTotal());

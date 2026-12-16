@@ -12,6 +12,8 @@ import lombok.EqualsAndHashCode;
 public class MerchantAfterSalePageReqDTO extends PageQuery {
     private AfterSaleStatus status;
     @Positive(message = "门店编号必须为正数")
+    private Long storeId;
+    @Positive(message = "门店编号必须为正数")
     private Long locationId;
     @Size(max = 64, message = "售后单号过长")
     private String afterSaleNo;

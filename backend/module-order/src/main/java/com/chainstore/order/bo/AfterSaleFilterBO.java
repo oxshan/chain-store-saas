@@ -10,6 +10,7 @@ import lombok.Data;
 public class AfterSaleFilterBO {
     private Long customerId;
     private Set<Long> locationIds;
+    private Long storeId;
     private Long locationId;
     private Long id;
     private Long cursorId;

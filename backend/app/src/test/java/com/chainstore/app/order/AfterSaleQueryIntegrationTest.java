@@ -54,7 +54,8 @@ class AfterSaleQueryIntegrationTest extends IntegrationTest {
         var page = read(mall + "?pageSize=1", buyer)
                 .andExpect(jsonPath("$.data.list[0].id").value(String.valueOf(last.id())))
                 .andExpect(jsonPath("$.data.hasMore").value(true)).andReturn();
-        String cursor = json.readTree(page.getResponse().getContentAsByteArray()).at("/data/nextCursor").asText();
+        String cursor = json.readTree(page.getResponse().getContentAsByteArray()).at("/data/nextCursor").asString();
+        read(mall + "?cursor=invalid", buyer).andExpect(jsonPath("$.code").value(100006));
         read(mall + "?pageSize=1&cursor=" + cursor, buyer)
                 .andExpect(jsonPath("$.data.list[0].id").value(String.valueOf(first.id())))
                 .andExpect(jsonPath("$.data.hasMore").value(false));
@@ -97,6 +98,12 @@ class AfterSaleQueryIntegrationTest extends IntegrationTest {
                 .andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.list[0].afterSaleNo").value(own.number()));
         read(MERCHANT + "?locationId=" + (location + 1), manager).andExpect(jsonPath("$.data.total").value(0));
+        read(MERCHANT + "?storeId=" + location, owner).andExpect(jsonPath("$.data.total").value(2));
+        read(MERCHANT + "?storeId=" + location + "&locationId=" + (location + 1), owner)
+                .andExpect(jsonPath("$.data.total").value(0));
+        read(MERCHANT + "?sort=unsupported,asc", owner).andExpect(jsonPath("$.code").value(100005));
+        mvc.perform(get(MERCHANT).param("storeId", String.valueOf(location + 1)).header("Authorization", manager))
+                .andExpect(status().isForbidden());
         read(MERCHANT + "/" + own.id(), manager).andExpect(jsonPath("$.data.allowedActions[0]").value("APPROVE"));
         read(MERCHANT + "/" + other.id(), manager).andExpect(jsonPath("$.code").value(163001));
         String foreign = merchantToken(merchant + 100);
@@ -126,6 +133,16 @@ class AfterSaleQueryIntegrationTest extends IntegrationTest {
         int before = messages();
         String owner = merchantToken(merchant);
         String path = MERCHANT + "/" + sale.id();
+        long rejected = ids.nextId();
+        jdbc.sql("""
+                INSERT INTO ord_after_sale (id, merchant_id, after_sale_no, shop_order_id, location_id, type,
+                    status, reason, refund_amount, refund_points, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, 'RETURN_REFUND', 'REJECTED', '已拒绝', 120, 5, NOW(3), NOW(3))
+                """).params(rejected, merchant, numbers.next(), sale.shop(), location).update();
+        insertLine(rejected, sale.item());
+        read(MERCHANT + "/" + rejected, owner).andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.returnShipment").isEmpty())
+                .andExpect(jsonPath("$.data.allowedActions").isEmpty());
         read(path, owner).andExpect(jsonPath("$.data.returnShipment.traces[0].context").value("寄回在途"))
                 .andExpect(jsonPath("$.data.allowedActions[0]").value("CONFIRM_RECEIPT"));
         read("/api/mall/v1/" + shopCode(merchant) + "/after-sales/" + sale.id(), customerToken(customer))
@@ -180,12 +197,16 @@ class AfterSaleQueryIntegrationTest extends IntegrationTest {
                     status, reason, refund_amount, refund_points, created_at, updated_at)
                 VALUES (?, ?, ?, ?, ?, 'RETURN_REFUND', ?, '退货', 120, 5, NOW(3), NOW(3))
                 """).params(fixture.id(), merchant, fixture.number(), fixture.shop(), store, status).update();
+        insertLine(fixture.id(), fixture.item());
+        return fixture;
+    }
+
+    private void insertLine(long saleId, long itemId) {
         jdbc.sql("""
                 INSERT INTO ord_after_sale_item (id, merchant_id, after_sale_id, item_order_id,
                     quantity, refund_amount, refund_points, created_at, updated_at)
                 VALUES (?, ?, ?, ?, 1, 100, 5, NOW(3), NOW(3))
-                """).params(ids.nextId(), merchant, fixture.id(), fixture.item()).update();
-        return fixture;
+                """).params(ids.nextId(), merchant, saleId, itemId).update();
     }
 
     private record Fixture(long id, long shop, long item, String number, String orderNo) {

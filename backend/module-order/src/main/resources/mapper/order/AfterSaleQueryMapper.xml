@@ -24,6 +24,7 @@
                 </foreach>
             </when>
         </choose>
+        <if test="query.storeId != null">AND sale.location_id = #{query.storeId}</if>
         <if test="query.locationId != null">AND sale.location_id = #{query.locationId}</if>
         <if test="query.status != null">AND sale.status = #{query.status}</if>
         <if test="query.afterSaleNo != null and query.afterSaleNo != ''">
@@ -56,7 +57,8 @@
         JOIN ord_order shop ON shop.id = sale.shop_order_id
         LEFT JOIN ord_order item ON item.id = line.item_order_id AND item.level = 'ITEM'
             AND item.parent_order_id = shop.id AND item.pay_order_id = shop.pay_order_id
-            AND item.customer_id = shop.customer_id AND item.location_id = shop.location_id
+            AND item.customer_id = shop.customer_id AND item.member_id = shop.member_id
+            AND item.location_id = shop.location_id
         LEFT JOIN ord_item_snapshot snap ON snap.id = item.snapshot_id
         WHERE line.after_sale_id IN
         <foreach collection="ids" item="saleId" open="(" separator="," close=")">#{saleId}</foreach>

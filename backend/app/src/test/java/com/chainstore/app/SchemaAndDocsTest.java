@@ -70,20 +70,25 @@ class SchemaAndDocsTest extends IntegrationTest {
 
     @Test
     void paymentTablesMatchTheDataModel() {
-        assertThat(columns("pay_payment")).hasSize(19)
+        assertThat(columns("pay_payment")).hasSize(24)
                 .containsEntry("id", "bigint")
                 .containsEntry("merchant_id", "bigint")
                 .containsEntry("pay_no", "char(20)")
                 .containsEntry("pay_order_id", "bigint")
                 .containsEntry("channel", "varchar(32)")
+                .containsEntry("scene", "varchar(32)")
                 .containsEntry("sub_mchid", "varchar(32)")
+                .containsEntry("payer_id", "bigint")
                 .containsEntry("amount", "bigint")
+                .containsEntry("paid_amount", "bigint")
+                .containsEntry("refunded_amount", "bigint")
                 .containsEntry("status", "varchar(32)")
                 .containsEntry("prepay_id", "varchar(64)")
                 .containsEntry("pay_url", "varchar(512)")
                 .containsEntry("channel_trade_no", "varchar(64)")
                 .containsEntry("expire_at", "datetime(3)")
                 .containsEntry("paid_at", "datetime(3)")
+                .containsEntry("close_reason", "varchar(64)")
                 .containsEntry("success_order_id", "bigint")
                 .containsEntry("version", "int")
                 .containsEntry("created_at", "datetime(3)")
@@ -92,15 +97,18 @@ class SchemaAndDocsTest extends IntegrationTest {
                 .containsEntry("updated_by", "bigint")
                 .doesNotContainKey("deleted");
         assertThat(orderIndexes("pay_payment")).containsExactlyInAnyOrder(
-                "0:id", "0:pay_no", "0:merchant_id,success_order_id",
+                "0:id", "0:pay_no", "0:channel,channel_trade_no", "0:merchant_id,success_order_id",
                 "1:merchant_id,pay_order_id", "1:status,created_at");
 
-        assertThat(columns("pay_refund")).hasSize(15)
+        assertThat(columns("pay_refund")).hasSize(18)
                 .containsEntry("id", "bigint")
                 .containsEntry("merchant_id", "bigint")
                 .containsEntry("refund_no", "char(20)")
                 .containsEntry("payment_id", "bigint")
+                .containsEntry("pay_order_id", "bigint")
                 .containsEntry("after_sale_id", "bigint")
+                .containsEntry("sub_mchid", "varchar(32)")
+                .containsEntry("refund_type", "varchar(32)")
                 .containsEntry("amount", "bigint")
                 .containsEntry("status", "varchar(32)")
                 .containsEntry("channel_refund_no", "varchar(64)")
@@ -113,11 +121,12 @@ class SchemaAndDocsTest extends IntegrationTest {
                 .containsEntry("updated_by", "bigint")
                 .doesNotContainKey("deleted");
         assertThat(orderIndexes("pay_refund")).containsExactlyInAnyOrder(
-                "0:id", "0:refund_no", "1:merchant_id,payment_id");
+                "0:id", "0:refund_no", "1:merchant_id,payment_id",
+                "1:merchant_id,after_sale_id", "1:status,created_at");
 
         assertThat(columns("pay_notify_log")).containsOnlyKeys(
                         "id", "channel", "notify_type", "notification_id", "biz_no",
-                        "raw_body", "signature_valid", "process_result", "error_msg", "created_at")
+                        "raw_body", "signature_valid", "process_result", "error_msg", "cost_ms", "created_at")
                 .containsEntry("id", "bigint")
                 .containsEntry("channel", "varchar(32)")
                 .containsEntry("notify_type", "varchar(16)")
@@ -127,11 +136,12 @@ class SchemaAndDocsTest extends IntegrationTest {
                 .containsEntry("signature_valid", "tinyint(1)")
                 .containsEntry("process_result", "varchar(64)")
                 .containsEntry("error_msg", "varchar(255)")
+                .containsEntry("cost_ms", "int")
                 .containsEntry("created_at", "datetime(3)")
                 .doesNotContainKey("merchant_id")
                 .doesNotContainKey("deleted");
         assertThat(orderIndexes("pay_notify_log")).containsExactlyInAnyOrder(
-                "0:id", "1:biz_no", "1:notification_id");
+                "0:id", "1:biz_no", "1:notification_id", "1:created_at");
     }
 
     @Test
@@ -142,9 +152,9 @@ class SchemaAndDocsTest extends IntegrationTest {
         long secondId = 99120012L;
         try {
             String insertSql = """
-                    INSERT INTO pay_payment (id, merchant_id, pay_no, pay_order_id, channel, sub_mchid, amount, status,
+                    INSERT INTO pay_payment (id, merchant_id, pay_no, pay_order_id, channel, scene, sub_mchid, amount, status,
                         created_at, updated_at)
-                    VALUES (?, ?, ?, ?, 'WECHAT_MOCK', '1900000109', 100, ?, NOW(3), NOW(3))
+                    VALUES (?, ?, ?, ?, 'WECHAT_MOCK', 'H5', '1900000109', 100, ?, NOW(3), NOW(3))
                     """;
             jdbc.sql(insertSql).params(firstId, merchantId, "20261216220000000001", payOrderId, "CREATED").update();
             jdbc.sql(insertSql).params(secondId, merchantId, "20261216220000000002", payOrderId, "CREATED").update();
@@ -152,6 +162,10 @@ class SchemaAndDocsTest extends IntegrationTest {
             List<Long> generatedBefore = jdbc.sql("SELECT success_order_id FROM pay_payment WHERE id IN (?, ?) ORDER BY id")
                     .params(firstId, secondId).query(Long.class).list();
             assertThat(generatedBefore).containsExactly(null, null);
+
+            List<Long> refundedAmounts = jdbc.sql("SELECT refunded_amount FROM pay_payment WHERE id IN (?, ?) ORDER BY id")
+                    .params(firstId, secondId).query(Long.class).list();
+            assertThat(refundedAmounts).containsExactly(0L, 0L);
 
             jdbc.sql("UPDATE pay_payment SET status = 'SUCCESS', updated_at = NOW(3) WHERE id = ?")
                     .param(firstId).update();
@@ -162,6 +176,38 @@ class SchemaAndDocsTest extends IntegrationTest {
                     .param(secondId).update())
                     .isInstanceOf(DuplicateKeyException.class)
                     .hasMessageContaining("uk_pay_payment_single_success");
+        } finally {
+            jdbc.sql("DELETE FROM pay_payment WHERE id IN (?, ?)").params(firstId, secondId).update();
+        }
+    }
+
+    @Test
+    void payPaymentChannelTradeNoAllowsMultipleNullsButRejectsDuplicateNonNull() {
+        long merchantId = 99120021L;
+        long firstOrderId = 99120022L;
+        long secondOrderId = 99120023L;
+        long firstId = 99120031L;
+        long secondId = 99120032L;
+        try {
+            String insertSql = """
+                    INSERT INTO pay_payment (id, merchant_id, pay_no, pay_order_id, channel, scene, sub_mchid, amount, status,
+                        channel_trade_no, created_at, updated_at)
+                    VALUES (?, ?, ?, ?, 'WECHAT_MOCK', 'H5', '1900000109', 100, 'CREATED', NULL, NOW(3), NOW(3))
+                    """;
+            jdbc.sql(insertSql).params(firstId, merchantId, "20261216220000000011", firstOrderId).update();
+            jdbc.sql(insertSql).params(secondId, merchantId, "20261216220000000012", secondOrderId).update();
+
+            List<String> tradeNosBefore = jdbc.sql("SELECT channel_trade_no FROM pay_payment WHERE id IN (?, ?) ORDER BY id")
+                    .params(firstId, secondId).query(String.class).list();
+            assertThat(tradeNosBefore).containsExactly(null, null);
+
+            jdbc.sql("UPDATE pay_payment SET channel_trade_no = ?, updated_at = NOW(3) WHERE id = ?")
+                    .params("WX_TRADE_99120031", firstId).update();
+
+            assertThatThrownBy(() -> jdbc.sql("UPDATE pay_payment SET channel_trade_no = ?, updated_at = NOW(3) WHERE id = ?")
+                    .params("WX_TRADE_99120031", secondId).update())
+                    .isInstanceOf(DuplicateKeyException.class)
+                    .hasMessageContaining("uk_pay_payment_channel_trade");
         } finally {
             jdbc.sql("DELETE FROM pay_payment WHERE id IN (?, ?)").params(firstId, secondId).update();
         }

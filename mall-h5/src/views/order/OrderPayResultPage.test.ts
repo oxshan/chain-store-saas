@@ -101,6 +101,8 @@ async function mountResult(options?: {
     routes: [
       { path: '/', name: 'landing', component: { template: '<div />' } },
       { path: '/s/:shopCode', name: 'shop-home', component: { template: '<div />' } },
+      { path: '/s/:shopCode/orders', name: 'order-list', component: { template: '<div />' } },
+      { path: '/s/:shopCode/orders/:shopOrderId', name: 'order-detail', component: { template: '<div />' } },
       { path: '/s/:shopCode/orders/:payOrderId/pay', name: 'order-pay', component: { template: '<div />' } },
       { path: '/s/:shopCode/orders/:payOrderId/pay-result', name: 'order-pay-result', component: { template: '<div />' } },
     ],
@@ -169,10 +171,10 @@ describe('OrderPayResultPage 05c 支付结果页', () => {
     expect(view.host.textContent).toContain('2026-12-16 14:00–16:00')
     expect(view.host.textContent).toContain('核销码将在订单详情查看')
 
-    // 点击查看订单详情弹出 F14 提示，不跳 404
+    // 点击查看订单详情跳转到真实订单详情页
     view.buttonByText('查看订单详情').click()
-    expect(showToast).toHaveBeenCalledWith('订单详情页即将上线，请稍后在「我的订单」查看')
-    expect(view.router.currentRoute.value.name).toBe('order-pay-result')
+    await vi.waitFor(() => expect(view.router.currentRoute.value.name).toBe('order-detail'), { interval: 5 })
+    expect(view.router.currentRoute.value.params.shopOrderId).toBe('9007199254741002')
 
     // 点击返回店铺首页
     view.buttonByText('返回店铺首页').click()

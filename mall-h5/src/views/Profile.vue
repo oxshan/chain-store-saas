@@ -25,11 +25,13 @@ const nickname = ref('')
 const nicknameMessage = ref('')
 const saving = ref(false)
 
-const orderEntries = [
-  { text: '待支付', icon: 'balance-list-o' },
-  { text: '待发货', icon: 'gift-o' },
-  { text: '待收货', icon: 'logistics' },
-  { text: '待自提', icon: 'shop-o' },
+import type { MallOrderTab } from '@/types/order'
+
+const orderEntries: { text: string; icon: string; tab?: MallOrderTab }[] = [
+  { text: '待支付', icon: 'balance-list-o', tab: 'PENDING_PAY' },
+  { text: '待发货', icon: 'gift-o', tab: 'PENDING_SHIP' },
+  { text: '待收货', icon: 'logistics', tab: 'PENDING_RECEIVE' },
+  { text: '待自提', icon: 'shop-o', tab: 'PENDING_PICKUP' },
   { text: '退款/售后', icon: 'after-sale' },
 ]
 
@@ -89,6 +91,26 @@ const pointsCellValue = computed(() => {
   if (member.value === undefined) return ''
   return member.value ? `${formatPoints(member.value.pointsBalance)} 积分 · 下单可抵扣` : '暂无积分'
 })
+
+function toOrders(tab: MallOrderTab = 'ALL') {
+  if (!loggedIn.value) {
+    toLogin()
+    return
+  }
+  void router.push({
+    name: 'order-list',
+    params: { shopCode: props.shopCode },
+    query: tab === 'ALL' ? {} : { tab },
+  })
+}
+
+function handleOrderEntry(entry: { tab?: MallOrderTab }) {
+  if (!entry.tab) {
+    comingSoon()
+    return
+  }
+  toOrders(entry.tab)
+}
 
 function comingSoon() {
   showToast('敬请期待')
@@ -172,10 +194,10 @@ async function logout() {
       <section class="card" data-name="My Orders Card">
         <div class="card-head">
           <span class="card-title">我的订单</span>
-          <button class="bare more" type="button" @click="comingSoon">全部订单 <van-icon name="arrow" /></button>
+          <button class="bare more" type="button" @click="toOrders('ALL')">全部订单 <van-icon name="arrow" /></button>
         </div>
         <div class="orders">
-          <button v-for="entry in orderEntries" :key="entry.text" class="bare order" type="button" @click="comingSoon">
+          <button v-for="entry in orderEntries" :key="entry.text" class="bare order" type="button" @click="handleOrderEntry(entry)">
             <van-icon :name="entry.icon" class="order-icon" />
             <span>{{ entry.text }}</span>
           </button>

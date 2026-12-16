@@ -51,6 +51,9 @@ export function createShopGate(fetchShop: (shopCode: string) => Promise<ShopGate
   }
 
   return async function guard(to: RouteLocationNormalized): Promise<true | RouteLocationRaw> {
+    if (to.meta?.isStaff) {
+      return true
+    }
     const shopCode = to.params.shopCode
     if (typeof shopCode !== 'string' || to.name === 'shop-unavailable' || to.name === 'shop-preparing') {
       return true

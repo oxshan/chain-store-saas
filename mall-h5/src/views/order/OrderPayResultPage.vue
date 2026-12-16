@@ -199,7 +199,17 @@ function goHome() {
 }
 
 function openOrderDetail() {
-  showToast('订单详情页即将上线，请稍后在「我的订单」查看')
+  stopPolling()
+  if (!isValidShopCode(props.shopCode)) return
+  const shopOrderId = status.value?.shopOrderId
+  if (validOrderId(shopOrderId)) {
+    void router.push({
+      name: 'order-detail',
+      params: { shopCode: props.shopCode, shopOrderId },
+    })
+    return
+  }
+  void router.push({ name: 'order-list', params: { shopCode: props.shopCode } })
 }
 
 watch(

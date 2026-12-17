@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.chainstore.order.mapper.RefundCloseMapper">
+    <resultMap id="BaseResultMap" type="com.chainstore.order.model.Order" autoMapping="true">
+        <id column="id" property="id"/>
+    </resultMap>
+    <sql id="Base_Column_List">
+        <include refid="com.chainstore.order.mapper.OrderMapper.Base_Column_List"/>
+    </sql>
+
+    <select id="lockItems" resultMap="BaseResultMap" useCache="false" flushCache="true">
+        SELECT <include refid="Base_Column_List"/> FROM ord_order ord
+        WHERE ord.level = 'ITEM' AND ord.parent_order_id = #{shopId}
+        ORDER BY ord.id FOR UPDATE
+    </select>
+
+    <update id="close">
+        UPDATE ord_order
+        SET status = 'CLOSED', cancel_reason = 'REFUNDED', cancel_time = #{now},
+            status_ex = NULL, expired_at = NULL, updated_at = #{now}, updated_by = NULL, version = version + 1
+        WHERE id = #{order.id} AND level = #{order.level} AND customer_id = #{order.customerId}
+          AND version = #{order.version} AND status = #{order.status} AND status IN ('PAID', 'SHIPPED', 'RECEIVED')
+        <choose>
+            <when test="order.level.name() == 'PAY'">
+                AND parent_order_id IS NULL AND pay_order_id IS NULL AND reverse_status IS NULL
+            </when>
+            <otherwise>
+                AND location_id = #{order.locationId} AND parent_order_id = #{order.parentOrderId}
+                AND pay_order_id = #{order.payOrderId} AND reverse_status = 'REFUNDED'
+            </otherwise>
+        </choose>
+    </update>
+</mapper>

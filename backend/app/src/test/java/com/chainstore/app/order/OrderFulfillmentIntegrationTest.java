@@ -504,6 +504,40 @@ class OrderFulfillmentIntegrationTest extends IntegrationTest {
     }
 
     @Test
+    void shipmentOfAnotherLineReconcilesEarlierPackageWithoutChangingItsTime() {
+        var fixture = fixture(OrderFulfillmentType.EXPRESS, 2);
+        long free = addFreeItem(fixture);
+        var order = fixture.order();
+        assertThat(fulfill(fixture, order.itemId(), 1)).isZero();
+        LocalDateTime earlier = LocalDateTime.now(clock).minusDays(1).withNano(0);
+        assertThat(jdbc.sql("UPDATE ful_shipment SET shipped_at = ? WHERE shop_order_id = ?")
+                .params(earlier, order.shopId()).update()).isOne();
+        reserve(fixture, order.itemId(), AfterSaleType.REFUND_ONLY, AfterSaleStatus.REFUNDED, 2000);
+        assertThat(fulfill(fixture, free, 1)).isZero();
+        assertShipped(fixture);
+        MerchantContext.runAs(fixture.merchant(), () ->
+                assertThat(orderMapper.selectItemOrderById(order.itemId(), fixture.store()).getShipTime())
+                        .isEqualTo(earlier));
+        assertThat(jdbc.sql("SELECT operator_type FROM ord_order_operate_log WHERE order_id = ? AND operate_type = 'SHIP'")
+                .param(order.itemId()).query(String.class).single()).isEqualTo("SYSTEM");
+    }
+
+    @Test
+    void alreadyClosedRefundedLineIsNotRewrittenOrLogged() {
+        var fixture = fixture(OrderFulfillmentType.EXPRESS, 1);
+        long free = addFreeItem(fixture);
+        reserve(fixture, free, AfterSaleType.REFUND_ONLY, AfterSaleStatus.REFUNDED, 0);
+        assertThat(jdbc.sql("UPDATE ord_order SET status = 'CLOSED', version = 9 WHERE id = ?")
+                .param(free).update()).isOne();
+        assertThat(fulfill(fixture, fixture.order().itemId(), 1)).isZero();
+        assertShipped(fixture);
+        assertThat(jdbc.sql("SELECT version FROM ord_order WHERE id = ? AND status = 'CLOSED'")
+                .param(free).query(Integer.class).single()).isEqualTo(9);
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM ord_order_operate_log WHERE order_id = ?")
+                .param(free).query(Integer.class).single()).isZero();
+    }
+
+    @Test
     void pureRefundNeverShipsAndReconciliationRequiresTransactionAndOwner() {
         var fixture = fixture(OrderFulfillmentType.EXPRESS, 1);
         long shop = fixture.order().shopId();
@@ -550,6 +584,12 @@ class OrderFulfillmentIntegrationTest extends IntegrationTest {
             assertThat(shop.getExpiredAt()).isEqualTo(last.plusDays(deadlineDays));
             assertThat(pay.getExpiredAt()).isEqualTo(shop.getExpiredAt());
             assertThat(shop.getStatusEx()).isEqualTo(deadlineDays < 7 ? "SIGNED_AUTO_CONFIRM" : null);
+            transactions.executeWithoutResult(transaction ->
+                    expressRefunds.reconcileAfterRefund(order.shopId(), fixture.store(), fixture.customer()));
+            assertThat(orderMapper.selectShopOrderByIdOnly(order.shopId()).getExpiredAt()).isEqualTo(shop.getExpiredAt());
+            assertThat(jdbc.sql("""
+                    SELECT COUNT(*) FROM ord_order_operate_log WHERE order_id = ? AND operate_type = 'SIGNED_SHORTEN_CONFIRM'
+                    """).param(order.shopId()).query(Integer.class).single()).isEqualTo(deadlineDays < 7 ? 1 : 0);
         });
     }
 

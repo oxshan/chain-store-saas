@@ -1,0 +1,75 @@
+openapi: 3.1.0
+info: { title: Mall after-sale payloads, version: 9bd8d37 }
+paths: {}
+components:
+  schemas:
+    Summary:
+      type: object
+      required: [id, afterSaleNo, shopOrderId, orderNo, locationId, locationName, type, status, refundAmount, refundPoints, createdAt]
+      properties:
+        id: { type: string }
+        afterSaleNo: { type: string }
+        shopOrderId: { type: string }
+        orderNo: { type: string }
+        locationId: { type: string }
+        locationName: { type: [string, 'null'] }
+        type: { type: string, enum: [REFUND_ONLY, RETURN_REFUND] }
+        status: { type: string, enum: [PENDING_REVIEW, PENDING_RETURN, PENDING_RECEIVE, REFUNDING, REFUNDED, REJECTED, CANCELLED] }
+        refundAmount: { type: integer }
+        refundPoints: { type: integer }
+        createdAt: { type: string }
+    Detail:
+      type: object
+      required: [summary, reason, description, rejectReason, refundFreightAmount, items, reviewedAt, shippedAt, refundedAt, allowedActions, returnShipment]
+      properties:
+        summary: { $ref: '#/components/schemas/Summary' }
+        reason: { type: [string, 'null'] }
+        description: { type: [string, 'null'] }
+        rejectReason: { type: [string, 'null'] }
+        refundFreightAmount: { type: integer }
+        reviewedAt: { type: [string, 'null'] }
+        shippedAt: { type: [string, 'null'] }
+        refundedAt: { type: [string, 'null'] }
+        allowedActions: { type: array, items: { type: string } }
+        items:
+          type: array
+          items:
+            type: object
+            required: [itemOrderId, title, specText, quantity, orderItemPayAmount, refundAmount, refundPoints]
+            properties:
+              itemOrderId: { type: string }
+              title: { type: string }
+              specText: { type: [string, 'null'] }
+              quantity: { type: integer }
+              orderItemPayAmount: { type: integer }
+              refundAmount: { type: integer }
+              refundPoints: { type: integer }
+        returnShipment:
+          type: [object, 'null']
+          required: [companyCode, companyName, waybillNo, trackStateName, traces]
+          properties:
+            companyCode: { type: string }
+            companyName: { type: [string, 'null'] }
+            waybillNo: { type: string }
+            trackStateName: { type: [string, 'null'] }
+            traces:
+              type: array
+              items:
+                type: object
+                required: [id, traceTime, context]
+                properties:
+                  id: { type: string }
+                  traceTime: { type: string }
+                  context: { type: string }
+    Company:
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string }
+        name: { type: string }
+    ReturnShipment:
+      type: object
+      required: [companyCode, waybillNo]
+      properties:
+        companyCode: { type: string, maxLength: 32 }
+        waybillNo: { type: string, maxLength: 64 }

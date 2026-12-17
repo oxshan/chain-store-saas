@@ -25,12 +25,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 @Timeout(60)
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class AfterSaleRejectIntegrationTest extends IntegrationTest {
     private static final String PATH = "/api/merchant/v1/after-sales/{id}/";
     private final long merchant = ThreadLocalRandom.current().nextLong(10_000_000L, 99_000_000L);
@@ -151,6 +153,8 @@ class AfterSaleRejectIntegrationTest extends IntegrationTest {
             request(merchantToken(merchant + 100), action, "拒绝", key()).andExpect(jsonPath("$.code").value(163001));
             mvc.perform(post(PATH + action, sale).header("Authorization", owner).contentType("application/json")
                     .content("{}")).andExpect(jsonPath("$.code").value(100003));
+            mvc.perform(post(PATH + action, sale).header("Authorization", owner).header("Idempotency-Key", key())
+                    .contentType("application/json").content("{}")).andExpect(jsonPath("$.code").value(100001));
             for (String reason : List.of(" ", "拒".repeat(256))) {
                 request(owner, action, reason, key()).andExpect(jsonPath("$.code").value(100001));
             }

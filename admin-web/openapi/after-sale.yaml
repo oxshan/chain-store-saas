@@ -1,0 +1,83 @@
+openapi: 3.1.0
+info: { title: Merchant after-sale query payloads, version: 9bd8d37 }
+paths: {}
+components:
+  schemas:
+    Status:
+      type: string
+      enum: [PENDING_REVIEW, PENDING_RETURN, PENDING_RECEIVE, REFUNDING, REFUNDED, REJECTED, CANCELLED]
+    Query:
+      type: object
+      required: [pageNo, pageSize]
+      properties:
+        pageNo: { type: integer }
+        pageSize: { type: integer }
+        status: { $ref: '#/components/schemas/Status' }
+        storeId: { type: string }
+        locationId: { type: string }
+        afterSaleNo: { type: string, maxLength: 64 }
+        orderNo: { type: string, maxLength: 64 }
+    Summary:
+      type: object
+      required: [id, afterSaleNo, shopOrderId, orderNo, locationId, locationName, type, status, refundAmount, refundPoints, createdAt]
+      properties:
+        id: { type: string }
+        afterSaleNo: { type: string }
+        shopOrderId: { type: string }
+        orderNo: { type: string }
+        locationId: { type: string }
+        locationName: { type: [string, 'null'] }
+        type: { type: string, enum: [REFUND_ONLY, RETURN_REFUND] }
+        status: { $ref: '#/components/schemas/Status' }
+        refundAmount: { type: integer }
+        refundPoints: { type: integer }
+        createdAt: { type: string, format: date-time }
+    Item:
+      type: object
+      required: [itemOrderId, title, specText, quantity, orderItemPayAmount, refundAmount, refundPoints]
+      properties:
+        itemOrderId: { type: string }
+        title: { type: string }
+        specText: { type: [string, 'null'] }
+        quantity: { type: integer }
+        orderItemPayAmount: { type: integer }
+        refundAmount: { type: integer }
+        refundPoints: { type: integer }
+    Detail:
+      type: object
+      required: [summary, reason, description, rejectReason, refundFreightAmount, items, reviewedAt, shippedAt, refundedAt, allowedActions, returnShipment]
+      properties:
+        summary: { $ref: '#/components/schemas/Summary' }
+        reason: { type: [string, 'null'] }
+        description: { type: [string, 'null'] }
+        rejectReason: { type: [string, 'null'] }
+        refundFreightAmount: { type: integer }
+        items: { type: array, items: { $ref: '#/components/schemas/Item' } }
+        reviewedAt: { type: [string, 'null'], format: date-time }
+        shippedAt: { type: [string, 'null'], format: date-time }
+        refundedAt: { type: [string, 'null'], format: date-time }
+        allowedActions:
+          type: array
+          items:
+            type: string
+            enum: [APPROVE, REJECT, RETURN_SHIPMENT, CONFIRM_RECEIPT, REJECT_RECEIPT, REFUND_PROCESSING, REFUND_FAILED, REFUND_SUCCESS]
+        returnShipment:
+          type: [object, 'null']
+          required: [companyName, waybillNo, trackStateName, trackState, signedAt, abnormal, traces]
+          properties:
+            companyName: { type: string }
+            waybillNo: { type: string }
+            trackStateName: { type: [string, 'null'] }
+            trackState: { type: [string, 'null'] }
+            signedAt: { type: [string, 'null'], format: date-time }
+            abnormal: { type: [boolean, 'null'] }
+            traces:
+              type: array
+              items:
+                type: object
+                required: [id, traceTime, context, areaName]
+                properties:
+                  id: { type: string }
+                  traceTime: { type: string, format: date-time }
+                  context: { type: string }
+                  areaName: { type: [string, 'null'] }

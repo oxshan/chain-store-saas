@@ -93,6 +93,11 @@ const merchantRoutes: RouteRecordRaw[] = [
       },
       { path: 'inventory', name: 'merchant-inventory', component: () => import('@/views/inventory/InventoryList.vue') },
       {
+        path: 'after-sales',
+        name: 'merchant-after-sales',
+        component: () => import('@/views/order/AfterSaleList.vue'),
+      },
+      {
         path: 'orders',
         name: 'merchant-orders',
         component: () => import('@/views/order/OrderList.vue'),

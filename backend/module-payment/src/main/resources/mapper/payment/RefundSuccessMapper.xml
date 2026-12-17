@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.chainstore.payment.mapper.RefundSuccessMapper">
+    <resultMap id="BaseResultMap" type="com.chainstore.payment.model.PayRefund" autoMapping="true">
+        <id column="id" property="id"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        r.id, r.refund_type, r.amount
+    </sql>
+
+    <select id="lockSuccessfulRefunds" resultMap="BaseResultMap" flushCache="true">
+        SELECT <include refid="Base_Column_List"/>
+        FROM pay_refund r
+        WHERE r.payment_id = #{paymentId} AND r.status = 'SUCCESS'
+        FOR UPDATE
+    </select>
+</mapper>

@@ -1,8 +1,16 @@
 import { expect, it, vi } from 'vitest'
 import { afterSaleApi } from './afterSale'
 
-const get = vi.hoisted(() => vi.fn())
-vi.mock('./index', () => ({ merchantHttp: { get } }))
+const { get, post } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
+vi.mock('./index', () => ({ merchantHttp: { get, post } }))
+
+it.each([['REJECT', 'reject'], ['REJECT_RECEIPT', 'reject-receipt']] as const)(
+  'posts %s with the supplied retry key', async (action, path) => {
+    await afterSaleApi.reject('9007199254740993/1', action, { reason: '商品不符' }, 'retry-key')
+    expect(post).toHaveBeenLastCalledWith(`/after-sales/9007199254740993%2F1/${path}`, { reason: '商品不符' },
+      { silent: true, idempotent: true, idempotencyKey: 'retry-key' })
+  },
+)
 
 it('queries merchant after-sales and reads return tracking from detail without another request', async () => {
   const params = { pageNo: 2, pageSize: 20, storeId: '9912345678901234567', orderNo: 'S01', afterSaleNo: 'R01' }

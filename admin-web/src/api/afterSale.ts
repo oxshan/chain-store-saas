@@ -2,6 +2,7 @@ import { merchantHttp, type PageResult } from './index'
 import type { components } from '@/types/afterSale'
 
 type Schemas = components['schemas']
+export type RejectAction = Extract<Schemas['Detail']['allowedActions'][number], 'REJECT' | 'REJECT_RECEIPT'>
 
 export const afterSaleApi = {
   list(params: Schemas['Query']) {
@@ -9,5 +10,11 @@ export const afterSaleApi = {
   },
   detail(id: string) {
     return merchantHttp.get<Schemas['Detail']>(`/after-sales/${encodeURIComponent(id)}`, { silent: true })
+  },
+  reject(id: string, action: RejectAction, body: Schemas['Reject'], idempotencyKey: string) {
+    const path = action === 'REJECT' ? 'reject' : 'reject-receipt'
+    return merchantHttp.post<void>(`/after-sales/${encodeURIComponent(id)}/${path}`, body, {
+      silent: true, idempotent: true, idempotencyKey,
+    })
   },
 }

@@ -7,6 +7,9 @@ export type paths = Record<string, never>;
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Reject: {
+            reason: string;
+        };
         /** @enum {string} */
         Status: "PENDING_REVIEW" | "PENDING_RETURN" | "PENDING_RECEIVE" | "REFUNDING" | "REFUNDED" | "REJECTED" | "CANCELLED";
         Query: {

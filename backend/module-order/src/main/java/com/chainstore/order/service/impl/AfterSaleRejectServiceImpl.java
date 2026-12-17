@@ -18,6 +18,7 @@ import com.chainstore.order.service.OrderAfterSaleService;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -64,8 +65,12 @@ public class AfterSaleRejectServiceImpl implements AfterSaleRejectService {
         }
         reviews.synchronize(shopId, locationId, customerId);
         var log = AfterSaleRejectConvert.log(sale, event, reason, ids.nextId(), staff.staffId(), now);
-        if (logs.insertShopLog(log, locationId) != 1) {
-            throw new BizException(ORDER_STATUS_CONFLICT);
+        try {
+            if (logs.insertShopLog(log, locationId) != 1) {
+                throw new BizException(ORDER_STATUS_CONFLICT);
+            }
+        } catch (DuplicateKeyException duplicate) {
+            throw BizException.withCause(ORDER_STATUS_CONFLICT, duplicate);
         }
     }
 }

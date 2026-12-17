@@ -18,11 +18,13 @@ import com.chainstore.order.service.RefundNotificationService;
 import java.math.BigDecimal;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class RefundNotificationServiceImpl implements RefundNotificationService {
 
@@ -55,11 +57,16 @@ public class RefundNotificationServiceImpl implements RefundNotificationService 
             throw new BizException(ORDER_STATUS_CONFLICT);
         }
         verifySynchronized(shop, review);
-        if (cash > 0) {
-            customers.findNotificationPhone(shop.getCustomerId()).ifPresent(phone ->
-                    notifications.publish("refund-succeeded:" + merchant + ":" + afterSaleId, phone,
-                            SmsTemplate.REFUND_SUCCEEDED, Map.of("amount", BigDecimal.valueOf(cash, 2).toPlainString())));
+        if (cash == 0) {
+            return;
         }
+        var phone = customers.findNotificationPhone(shop.getCustomerId());
+        if (phone.isEmpty()) {
+            log.warn("顾客无可用通知手机号，跳过退款成功短信登记，售后单 ID 为 {}", afterSaleId);
+            return;
+        }
+        notifications.publish("refund-succeeded:" + merchant + ":" + afterSaleId, phone.get(),
+                SmsTemplate.REFUND_SUCCEEDED, Map.of("amount", BigDecimal.valueOf(cash, 2).toPlainString()));
     }
 
     private void verifySynchronized(Order shop, AfterSaleReviewBO review) {

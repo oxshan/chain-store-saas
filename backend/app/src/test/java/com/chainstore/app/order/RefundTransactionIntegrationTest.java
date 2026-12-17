@@ -11,6 +11,9 @@ import com.chainstore.common.notification.event.SmsNotificationEvent;
 import com.chainstore.common.tenant.MerchantContext;
 import com.chainstore.fulfillment.api.PickupCodeApi;
 import com.chainstore.fulfillment.api.PickupCodeStatus;
+import com.chainstore.fulfillment.api.ShipmentApi;
+import com.chainstore.fulfillment.api.dto.CreateDeliveryShipmentCmd;
+import com.chainstore.fulfillment.api.dto.ShipmentItemCmd;
 import com.chainstore.inventory.api.StockApi;
 import com.chainstore.inventory.api.dto.StockLine;
 import com.chainstore.member.api.MemberApi;
@@ -28,6 +31,7 @@ import com.chainstore.order.model.AfterSale;
 import com.chainstore.order.model.AfterSaleItem;
 import com.chainstore.order.model.ItemSnapshot;
 import com.chainstore.order.model.Order;
+import com.chainstore.order.service.ExpressRefundService;
 import com.chainstore.order.service.OrderAfterSaleService;
 import com.chainstore.order.service.RefundCloseService;
 import com.chainstore.order.service.RefundCouponService;
@@ -40,7 +44,12 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -62,6 +71,8 @@ class RefundTransactionIntegrationTest extends IntegrationTest {
     @Autowired PointsApi points;
     @Autowired StockApi stock;
     @Autowired PickupCodeApi codes;
+    @Autowired ShipmentApi shipments;
+    @Autowired ExpressRefundService express;
     @Autowired OrderMapper orders;
     @Autowired ItemSnapshotMapper snapshots;
     @Autowired AfterSaleMapper sales;
@@ -103,12 +114,127 @@ class RefundTransactionIntegrationTest extends IntegrationTest {
             AfterSale last = request(selfPickup ? 0 : 12);
             assertThat(settle(last)).isOne();
             assertState(3, "REFUNDED");
+            var versions = orderVersions();
             for (AfterSale sale : List.of(first, second, last)) {
                 assertThat(settle(sale)).isZero();
                 assertPosting(sale, sale == last && !selfPickup ? "0.62" : "0.50");
             }
+            assertThat(orderVersions()).isEqualTo(versions);
             assertState(3, "REFUNDED");
         });
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void rollsBackEveryFinalPostingAfterCloseAndRetriesOriginalSale(boolean selfPickup) {
+        create(selfPickup);
+        MerchantContext.runAs(merchant, () -> {
+            AfterSale first = request(0);
+            assertThat(settle(first)).isOne();
+            AfterSale second = request(0);
+            assertThat(settle(second)).isOne();
+            AfterSale last = request(selfPickup ? 0 : 12);
+            assertState(2, "IN_PROGRESS");
+            var versions = orderVersions();
+            var failure = new IllegalStateException("关闭后提交前失败");
+            assertThatThrownBy(() -> transactions.executeWithoutResult(transaction -> {
+                assertThat(settle(last)).isOne();
+                assertState(3, "REFUNDED");
+                assertPosting(last, selfPickup ? "0.50" : "0.62");
+                throw failure;
+            })).isSameAs(failure);
+            assertThat(orderVersions()).isEqualTo(versions);
+            assertState(2, "IN_PROGRESS");
+            assertPosting(first, "0.50");
+            assertPosting(second, "0.50");
+            assertThat(sales.selectByShop(shop, warehouse, customer))
+                    .filteredOn(sale -> sale.getId().equals(last.getId())).singleElement().satisfies(sale -> {
+                        assertThat(sale.getStatus()).isEqualTo(AfterSaleStatus.REFUNDING);
+                        assertThat(sale.getRefundedAt()).isNull();
+                    });
+            assertThat(settle(last)).isOne();
+            assertPosting(last, selfPickup ? "0.50" : "0.62");
+            assertState(3, "REFUNDED");
+        });
+    }
+
+    @Test
+    void expressRefundCompletesNetShipmentWithoutClosingOrderOrResendingPackage() {
+        create(false);
+        MerchantContext.runAs(merchant, () -> {
+            transactions.executeWithoutResult(transaction -> shipments.createDeliveryShipment(
+                    CreateDeliveryShipmentCmd.builder().shopOrderId(shop).companyCode("SF")
+                            .waybillNo("SF" + shop).shippedBy(ids.nextId())
+                            .items(List.of(new ShipmentItemCmd(item, 2))).build()));
+            var shippedAt = shipments.listByShopOrderId(shop).getFirst().getShippedAt();
+            AfterSale sale = request(0);
+            assertThat(settle(sale)).isOne();
+            assertThat(settle(sale)).isZero();
+            assertState(1, "PARTIAL_REFUNDED", OrderStatus.SHIPPED);
+            assertPosting(sale, "0.50");
+            assertThat(orders.selectShopOrderByIdOnly(shop).getShipTime()).isEqualTo(shippedAt);
+            assertThat(shipments.listByShopOrderId(shop)).hasSize(1);
+            assertThat(shipments.sumShippedQtyByShopOrderId(shop)).containsExactlyEntriesOf(Map.of(item, 2));
+        });
+    }
+
+    @Test
+    void rejectsOtherMerchantWarehouseAndCustomerBeforePosting() {
+        create(true);
+        AfterSale sale = MerchantContext.callAs(merchant, () -> request(0));
+        MerchantContext.runAs(ids.nextId(), () -> {
+            assertThat(sales.selectByShop(shop, warehouse, customer)).isEmpty();
+            assertThat(sales.markRefunded(sale.getId(), shop, warehouse, LocalDateTime.now(clock), null)).isZero();
+            assertHidden(warehouse, customer);
+        });
+        MerchantContext.runAs(merchant, () -> {
+            assertHidden(ids.nextId(), customer);
+            assertHidden(warehouse, ids.nextId());
+            assertState(0, "IN_PROGRESS");
+            assertThat(settle(sale)).isOne();
+            assertState(1, "PARTIAL_REFUNDED");
+        });
+    }
+
+    private void assertHidden(long locationId, long customerId) {
+        assertThatThrownBy(() -> transactions.executeWithoutResult(transaction ->
+                afterSales.lockAndReview(shop, locationId, customerId)))
+                .isInstanceOfSatisfying(BizException.class, error ->
+                        assertThat(error.errorCode()).isEqualTo(OrderErrorCode.ORDER_NOT_FOUND));
+    }
+
+    @Test
+    void concurrentFinalCallbacksCloseAndPostOnce() throws Exception {
+        create(true);
+        AfterSale last = MerchantContext.callAs(merchant, () -> {
+            assertThat(settle(request(0))).isOne();
+            assertThat(settle(request(0))).isOne();
+            return request(0);
+        });
+        var barrier = new CyclicBarrier(2);
+        var pool = Executors.newFixedThreadPool(2);
+        Callable<Integer> callback = () -> {
+            barrier.await(5, TimeUnit.SECONDS);
+            return MerchantContext.callAs(merchant, () -> settle(last));
+        };
+        try {
+            var left = pool.submit(callback);
+            var right = pool.submit(callback);
+            assertThat(List.of(left.get(15, TimeUnit.SECONDS), right.get(15, TimeUnit.SECONDS)))
+                    .containsExactlyInAnyOrder(0, 1);
+        } finally {
+            pool.shutdownNow();
+            assertThat(pool.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
+        }
+        MerchantContext.runAs(merchant, () -> {
+            assertState(3, "REFUNDED");
+            assertPosting(last, "0.50");
+        });
+    }
+
+    private List<Integer> orderVersions() {
+        return jdbc.sql("SELECT version FROM ord_order WHERE merchant_id = ? ORDER BY id")
+                .param(merchant).query(Integer.class).list();
     }
 
     private int settle(AfterSale sale) {
@@ -124,7 +250,11 @@ class RefundTransactionIntegrationTest extends IntegrationTest {
                 inventory.restore(shop, warehouse, customer, saleId);
                 deductions.restore(shop, warehouse, customer, saleId);
                 coupons.returnIfFullyRefunded(shop, warehouse, customer, saleId);
-                pickup.releaseIfFullyRefunded(shop, warehouse, customer, saleId);
+                if (selfPickup) {
+                    pickup.releaseIfFullyRefunded(shop, warehouse, customer, saleId);
+                } else {
+                    express.reconcileAfterRefund(shop, warehouse, customer);
+                }
                 notifications.publishSucceeded(shop, warehouse, customer, saleId);
             }
             closing.closeIfFullyRefunded(shop, warehouse, customer, saleId);
@@ -133,6 +263,11 @@ class RefundTransactionIntegrationTest extends IntegrationTest {
     }
 
     private void assertPosting(AfterSale sale, String amount) {
+        assertThat(sales.selectByShop(shop, warehouse, customer))
+                .filteredOn(row -> row.getId().equals(sale.getId())).singleElement().satisfies(row -> {
+                    assertThat(row.getStatus()).isEqualTo(AfterSaleStatus.REFUNDED);
+                    assertThat(row.getRefundedAt()).isNotNull();
+                });
         assertThat(jdbc.sql("""
                 SELECT change_qty FROM inv_stock_ledger WHERE merchant_id = ? AND location_id = ?
                 AND sku_id = ? AND biz_type = 'REFUND_RETURN' AND biz_no = ?
@@ -153,7 +288,11 @@ class RefundTransactionIntegrationTest extends IntegrationTest {
     }
 
     private void assertState(int count, String reverse) {
-        boolean closed = count == 3;
+        assertState(count, reverse, count == 3 ? OrderStatus.CLOSED : OrderStatus.PAID);
+    }
+
+    private void assertState(int count, String reverse, OrderStatus status) {
+        boolean closed = status == OrderStatus.CLOSED;
         var child = orders.selectItemOrderById(item, warehouse);
         var parent = orders.selectShopOrderByIdOnly(shop);
         assertThat(child.getRefundedQuantity()).isEqualTo(count);
@@ -161,7 +300,7 @@ class RefundTransactionIntegrationTest extends IntegrationTest {
         assertThat(child.getReverseStatus()).isEqualTo(reverse);
         assertThat(parent.getReverseStatus()).isEqualTo(reverse);
         assertThat(List.of(orders.selectPayOrderById(pay), parent, child)).allSatisfy(order -> {
-            assertThat(order.getStatus()).isEqualTo(closed ? OrderStatus.CLOSED : OrderStatus.PAID);
+            assertThat(order.getStatus()).isEqualTo(status);
             assertThat(order.getCancelReason()).isEqualTo(closed ? "REFUNDED" : null);
         });
         assertThat(jdbc.sql("""
@@ -234,6 +373,7 @@ class RefundTransactionIntegrationTest extends IntegrationTest {
         coupon = ids.nextId();
         phone = "139" + String.format("%08d", customer % 100_000_000);
         MerchantContext.runAs(merchant, () -> transactions.executeWithoutResult(transaction -> {
+            ensureMerchant(merchant);
             jdbc.sql("""
                     INSERT INTO auth_customer (id, phone, nickname, status, deleted, created_at, updated_at)
                     VALUES (?, ?, '退款测试', 'ACTIVE', 0, NOW(3), NOW(3))
@@ -320,12 +460,14 @@ class RefundTransactionIntegrationTest extends IntegrationTest {
     void cleanUp() {
         transactions.executeWithoutResult(transaction -> {
             for (String table : List.of("sys_mq_outbox", "ord_order_operate_log", "ord_after_sale_item",
-                    "ord_after_sale", "ful_pickup_code", "store_pickup_slot_reservation", "store_pickup_slot_booking",
+                    "ord_after_sale", "ful_shipment_item", "ful_shipment", "ful_pickup_code",
+                    "store_pickup_slot_reservation", "store_pickup_slot_booking",
                     "inv_stock_ledger", "inv_sku_stock", "mbr_points_ledger", "mkt_member_coupon", "mbr_member",
                     "ord_order", "ord_item_snapshot")) {
                 jdbc.sql("DELETE FROM " + table + " WHERE merchant_id = ?").param(merchant).update();
             }
             jdbc.sql("DELETE FROM auth_customer WHERE id = ?").param(customer).update();
+            jdbc.sql("DELETE FROM plat_merchant WHERE id = ?").param(merchant).update();
         });
     }
 }

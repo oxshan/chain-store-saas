@@ -8,6 +8,7 @@ import com.chainstore.common.tenant.MerchantContext;
 import com.chainstore.order.api.dto.OrderStatus;
 import com.chainstore.order.bo.AfterSaleProgressBO;
 import com.chainstore.order.bo.AfterSaleReviewBO;
+import com.chainstore.order.bo.FulfillmentQuantitiesBO;
 import com.chainstore.order.enums.OrderLevel;
 import com.chainstore.order.mapper.AfterSaleItemMapper;
 import com.chainstore.order.mapper.AfterSaleMapper;
@@ -40,6 +41,13 @@ public class OrderAfterSaleServiceImpl implements OrderAfterSaleService {
     @Transactional(propagation = Propagation.MANDATORY, rollbackFor = Exception.class)
     public Map<Long, Integer> lockFulfillmentReservations(Order lockedShop, List<Order> lockedItems,
                                                           Map<Long, Integer> shipped) {
+        return lockFulfillmentQuantities(lockedShop, lockedItems, shipped).getReserved();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY, rollbackFor = Exception.class)
+    public FulfillmentQuantitiesBO lockFulfillmentQuantities(Order lockedShop, List<Order> lockedItems,
+                                                             Map<Long, Integer> shipped) {
         MerchantContext.require();
         Order pay = orders.selectPayOrderByIdForUpdate(lockedShop.getPayOrderId());
         if (pay == null || pay.getStatus() != OrderStatus.PAID) {

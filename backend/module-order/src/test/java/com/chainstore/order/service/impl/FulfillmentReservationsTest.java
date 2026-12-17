@@ -11,6 +11,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.chainstore.common.error.BizException;
 import com.chainstore.order.bo.AfterSaleProgressBO;
 import com.chainstore.order.bo.AfterSaleReviewBO;
+import com.chainstore.order.bo.FulfillmentQuantitiesBO;
 import com.chainstore.order.enums.AfterSaleStatus;
 import com.chainstore.order.enums.AfterSaleType;
 import com.chainstore.order.model.AfterSale;
@@ -33,13 +34,15 @@ class FulfillmentReservationsTest {
         sale(REFUND_ONLY, REFUNDING);
         sale(REFUND_ONLY, AfterSaleStatus.CANCELLED);
         sale(RETURN_REFUND, AfterSaleStatus.REJECTED);
-        assertThat(reservations(2, 1, 2)).containsExactlyEntriesOf(Map.of(10L, 2));
+        var quantities = reservations(2, 1, 2);
+        assertThat(quantities.getReserved()).containsExactlyEntriesOf(Map.of(10L, 2));
+        assertThat(quantities.required(10L, 4)).isEqualTo(3);
     }
 
     @Test
     void pendingReturnUsesOnlyShippedUnits() {
         sale(RETURN_REFUND, AfterSaleStatus.PENDING_RECEIVE);
-        assertThat(reservations(0, 1, 1)).isEmpty();
+        assertThat(reservations(0, 1, 1).getReserved()).isEmpty();
         conflict(0, 1, 0);
     }
 
@@ -58,7 +61,7 @@ class FulfillmentReservationsTest {
                         failure -> assertThat(failure.errorCode()).isEqualTo(ORDER_STATUS_CONFLICT));
     }
 
-    private Map<Long, Integer> reservations(int refunded, int pending, int shipped) {
+    private FulfillmentQuantitiesBO reservations(int refunded, int pending, int shipped) {
         var progress = new AfterSaleProgressBO(refunded, 0, 0, pending, 0, 0);
         var review = new AfterSaleReviewBO(progress, Map.of(10L, progress), 0, 0);
         item.setId(10L);

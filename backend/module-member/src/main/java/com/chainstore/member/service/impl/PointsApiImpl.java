@@ -1,6 +1,7 @@
 package com.chainstore.member.service.impl;
 
 import com.chainstore.common.error.BizException;
+import com.chainstore.common.tenant.MerchantContext;
 import com.chainstore.member.api.MemberErrorCode;
 import com.chainstore.member.api.PointsApi;
 import com.chainstore.member.api.PointsBizType;
@@ -73,6 +74,7 @@ public class PointsApiImpl implements PointsApi {
 
     @Override
     public OptionalInt findOriginalEarnedPoints(long memberId, String bizNo) {
+        MerchantContext.require();
         return ledgerService.findOriginalEarnedPoints(memberId, bizNo);
     }
 

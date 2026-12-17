@@ -1,0 +1,119 @@
+<script setup lang="ts">
+import { statusLabels, useAfterSales } from '@/composables/useAfterSales'
+import { formatDateTime } from '@/utils/format'
+import { formatYuan } from './order'
+import AfterSaleDetail from './AfterSaleDetail.vue'
+
+const {
+  accessible, filters, status, pageNo, pageSize, rows, total, pending, countFailed, loading, error,
+  selected, detail, detailError, select, load, search, reset,
+} = useAfterSales()
+</script>
+
+<template>
+  <h2>售后列表</h2>
+  <el-alert v-if="!accessible" type="warning" title="暂无可查看售后的门店权限" :closable="false" />
+  <div v-else class="columns">
+    <el-card shadow="never">
+      <form @submit.prevent="search">
+        <el-input v-model="filters.afterSaleNo" maxlength="64" clearable placeholder="完整售后单号" aria-label="售后单号" />
+        <el-input v-model="filters.orderNo" maxlength="64" clearable placeholder="完整订单号" aria-label="订单号" />
+        <el-button type="primary" native-type="submit">查询</el-button>
+        <el-button @click="reset">重置</el-button>
+      </form>
+      <el-tabs v-model="status" @tab-change="search">
+        <el-tab-pane label="全部" name="" />
+        <el-tab-pane
+          v-for="(label, key) in statusLabels"
+          :key="key"
+          :name="key"
+          :label="key === 'PENDING_REVIEW' ? `${label} (${pending ?? '—'})` : label"
+        />
+      </el-tabs>
+      <el-alert v-if="countFailed && !error" title="待审核数量加载失败" type="warning" :closable="false">
+        <el-button link type="primary" @click="load(pageNo)">重试</el-button>
+      </el-alert>
+      <el-alert v-if="error" type="error" :title="error" :closable="false">
+        <el-button link type="primary" @click="load(pageNo)">重试</el-button>
+      </el-alert>
+      <el-table
+        v-else
+        v-loading="loading"
+        :data="rows"
+        row-key="id"
+        highlight-current-row
+        :current-row-key="selected"
+        empty-text="暂无符合条件的售后单"
+        @row-click="select($event.id)"
+      >
+        <el-table-column label="售后单号 / 订单号" min-width="190">
+          <template #default="{ row }">
+            <el-button link type="primary" @click.stop="select(row.id)">{{ row.afterSaleNo }}</el-button>
+            <div>{{ row.orderNo }}</div>
+            <small>{{ formatDateTime(row.createdAt) }}</small>
+          </template>
+        </el-table-column>
+        <el-table-column label="售后类型 / 门店" min-width="130">
+          <template #default="{ row }">
+            <div>{{ row.type === 'REFUND_ONLY' ? '仅退款' : '退货退款' }}</div>
+            <small>{{ row.locationName || '—' }}</small>
+          </template>
+        </el-table-column>
+        <el-table-column label="退款金额" align="right" min-width="106">
+          <template #default="{ row }">{{ formatYuan(row.refundAmount) }}</template>
+        </el-table-column>
+        <el-table-column label="状态" width="112" align="center">
+          <template #default="{ row }">
+            <el-tag :type="row.status === 'PENDING_REVIEW' ? 'warning' : 'primary'">
+              {{ statusLabels[row.status as keyof typeof statusLabels] }}
+            </el-tag>
+          </template>
+        </el-table-column>
+      </el-table>
+      <el-pagination
+        v-if="total"
+        v-model:page-size="pageSize"
+        :current-page="pageNo"
+        :total="total"
+        :page-sizes="[10, 20, 50]"
+        :pager-count="5"
+        layout="total, sizes, prev, pager, next"
+        size="small"
+        @current-change="load"
+        @size-change="load(1)"
+      />
+    </el-card>
+    <el-card v-if="selected" class="detail" shadow="never">
+      <el-alert v-if="detailError" type="error" :title="detailError" :closable="false">
+        <el-button link type="primary" @click="select(selected)">重试</el-button>
+      </el-alert>
+      <AfterSaleDetail v-else-if="detail" :detail="detail" />
+      <el-skeleton v-else animated />
+    </el-card>
+    <el-card v-else shadow="never">
+      <el-empty description="选择售后单查看详情" :image-size="72" />
+    </el-card>
+  </div>
+</template>
+
+<style scoped>
+h2 { margin: 0 0 16px; font-size: 18px; }
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+  container-type: inline-size;
+}
+.el-card { min-width: 0; }
+.detail { border-color: var(--el-color-primary-light-7); }
+form { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+form .el-input { flex: 1 1 160px; }
+form .el-button { margin: 0; }
+small { color: var(--el-text-color-secondary); }
+.el-table :deep(.el-table__row) { cursor: pointer; }
+.el-pagination { margin-top: 16px; overflow: auto; }
+@container (max-width: 1010px) {
+  .el-card { grid-column: 1 / -1; }
+}
+</style>

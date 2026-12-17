@@ -1,6 +1,7 @@
 package com.chainstore.app.order;
 
 import static com.chainstore.order.api.OrderErrorCode.ORDER_NOT_FOUND;
+import static com.chainstore.order.api.OrderErrorCode.ORDER_STATUS_CONFLICT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -35,6 +36,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -188,6 +192,69 @@ class AfterSaleReceiptRefundIntegrationTest extends IntegrationTest {
         assertRegistered(confirm());
     }
 
+    @Test
+    void simultaneousConfirmationsCommitOneRefundAndOneReplay() throws Exception {
+        var results = race(false);
+        assertThat(results).containsOnlyOnce("replay");
+        assertThat(results).filteredOn(result -> !result.equals("replay")).singleElement()
+                .satisfies(this::assertRegistered);
+    }
+
+    @Test
+    void onlyAWinningConfirmationMayReservePaymentWhenRacingRejection() throws Exception {
+        var results = race(true);
+        if (results.contains("rejected")) {
+            assertThat(results).containsExactly("conflict", "rejected");
+            assertRejected();
+        } else {
+            assertThat(results.getLast()).isEqualTo("conflict");
+            assertRegistered(results.getFirst());
+        }
+    }
+
+    @Test
+    void rejectedReceiptCannotTriggerRefundOnLateConfirmation() {
+        as(merchant, staff, this::reject);
+        assertThatThrownBy(this::confirm).isInstanceOfSatisfying(BizException.class,
+                error -> assertThat(error.errorCode()).isEqualTo(ORDER_STATUS_CONFLICT));
+        assertRejected();
+    }
+
+    private void assertRejected() {
+        assertState("REJECTED", "RETURN_SHIPMENT", "REJECT_RECEIPT");
+        assertThat(refundCount()).isZero();
+        MerchantContext.runAs(merchant, () -> assertQuota(0));
+    }
+
+    private List<String> race(boolean reject) throws Exception {
+        var pool = Executors.newFixedThreadPool(2);
+        var barrier = new CyclicBarrier(2);
+        try {
+            var first = pool.submit(() -> compete(barrier, this::confirmInTransaction));
+            var second = pool.submit(() -> compete(barrier, reject ? this::reject : this::confirmInTransaction));
+            return List.of(first.get(15, TimeUnit.SECONDS), second.get(15, TimeUnit.SECONDS));
+        } finally {
+            pool.shutdownNow();
+            assertThat(pool.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
+        }
+    }
+
+    private String compete(CyclicBarrier barrier, Supplier<String> action) throws Exception {
+        barrier.await(5, TimeUnit.SECONDS);
+        try {
+            String result = as(merchant, staff, action);
+            return result == null ? "replay" : result;
+        } catch (BizException failure) {
+            assertThat(failure.errorCode()).isEqualTo(ORDER_STATUS_CONFLICT);
+            return "conflict";
+        }
+    }
+
+    private String reject() {
+        rejections.rejectReceipt(sale, "退货破损");
+        return "rejected";
+    }
+
     private String confirm() {
         return as(merchant, staff, this::confirmInTransaction);
     }
@@ -216,6 +283,10 @@ class AfterSaleReceiptRefundIntegrationTest extends IntegrationTest {
     private void assertRegistered(String number) {
         assertThat(number).isNotBlank();
         assertState("REFUNDING", "RETURN_SHIPMENT", "CONFIRM_RECEIPT");
+        assertThat(jdbc.sql("""
+                SELECT operator_id FROM ord_order_operate_log
+                WHERE order_id = ? AND operate_type = 'CONFIRM_RECEIPT' AND operator_type = 'STAFF'
+                """).param(shop).query(Long.class).single()).isEqualTo(staff.staffId());
         assertReservation();
         MerchantContext.runAs(merchant, () -> {
             assertQuota(120);
@@ -255,6 +326,10 @@ class AfterSaleReceiptRefundIntegrationTest extends IntegrationTest {
         assertThat(review.getShop().getPendingAmount()).isEqualTo(120);
         assertThat(review.getShop().getPendingPoints()).isEqualTo(5);
         assertThat(review.getShop().getPendingQuantity()).isOne();
+        assertThat(review.getItems().get(item).getPendingAmount()).isEqualTo(100);
+        assertThat(review.getItems().get(item).getPendingQuantity()).isOne();
+        assertThat(jdbc.sql("SELECT reverse_status FROM ord_order WHERE id IN (?, ?)")
+                .params(shop, item).query(String.class).list()).containsExactly("IN_PROGRESS", "IN_PROGRESS");
     }
 
     private void assertState(String status, String... actions) {

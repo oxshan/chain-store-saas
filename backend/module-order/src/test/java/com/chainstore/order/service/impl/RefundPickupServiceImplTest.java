@@ -99,6 +99,14 @@ class RefundPickupServiceImplTest {
     }
 
     @Test
+    void acceptsAlreadyClosedFullyRefundedItemBeforeShopCloses() {
+        item.setStatus(OrderStatus.CLOSED);
+        code.setStatus(PickupCodeStatus.VOID);
+        refund();
+        verify(slots).release(shop.getOrderNo());
+    }
+
+    @Test
     void keepsVerifiedPickupAndRejectsConflictingReceipt() {
         code.setStatus(PickupCodeStatus.USED);
         code.setVerifiedAt(sale.getRefundedAt().minusHours(1));
@@ -108,6 +116,8 @@ class RefundPickupServiceImplTest {
         item.setStatus(OrderStatus.RECEIVED);
         shop.setReceiveTime(code.getVerifiedAt());
         shop.setReceiveType("PICKUP_VERIFY");
+        item.setReceiveTime(code.getVerifiedAt());
+        item.setReceiveType("PICKUP_VERIFY");
         refund();
         code.setStatus(PickupCodeStatus.UNUSED);
         conflict();

@@ -19,6 +19,7 @@ import com.chainstore.order.model.Order;
 import com.chainstore.order.service.OrderAfterSaleService;
 import com.chainstore.order.service.RefundPickupService;
 import com.chainstore.store.api.PickupSlotApi;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -75,7 +76,10 @@ public class RefundPickupServiceImpl implements RefundPickupService {
             require(row != null && row.getRefundedQuantity() == item.getRefundedQuantity()
                     && row.getRefundedAmount() == item.getRefundedAmount()
                     && row.reverseStatus(item.getQuantity()).equals(item.getReverseStatus())
-                    && item.getStatus() == shop.getStatus());
+                    && (item.getStatus() == shop.getStatus()
+                        || item.getStatus() == OrderStatus.CLOSED && row.getRefundedQuantity() == item.getQuantity())
+                    && Objects.equals(item.getReceiveTime(), shop.getReceiveTime())
+                    && Objects.equals(item.getReceiveType(), shop.getReceiveType()));
         }
     }
 

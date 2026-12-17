@@ -16,6 +16,7 @@ import com.chainstore.common.id.OrderNoGenerator;
 import com.chainstore.common.id.SnowflakeIdGenerator;
 import com.chainstore.common.tenant.MerchantContext;
 import com.chainstore.fulfillment.api.PickupCodeApi;
+import com.chainstore.fulfillment.api.ShipmentApi;
 import com.chainstore.order.api.OrderErrorCode;
 import com.chainstore.order.bo.AfterSaleAvailabilityBO;
 import com.chainstore.order.bo.AfterSaleSelectionBO;
@@ -31,8 +32,12 @@ import com.chainstore.order.service.OrderAfterSaleService;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.TransactionDefinition;
@@ -49,6 +54,7 @@ class AfterSaleEligibilityIntegrationTest extends IntegrationTest {
     @Autowired AfterSaleItemMapper lines;
     @Autowired OrderMapper orders;
     @Autowired PickupCodeApi codes;
+    @Autowired ShipmentApi shipments;
     @Autowired SnowflakeIdGenerator ids;
     @Autowired OrderNoGenerator numbers;
     @Autowired Clock clock;
@@ -123,6 +129,47 @@ class AfterSaleEligibilityIntegrationTest extends IntegrationTest {
             assertThat(sales.selectByShop(shop, LOCATION, CUSTOMER)).isEmpty();
             assertThat(orders.selectShopOrderById(shop, LOCATION).getVersion()).isZero();
             assertThat(orders.selectItemOrderById(item, LOCATION).getVersion()).isZero();
+        });
+    }
+
+    @Test
+    @Timeout(30)
+    void submitSeesPartialDeliveryCommittedAfterEarlierReadAndRejectsOldSnapshots() throws InterruptedException {
+        var pool = Executors.newSingleThreadExecutor();
+        try {
+            MerchantContext.runAs(merchant, () -> {
+                var submit = new TransactionTemplate(transactions.getTransactionManager());
+                submit.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
+                submit.executeWithoutResult(transaction -> {
+                    assertThat(shipments.sumShippedQtyByShopOrderId(shop)).isEmpty();
+                    CompletableFuture.runAsync(() -> MerchantContext.runAs(merchant, () ->
+                            transactions.executeWithoutResult(other -> {
+                                orders.selectShopOrderByIdForUpdate(shop);
+                                shipment("DELIVERY", 1, 2);
+                            })), pool)
+                            .orTimeout(10, TimeUnit.SECONDS).join();
+                    assertThat(row().getRefundOnlyQuantity()).isEqualTo(4);
+                });
+                submit.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
+                fails(ORDER_STATUS_CONFLICT, () -> submit.executeWithoutResult(status -> check(REFUND_ONLY, item, 1)));
+            });
+        } finally {
+            pool.shutdownNow();
+            assertThat(pool.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
+        }
+    }
+
+    @Test
+    void shippedZeroCashLineRemainsReturnableBesideClosedFullyRefundedLine() {
+        MerchantContext.runAs(merchant, () -> {
+            sale(REFUND_ONLY, REFUNDED, 6);
+            jdbc.sql("UPDATE ord_order SET status = 'CLOSED' WHERE id = ?").param(item).update();
+            jdbc.sql("UPDATE ord_order SET status = 'SHIPPED' WHERE id IN (?, ?, ?)").params(pay, shop, free).update();
+            shipment("DELIVERY", 1, 1, free);
+            check(RETURN_REFUND, free, 1);
+            assertThat(row()).isEqualTo(new AfterSaleAvailabilityBO(0, 0, false, false));
+            fails(ORDER_STATUS_CONFLICT, () -> check(REFUND_ONLY, item, 1));
+            fails(ORDER_STATUS_CONFLICT, () -> check(RETURN_REFUND, item, 1));
         });
     }
 
@@ -206,6 +253,10 @@ class AfterSaleEligibilityIntegrationTest extends IntegrationTest {
     }
 
     private void shipment(String type, int sequence, int quantity) {
+        shipment(type, sequence, quantity, item);
+    }
+
+    private void shipment(String type, int sequence, int quantity, long itemId) {
         long id = ids.nextId();
         jdbc.sql("""
                 INSERT INTO ful_shipment (id, merchant_id, shop_order_id, shipment_type, package_seq,
@@ -215,7 +266,7 @@ class AfterSaleEligibilityIntegrationTest extends IntegrationTest {
         jdbc.sql("""
                 INSERT INTO ful_shipment_item (id, merchant_id, shipment_id, item_order_id, quantity, created_at, updated_at)
                 VALUES (?, ?, ?, ?, ?, NOW(3), NOW(3))
-                """).params(ids.nextId(), merchant, id, item, quantity).update();
+                """).params(ids.nextId(), merchant, id, itemId, quantity).update();
     }
 
     private long sale(AfterSaleType type, AfterSaleStatus status, int quantity) {

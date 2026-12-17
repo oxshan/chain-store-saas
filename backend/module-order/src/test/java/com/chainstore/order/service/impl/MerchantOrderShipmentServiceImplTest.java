@@ -34,6 +34,7 @@ import com.chainstore.order.mapper.OrderAddressMapper;
 import com.chainstore.order.mapper.OrderMapper;
 import com.chainstore.order.mapper.OrderOperateLogMapper;
 import com.chainstore.order.model.Order;
+import com.chainstore.order.service.OrderAfterSaleService;
 import com.chainstore.order.model.OrderAddress;
 import com.chainstore.platform.api.InventoryMode;
 import com.chainstore.platform.api.MerchantSettingApi;
@@ -66,7 +67,8 @@ class MerchantOrderShipmentServiceImplTest {
 
     private final MerchantOrderShipmentServiceImpl service = new MerchantOrderShipmentServiceImpl(
             orderMapper, orderAddressMapper, orderOperateLogMapper, shipmentApi,
-            merchantSettingApi, customerApi, mqOutbox, notificationPublisher, idGenerator, clock);
+            merchantSettingApi, customerApi, mqOutbox, notificationPublisher, idGenerator, clock,
+            mock(OrderAfterSaleService.class));
 
     @BeforeEach
     void setUp() {

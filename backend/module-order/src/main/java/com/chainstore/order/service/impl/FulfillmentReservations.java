@@ -4,30 +4,29 @@ import static com.chainstore.order.api.OrderErrorCode.ORDER_STATUS_CONFLICT;
 
 import com.chainstore.common.error.BizException;
 import com.chainstore.order.bo.AfterSaleReviewBO;
+import com.chainstore.order.bo.FulfillmentQuantitiesBO;
 import com.chainstore.order.enums.AfterSaleStatus;
 import com.chainstore.order.enums.AfterSaleType;
 import com.chainstore.order.model.AfterSale;
 import com.chainstore.order.model.AfterSaleItem;
 import com.chainstore.order.model.Order;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 final class FulfillmentReservations {
 
     private FulfillmentReservations() {
     }
 
-    static Map<Long, Integer> calculate(Order shop, List<Order> items, List<AfterSale> sales,
+    static FulfillmentQuantitiesBO calculate(Order shop, List<Order> items, List<AfterSale> sales,
                                         List<AfterSaleItem> lines, AfterSaleReviewBO review,
                                         Map<Long, Integer> shipped) {
         if (!review.getShop().reverseStatus(shop.getQuantity()).equals(shop.getReverseStatus())
                 || !review.getItems().keySet().containsAll(shipped.keySet())) {
             throw new BizException(ORDER_STATUS_CONFLICT);
         }
-        Set<Long> refundOnly = new HashSet<>();
+        Map<Long, AfterSaleStatus> refundOnly = new HashMap<>();
         for (AfterSale sale : sales) {
             if (sale.getStatus() == AfterSaleStatus.REJECTED || sale.getStatus() == AfterSaleStatus.CANCELLED) {
                 continue;
@@ -36,15 +35,20 @@ final class FulfillmentReservations {
                 if (sale.getStatus() != AfterSaleStatus.REFUNDING && sale.getStatus() != AfterSaleStatus.REFUNDED) {
                     throw new BizException(ORDER_STATUS_CONFLICT);
                 }
-                refundOnly.add(sale.getId());
+                refundOnly.put(sale.getId(), sale.getStatus());
             } else if (sale.getType() != AfterSaleType.RETURN_REFUND) {
                 throw new BizException(ORDER_STATUS_CONFLICT);
             }
         }
         Map<Long, Integer> reserved = new HashMap<>();
+        Map<Long, Integer> refundedOnly = new HashMap<>();
         for (AfterSaleItem line : lines) {
-            if (refundOnly.contains(line.getAfterSaleId())) {
+            AfterSaleStatus status = refundOnly.get(line.getAfterSaleId());
+            if (status != null) {
                 reserved.merge(line.getItemOrderId(), line.getQuantity(), Math::addExact);
+            }
+            if (status == AfterSaleStatus.REFUNDED) {
+                refundedOnly.merge(line.getItemOrderId(), line.getQuantity(), Math::addExact);
             }
         }
         for (Order item : items) {
@@ -59,6 +63,6 @@ final class FulfillmentReservations {
                 throw new BizException(ORDER_STATUS_CONFLICT);
             }
         }
-        return Map.copyOf(reserved);
+        return new FulfillmentQuantitiesBO(Map.copyOf(reserved), Map.copyOf(refundedOnly));
     }
 }

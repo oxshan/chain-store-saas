@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.chainstore.order.mapper.AfterSaleRejectMapper">
+    <resultMap id="BaseResultMap" type="com.chainstore.order.model.Order" autoMapping="true">
+        <id column="id" property="id"/>
+    </resultMap>
+    <sql id="Base_Column_List">
+        shop.id, shop.location_id, shop.customer_id
+    </sql>
+
+    <select id="findShop" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM ord_after_sale sale
+        JOIN ord_order shop ON shop.id = sale.shop_order_id AND shop.location_id = sale.location_id
+        WHERE sale.id = #{id} AND shop.level = 'SHOP'
+    </select>
+
+    <update id="reject">
+        UPDATE ord_after_sale
+        SET status = 'REJECTED', reject_reason = #{reason},
+            <if test="sale.status.name() == 'PENDING_REVIEW'">
+                reviewed_by = #{staffId}, reviewed_at = #{now},
+            </if>
+            updated_by = #{staffId}, updated_at = #{now}
+        WHERE id = #{sale.id} AND shop_order_id = #{sale.shopOrderId} AND location_id = #{sale.locationId}
+          AND type = 'RETURN_REFUND' AND status = #{sale.status}
+          AND status IN ('PENDING_REVIEW', 'PENDING_RECEIVE')
+    </update>
+</mapper>

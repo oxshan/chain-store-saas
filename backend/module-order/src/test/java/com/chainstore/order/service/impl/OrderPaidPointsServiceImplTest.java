@@ -49,12 +49,12 @@ class OrderPaidPointsServiceImplTest {
             order.setCustomerId(3L);
             order.setMemberId(4L);
             order.setStatus(OrderStatus.PAID);
+            order.setPayTime(event.getPaidAt().plusNanos(123_000_000));
+            order.setPayAmount(321L);
         }
         pay.setId(2L);
         pay.setLevel(OrderLevel.PAY);
         pay.setOrderNo("PAY-2");
-        pay.setPayAmount(321L);
-        pay.setPayTime(event.getPaidAt().plusNanos(123_000_000));
         shop.setId(5L);
         shop.setParentOrderId(2L);
         shop.setPayOrderId(2L);
@@ -107,6 +107,15 @@ class OrderPaidPointsServiceImplTest {
         reject();
         shop.setMemberId(4L);
         when(members.findMemberId(3L)).thenReturn(Optional.empty());
+        reject();
+    }
+
+    @Test
+    void inconsistentShopPaymentCannotTriggerFirstAward() {
+        shop.setPayAmount(320L);
+        reject();
+        shop.setPayAmount(321L);
+        shop.setPayTime(null);
         reject();
     }
 

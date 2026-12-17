@@ -2,6 +2,7 @@ package com.chainstore.member.api;
 
 import com.chainstore.member.api.dto.PointsChangeDTO;
 import com.chainstore.member.api.dto.PointsQuoteDTO;
+import java.util.OptionalInt;
 
 /**
  * 积分记账与抵扣试算（data-model M8），供下单、支付、取消、退款使用。
@@ -48,6 +49,15 @@ public interface PointsApi {
      * @param payAmount 实付金额（分），不能为负
      */
     PointsChangeDTO earn(long memberId, long payAmount, String bizNo);
+
+    /**
+     * 按原发放业务单号普通读当前商户的 EARN 流水。返回原始发放积分（含 0），不扣除后续撤回量。
+     * 空结果表示当前事务快照中没有该发放记录。
+     *
+     * @throws com.chainstore.common.error.BizException {@code 190005} 单号无效；{@code 193001} 会员不存在；
+     *         {@code 193002} 流水归属、业务键或积分数据异常
+     */
+    OptionalInt findOriginalEarnedPoints(long memberId, String bizNo);
 
     /**
      * 退款撤回已发放的积分（EARN_REVOKE）。余额不足时扣到 0，差额记在流水 remark 里（{@link PointsChangeDTO#getChangePoints()} 是实际扣减量）。

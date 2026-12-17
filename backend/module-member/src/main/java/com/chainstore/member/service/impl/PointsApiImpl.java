@@ -1,6 +1,7 @@
 package com.chainstore.member.service.impl;
 
 import com.chainstore.common.error.BizException;
+import com.chainstore.common.tenant.MerchantContext;
 import com.chainstore.member.api.MemberErrorCode;
 import com.chainstore.member.api.PointsApi;
 import com.chainstore.member.api.PointsBizType;
@@ -12,6 +13,7 @@ import com.chainstore.member.model.Member;
 import com.chainstore.member.service.PointsLedgerService;
 import com.chainstore.platform.api.MerchantSettingApi;
 import com.chainstore.platform.api.MerchantSettings;
+import java.util.OptionalInt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -68,6 +70,12 @@ public class PointsApiImpl implements PointsApi {
         }
         int points = PointsCalculator.earnedPoints(payAmount, settings.current().pointsEarnPerYuan());
         return ledgerService.post(posting(memberId, PointsBizType.EARN, bizNo, points).payAmount(payAmount).build());
+    }
+
+    @Override
+    public OptionalInt findOriginalEarnedPoints(long memberId, String bizNo) {
+        MerchantContext.require();
+        return ledgerService.findOriginalEarnedPoints(memberId, bizNo);
     }
 
     @Override

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { InternalAxiosRequestConfig } from 'axios'
+import { setImmediate } from 'node:timers/promises'
 import Vant from 'vant'
 import { createApp, h, nextTick, type App } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
@@ -37,7 +38,7 @@ const replies: unknown[] = []
 let app: App
 const root = document.createElement('div')
 const settle = async () => {
-  await new Promise(resolve => setTimeout(resolve, 0))
+  await setImmediate()
   await nextTick()
 }
 const fail = { code: 1, msg: '订单不存在', data: null }
@@ -71,6 +72,7 @@ function submit(value: string) {
 }
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
   setToken('fixture')
   requests.length = replies.length = 0
   for (const http of [mallHttp('orange'), mallHttp('other'), platformMallHttp()]) {
@@ -80,9 +82,17 @@ beforeEach(() => {
     }
   }
 })
-afterEach(() => {
-  app.unmount()
-  clearToken()
+afterEach(async () => {
+  try {
+    app.unmount()
+    clearToken()
+    await settle()
+    await vi.runAllTimersAsync()
+    await nextTick()
+    expect(vi.getTimerCount()).toBe(0)
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 describe('顾客售后', () => {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { statusLabels, useAfterSales } from '@/composables/useAfterSales'
 import { formatDateTime } from '@/utils/format'
 import { formatYuan } from './order'
@@ -7,11 +8,14 @@ import AfterSaleDetail from './AfterSaleDetail.vue'
 const {
   accessible, filters, status, pageNo, pageSize, rows, total, pending, countFailed, loading, error,
   selected, detail, detailError, select, load, search, reset,
+  action, reason, validReason, confirming, submitting, submit, rejectError, notice, noticeFailed,
 } = useAfterSales()
+const actionLabel = computed(() => action.value === 'REJECT' ? '拒绝申请' : '拒收退货')
 </script>
 
 <template>
   <h2>售后列表</h2>
+  <el-alert v-if="notice" :title="notice" :type="noticeFailed ? 'warning' : 'success'" @close="notice = ''" />
   <el-alert v-if="!accessible" type="warning" title="暂无可查看售后的门店权限" :closable="false" />
   <div v-else class="columns">
     <el-card shadow="never">
@@ -87,7 +91,32 @@ const {
       <el-alert v-if="detailError" type="error" :title="detailError" :closable="false">
         <el-button link type="primary" @click="select(selected)">重试</el-button>
       </el-alert>
-      <AfterSaleDetail v-else-if="detail" :detail="detail" />
+      <template v-else-if="detail">
+        <AfterSaleDetail :detail="detail" />
+        <section v-if="action" class="rejection">
+          <strong>{{ actionLabel }}</strong>
+          <template v-if="confirming">
+            <div>确认对售后单 {{ detail.summary.afterSaleNo }} 执行「{{ actionLabel }}」？本次售后将结束，不会退款。</div>
+            <div class="reason">原因：{{ reason.trim() }}</div>
+            <div>
+              <el-button :disabled="submitting" @click="confirming = false">返回修改</el-button>
+              <el-button type="danger" :loading="submitting" @click="submit">确认{{ actionLabel }}</el-button>
+            </div>
+          </template>
+          <template v-else>
+            <el-input
+              v-model="reason"
+              type="textarea"
+              :rows="3"
+              :aria-label="`${actionLabel}原因`"
+              :placeholder="`请填写${actionLabel}原因（必填，最多 255 个字符）`"
+            />
+            <small v-if="reason && !validReason" role="alert">{{ reason.trim() ? '原因不能超过 255 个字符' : '请填写原因' }}</small>
+            <el-alert v-if="rejectError" type="error" :title="rejectError" :closable="false" />
+            <div><el-button type="danger" plain :disabled="!validReason" @click="confirming = true">{{ actionLabel }}</el-button></div>
+          </template>
+        </section>
+      </template>
       <el-skeleton v-else animated />
     </el-card>
     <el-card v-else shadow="never">
@@ -107,6 +136,10 @@ h2 { margin: 0 0 16px; font-size: 18px; }
 }
 .el-card { min-width: 0; }
 .detail { border-color: var(--el-color-primary-light-7); }
+.rejection { display: grid; gap: 10px; margin-top: 16px; font-size: 14px; line-height: 1.6; }
+.rejection small { color: var(--el-color-danger); }
+.reason { white-space: pre-wrap; overflow-wrap: anywhere; }
+h2 + .el-alert { margin-bottom: 12px; }
 form { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 form .el-input { flex: 1 1 160px; }
 form .el-button { margin: 0; }

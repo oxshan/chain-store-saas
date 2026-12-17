@@ -3,10 +3,11 @@ import { effectScope, nextTick } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useMerchantContextStore } from '@/stores/useMerchantContextStore'
 import { useAfterSales } from './useAfterSales'
+import { ApiError } from '@/api/http'
 
-const api = vi.hoisted(() => ({ list: vi.fn(), detail: vi.fn() }))
+const api = vi.hoisted(() => ({ list: vi.fn(), detail: vi.fn(), reject: vi.fn() }))
 vi.mock('@/api/afterSale', () => ({ afterSaleApi: api }))
-vi.mock('@/api', () => ({ ApiError: class extends Error {} }))
+vi.mock('@/api', () => import('@/api/http'))
 vi.mock('@/api/merchantAuth', () => ({ merchantAuthApi: {} }))
 
 let scope: ReturnType<typeof effectScope>
@@ -16,6 +17,7 @@ const first = { list: [{ id: '101' }, { id: '102' }], total: 2 }
 beforeEach(() => {
   setActivePinia(createPinia())
   scope = effectScope()
+  api.reject.mockReset()
   api.list.mockReset().mockResolvedValue(empty)
   api.detail.mockReset().mockImplementation(async (id: string) => ({ summary: { id } }))
   const store = useMerchantContextStore()
@@ -33,6 +35,133 @@ afterEach(() => scope.stop())
 function setup() {
   return scope.run(useAfterSales)!
 }
+
+async function review(status = 'PENDING_REVIEW', allowedActions = ['REJECT'], type = 'RETURN_REFUND') {
+  api.list.mockResolvedValue(first)
+  api.detail.mockImplementation(async (id: string) => ({ summary: { id, type, status }, allowedActions }))
+  const sales = setup()
+  await nextTick()
+  await nextTick()
+  expect(sales.action.value).toBeNull()
+  useMerchantContextStore().context!.permissions.push('after-sale:manage')
+  return sales
+}
+
+it.each([
+  ['PENDING_REVIEW', 'REJECT_RECEIPT', 'RETURN_REFUND'],
+  ['PENDING_RECEIVE', 'REJECT', 'RETURN_REFUND'],
+  ['PENDING_REVIEW', 'REJECT', 'REFUND_ONLY'],
+  ['REJECTED', 'REJECT', 'RETURN_REFUND'],
+])('blocks inconsistent %s / %s / %s', async (status, action, type) => {
+  const sales = await review(status, [action], type)
+  expect(sales.action.value).toBeNull()
+  sales.reason.value = '原因'
+  sales.confirming.value = true
+  await sales.submit()
+  expect(api.reject).not.toHaveBeenCalled()
+})
+
+it('requires confirmation, trims before validation and scopes retries to the same intent', async () => {
+  const sales = await review()
+  api.reject.mockRejectedValue(new Error())
+  for (const reason of ['  ', '字'.repeat(256)]) {
+    sales.reason.value = reason
+    sales.confirming.value = true
+    await sales.submit()
+  }
+  const valid = '字'.repeat(255)
+  sales.reason.value = ` ${valid} `
+  await sales.submit()
+  expect(api.reject).not.toHaveBeenCalled()
+  for (const reason of [valid, ` ${valid}`, '新原因']) {
+    sales.reason.value = reason
+    sales.confirming.value = true
+    await sales.submit()
+    expect(sales.rejectError.value).toBe('提交失败，请重试')
+    expect(sales.confirming.value).toBe(false)
+  }
+  await sales.select('102')
+  expect(sales.reason.value).toBe('')
+  sales.reason.value = '新原因'
+  sales.confirming.value = true
+  await sales.submit()
+  const keys = api.reject.mock.calls.map(call => call[3])
+  expect(api.reject.mock.calls[0]).toEqual(['101', 'REJECT', { reason: valid }, expect.any(String)])
+  expect(keys[0]).toBe(keys[1])
+  expect(new Set(keys).size).toBe(3)
+})
+
+it.each(['store', 'merchant', 'detail', 'permission', 'dispose'])('discards late writes after %s changes', async change => {
+  const sales = await review()
+  const store = useMerchantContextStore()
+  const request = deferred<void>()
+  api.reject.mockReturnValue(request.promise)
+  sales.reason.value = '原因'
+  sales.confirming.value = true
+  const submission = sales.submit()
+  await sales.submit()
+  expect(api.reject).toHaveBeenCalledTimes(1)
+  if (change === 'store') store.currentStoreId = '12'
+  if (change === 'merchant') store.context!.merchant.id = '3'
+  if (change === 'detail') await sales.select('102')
+  if (change === 'permission') store.context!.permissions = ['after-sale:view']
+  if (change === 'dispose') scope.stop()
+  await nextTick()
+  expect(sales.reason.value).toBe('')
+  expect(sales.submitting.value).toBe(false)
+  expect(sales.confirming.value).toBe(false)
+  api.list.mockClear()
+  request.resolve()
+  await submission
+  expect(api.list).not.toHaveBeenCalled()
+  expect(sales.notice.value).toBe('')
+})
+
+it('refreshes the applied query, badge and selected detail after refusing receipt', async () => {
+  const sales = await review('PENDING_RECEIVE', ['REJECT_RECEIPT'])
+  sales.filters.orderNo = 'JD'
+  await sales.search()
+  await sales.select('102')
+  sales.filters.orderNo = 'draft'
+  sales.reason.value = ' 包裹破损 '
+  sales.confirming.value = true
+  api.list.mockResolvedValueOnce(empty)
+  api.detail.mockResolvedValueOnce({ summary: { id: '102', status: 'REJECTED' } })
+  await sales.submit()
+  expect(api.reject).toHaveBeenCalledWith('102', 'REJECT_RECEIPT', { reason: '包裹破损' }, expect.any(String))
+  expect(api.list.mock.lastCall?.[0]).toMatchObject({ orderNo: 'JD', storeId: '11' })
+  expect(sales.pending.value).toBe(0)
+  expect(sales.detail.value?.summary.status).toBe('REJECTED')
+  expect(sales.action.value).toBeNull()
+  expect(sales.notice.value).toBe('已拒收退货')
+})
+
+it('drops the removed selection and returns from an empty page to the first', async () => {
+  const sales = await review()
+  sales.status.value = 'PENDING_REVIEW'
+  await sales.load(2)
+  await nextTick()
+  sales.reason.value = '原因'
+  sales.confirming.value = true
+  api.list.mockResolvedValueOnce(empty).mockResolvedValueOnce({ list: [{ id: '102' }], total: 1 })
+  await sales.submit()
+  expect(sales.selected.value).toBe('102')
+  expect(sales.pending.value).toBe(1)
+  expect(sales.pageNo.value).toBe(1)
+})
+
+it('clears stale controls on server permission loss and keeps refresh errors separate', async () => {
+  const sales = await review()
+  sales.reason.value = '原因'
+  sales.confirming.value = true
+  api.reject.mockRejectedValueOnce(new ApiError(1, '权限失效', 403, null, null))
+  api.list.mockRejectedValueOnce(new Error())
+  await sales.submit()
+  expect(sales.action.value).toBeNull()
+  expect(sales.notice.value).toBe('权限失效')
+  expect(sales.countFailed.value).toBe(true)
+  expect(sales.reason.value).toBe('')
+})
 
 function deferred<T>() {
   let resolve!: (value: T) => void

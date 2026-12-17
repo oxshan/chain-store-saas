@@ -13,6 +13,7 @@ import com.chainstore.member.model.PointsLedger;
 import com.chainstore.member.service.PointsLedgerService;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.OptionalInt;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,13 +38,37 @@ public class PointsLedgerServiceImpl implements PointsLedgerService {
         this.clock = clock;
     }
 
+    private static void requireBizNo(String bizNo) {
+        if (bizNo == null || bizNo.isBlank() || bizNo.length() > BIZ_NO_MAX_LENGTH) {
+            throw new BizException(MemberErrorCode.BIZ_NO_REQUIRED);
+        }
+    }
+
+    @Override
+    public OptionalInt findOriginalEarnedPoints(long memberId, String bizNo) {
+        requireBizNo(bizNo);
+        if (members.selectById(memberId) == null) {
+            throw new BizException(MemberErrorCode.MEMBER_NOT_FOUND);
+        }
+        PointsLedger ledger = ledgers.selectByBiz(PointsBizType.EARN, bizNo);
+        if (ledger == null) {
+            return OptionalInt.empty();
+        }
+        // 数据库排序规则可能匹配大小写不同的单号，返回积分前严格核对原始业务键。
+        Integer points = ledger.getChangePoints();
+        if (!Long.valueOf(memberId).equals(ledger.getMemberId()) || ledger.getBizType() != PointsBizType.EARN
+                || !bizNo.equals(ledger.getBizNo()) || points == null || points < 0
+                || ledger.getBalanceAfter() == null || ledger.getBalanceAfter() < points) {
+            throw new BizException(MemberErrorCode.POINTS_BIZ_NO_CONFLICT);
+        }
+        return OptionalInt.of(points);
+    }
+
     @Override
     @Transactional
     public PointsChangeDTO post(PointsPostingBO posting) {
         String bizNo = posting.getBizNo();
-        if (bizNo == null || bizNo.isBlank() || bizNo.length() > BIZ_NO_MAX_LENGTH) {
-            throw new BizException(MemberErrorCode.BIZ_NO_REQUIRED);
-        }
+        requireBizNo(bizNo);
         Member member = members.selectByIdForUpdate(posting.getMemberId());
         if (member == null) {
             throw new BizException(MemberErrorCode.MEMBER_NOT_FOUND);

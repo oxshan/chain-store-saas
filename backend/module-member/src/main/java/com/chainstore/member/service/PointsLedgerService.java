@@ -2,9 +2,13 @@ package com.chainstore.member.service;
 
 import com.chainstore.member.api.dto.PointsChangeDTO;
 import com.chainstore.member.bo.PointsPostingBO;
+import java.util.OptionalInt;
 
 /** 积分记账（写流水 + 更新会员余额），PointsApi 和商户手动调整共用。 */
 public interface PointsLedgerService {
+
+    /** 按原会员和发放业务单号查 EARN，保留 0 积分记录。 */
+    OptionalInt findOriginalEarnedPoints(long memberId, String bizNo);
 
     /**
      * 记一笔账，按 (商户, 业务类型, bizNo) 幂等。各业务类型的规则：

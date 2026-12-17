@@ -12,6 +12,7 @@ import com.chainstore.member.model.Member;
 import com.chainstore.member.service.PointsLedgerService;
 import com.chainstore.platform.api.MerchantSettingApi;
 import com.chainstore.platform.api.MerchantSettings;
+import java.util.OptionalInt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -68,6 +69,11 @@ public class PointsApiImpl implements PointsApi {
         }
         int points = PointsCalculator.earnedPoints(payAmount, settings.current().pointsEarnPerYuan());
         return ledgerService.post(posting(memberId, PointsBizType.EARN, bizNo, points).payAmount(payAmount).build());
+    }
+
+    @Override
+    public OptionalInt findOriginalEarnedPoints(long memberId, String bizNo) {
+        return ledgerService.findOriginalEarnedPoints(memberId, bizNo);
     }
 
     @Override

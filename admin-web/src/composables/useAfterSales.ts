@@ -105,6 +105,7 @@ export function useAfterSales() {
 
   async function select(id: string) {
     const version = ++detailVersion
+    if (selected.value && selected.value !== id) notice.value = ''
     clearOperation()
     selected.value = id
     detail.value = null

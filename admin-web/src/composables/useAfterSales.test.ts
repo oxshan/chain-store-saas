@@ -134,6 +134,8 @@ it('refreshes the applied query, badge and selected detail after refusing receip
   expect(sales.detail.value?.summary.status).toBe('REJECTED')
   expect(sales.action.value).toBeNull()
   expect(sales.notice.value).toBe('已拒收退货')
+  await sales.select('101')
+  expect(sales.notice.value).toBe('')
 })
 
 it('drops the removed selection and returns from an empty page to the first', async () => {

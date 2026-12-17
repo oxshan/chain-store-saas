@@ -43,14 +43,15 @@ public final class OrderShipmentConvert {
             Order order,
             long logId,
             LocalDateTime now,
+            LocalDateTime shippedAt,
             LocalDateTime expiredAt,
-            long staffId,
+            Long staffId,
             String remark) {
         OrderStatus fromStatus = order.getStatus();
         String fromEx = order.getStatusEx();
         order.setStatus(OrderStatus.SHIPPED);
         order.setStatusEx(null);
-        order.setShipTime(now);
+        order.setShipTime(shippedAt);
         order.setExpiredAt(expiredAt);
         order.setUpdatedAt(now);
         order.setUpdatedBy(staffId);
@@ -60,13 +61,31 @@ public final class OrderShipmentConvert {
         log.setOrderId(order.getId());
         log.setLevel(order.getLevel());
         log.setOperateType("SHIP");
-        log.setOperatorType("STAFF");
+        log.setOperatorType(staffId == null ? "SYSTEM" : "STAFF");
         log.setOperatorId(staffId);
         log.setFromContent(formatState(fromStatus, fromEx));
         log.setToContent("{\"status\":\"SHIPPED\"}");
         log.setRemark(remark);
         log.setCreatedAt(now);
         log.setCreatedBy(staffId);
+        return log;
+    }
+
+    public static OrderOperateLog closeRefundedItem(Order item, long logId, LocalDateTime now) {
+        OrderOperateLog log = new OrderOperateLog();
+        log.setId(logId);
+        log.setOrderId(item.getId());
+        log.setLevel(item.getLevel());
+        log.setOperateType("CLOSE");
+        log.setOperatorType("SYSTEM");
+        log.setFromContent(formatState(item.getStatus(), item.getStatusEx()));
+        log.setToContent("{\"status\":\"CLOSED\",\"reverseStatus\":\"REFUNDED\"}");
+        log.setRemark("未发货商品已全部仅退款");
+        log.setCreatedAt(now);
+        item.setStatus(OrderStatus.CLOSED);
+        item.setStatusEx(null);
+        item.setUpdatedAt(now);
+        item.setUpdatedBy(null);
         return log;
     }
 

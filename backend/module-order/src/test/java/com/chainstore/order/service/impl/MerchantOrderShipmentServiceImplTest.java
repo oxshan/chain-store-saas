@@ -25,6 +25,7 @@ import com.chainstore.fulfillment.api.dto.ShipmentItemDTO;
 import com.chainstore.fulfillment.api.event.ShipmentCreatedEvent;
 import com.chainstore.order.api.OrderErrorCode;
 import com.chainstore.order.api.dto.OrderStatus;
+import com.chainstore.order.bo.FulfillmentQuantitiesBO;
 import com.chainstore.order.dto.OrderShipmentCreateReqDTO;
 import com.chainstore.order.dto.OrderShipmentItemReqDTO;
 import com.chainstore.order.dto.OrderShipmentRspDTO;
@@ -65,13 +66,16 @@ class MerchantOrderShipmentServiceImplTest {
     private final SnowflakeIdGenerator idGenerator = mock(SnowflakeIdGenerator.class);
     private final AtomicLong idSeq = new AtomicLong(20000L);
 
+    private final OrderAfterSaleService afterSales = mock(OrderAfterSaleService.class);
     private final MerchantOrderShipmentServiceImpl service = new MerchantOrderShipmentServiceImpl(
             orderMapper, orderAddressMapper, orderOperateLogMapper, shipmentApi,
             merchantSettingApi, customerApi, mqOutbox, notificationPublisher, idGenerator, clock,
-            mock(OrderAfterSaleService.class));
+            afterSales);
 
     @BeforeEach
     void setUp() {
+        when(afterSales.lockFulfillmentQuantities(any(), any(), any()))
+                .thenReturn(new FulfillmentQuantitiesBO(Map.of(), Map.of()));
         when(idGenerator.nextId()).thenAnswer(inv -> idSeq.incrementAndGet());
         when(merchantSettingApi.currentReadOnly()).thenReturn(new MerchantSettings(
                 15, 7, 1, 100, 50, 7, 0, 3, true, true, InventoryMode.PER_STORE, true));

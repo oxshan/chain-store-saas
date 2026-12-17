@@ -6,6 +6,7 @@ import static com.chainstore.order.api.OrderErrorCode.ORDER_NOT_SHIPPABLE;
 import static com.chainstore.order.api.OrderErrorCode.ORDER_STATUS_CONFLICT;
 import static com.chainstore.order.api.OrderErrorCode.SHIPMENT_ITEM_INVALID;
 import static com.chainstore.order.api.OrderErrorCode.SHIPMENT_QUANTITY_EXCEEDED;
+import static com.chainstore.order.api.dto.OrderStatus.CLOSED;
 import static com.chainstore.order.api.dto.OrderStatus.COMPLETED;
 import static com.chainstore.order.api.dto.OrderStatus.PAID;
 import static com.chainstore.order.api.dto.OrderStatus.RECEIVED;
@@ -26,7 +27,9 @@ import com.chainstore.fulfillment.api.dto.CreateDeliveryShipmentCmd;
 import com.chainstore.fulfillment.api.dto.ShipmentDTO;
 import com.chainstore.fulfillment.api.dto.ShipmentItemCmd;
 import com.chainstore.fulfillment.api.event.ShipmentCreatedEvent;
+import com.chainstore.order.bo.FulfillmentQuantitiesBO;
 import com.chainstore.order.convert.OrderShipmentConvert;
+import com.chainstore.order.convert.OrderTimerConvert;
 import com.chainstore.order.dto.OrderShipmentCreateReqDTO;
 import com.chainstore.order.dto.OrderShipmentItemReqDTO;
 import com.chainstore.order.dto.OrderShipmentRspDTO;
@@ -37,11 +40,13 @@ import com.chainstore.order.mapper.OrderOperateLogMapper;
 import com.chainstore.order.model.Order;
 import com.chainstore.order.model.OrderAddress;
 import com.chainstore.order.model.OrderOperateLog;
+import com.chainstore.order.service.ExpressRefundService;
 import com.chainstore.order.service.MerchantOrderShipmentService;
 import com.chainstore.order.service.OrderAfterSaleService;
 import com.chainstore.platform.api.MerchantSettingApi;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -52,13 +57,14 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** 商户后台分包/分次发货服务实现。 */
 @Slf4j
 @Service
 @RequiredArgsConstructor
-public class MerchantOrderShipmentServiceImpl implements MerchantOrderShipmentService {
+public class MerchantOrderShipmentServiceImpl implements MerchantOrderShipmentService, ExpressRefundService {
 
     private final OrderMapper orderMapper;
     private final OrderAddressMapper orderAddressMapper;
@@ -107,13 +113,16 @@ public class MerchantOrderShipmentServiceImpl implements MerchantOrderShipmentSe
         }
 
         Map<Long, Integer> alreadyShipped = shipmentApi.sumShippedQtyByShopOrderId(shop.getId());
-        Map<Long, Integer> reserved = afterSales.lockFulfillmentReservations(shop, itemOrders, alreadyShipped);
+        var quantities = afterSales.lockFulfillmentQuantities(shop, itemOrders, alreadyShipped);
         for (Map.Entry<Long, Integer> entry : requestedByItemId.entrySet()) {
             Order itemOrder = itemsById.get(entry.getKey());
             int shippedBefore = alreadyShipped.getOrDefault(entry.getKey(), 0);
-            int remaining = itemOrder.getQuantity() - shippedBefore - reserved.getOrDefault(entry.getKey(), 0);
+            int remaining = itemOrder.getQuantity() - shippedBefore - quantities.getReserved().getOrDefault(entry.getKey(), 0);
             if (entry.getValue() > remaining) {
                 throw new BizException(SHIPMENT_QUANTITY_EXCEEDED);
+            }
+            if (itemOrder.getStatus() != PAID) {
+                throw new BizException(ORDER_STATUS_CONFLICT);
             }
         }
 
@@ -131,49 +140,10 @@ public class MerchantOrderShipmentServiceImpl implements MerchantOrderShipmentSe
         LocalDateTime now = shipment.getShippedAt() != null ? shipment.getShippedAt() : LocalDateTime.now(clock);
         String remark = shipment.getCompanyCode() + ":" + shipment.getWaybillNo() + "#pkg" + shipment.getPackageSeq();
 
-        for (Order itemOrder : itemOrders) {
-            Integer added = requestedByItemId.get(itemOrder.getId());
-            if (added == null) {
-                continue;
-            }
-            int totalShipped = alreadyShipped.getOrDefault(itemOrder.getId(), 0) + added;
-            OrderOperateLog itemLog;
-            if (totalShipped == itemOrder.getQuantity()) {
-                itemLog = OrderShipmentConvert.markShipped(
-                        itemOrder, idGenerator.nextId(), now, null, staff.staffId(), remark);
-            } else {
-                itemLog = OrderShipmentConvert.markPartialShipped(
-                        itemOrder, idGenerator.nextId(), now, staff.staffId(), remark);
-            }
-            if (orderMapper.updateItemFulfillment(itemOrder, PAID) != 1) {
-                throw new BizException(ORDER_STATUS_CONFLICT);
-            }
-            if (orderOperateLogMapper.insertItemLog(itemLog, itemOrder.getLocationId()) != 1) {
-                throw new BizException(ORDER_STATUS_CONFLICT);
-            }
-        }
-
-        boolean allShipped = itemOrders.stream().allMatch(item -> item.getStatus() == SHIPPED);
-        OrderOperateLog shopLog;
-        if (allShipped) {
-            int autoConfirmDays = merchantSettingApi.currentReadOnly().autoConfirmDays();
-            LocalDateTime expiredAt = now.plusDays(autoConfirmDays);
-            shopLog = OrderShipmentConvert.markShipped(
-                    shop, idGenerator.nextId(), now, expiredAt, staff.staffId(), remark);
-        } else {
-            shopLog = OrderShipmentConvert.markPartialShipped(
-                    shop, idGenerator.nextId(), now, staff.staffId(), remark);
-        }
-        if (orderMapper.updateShopFulfillment(shop, PAID) != 1) {
-            throw new BizException(ORDER_STATUS_CONFLICT);
-        }
-        if (orderOperateLogMapper.insertShopLog(shopLog, shop.getLocationId()) != 1) {
-            throw new BizException(ORDER_STATUS_CONFLICT);
-        }
-
-        if (allShipped) {
-            syncPayOrderIfAllShipped(shop.getPayOrderId(), now, staff.staffId(), remark);
-        }
+        Map<Long, Integer> shipped = new HashMap<>(alreadyShipped);
+        requestedByItemId.forEach((id, added) -> shipped.merge(id, added, Math::addExact));
+        boolean allShipped = reconcile(shop, itemOrders, quantities, shipped, requestedByItemId,
+                List.of(shipment), now, staff.staffId(), remark);
 
         ShipmentCreatedEvent event = ShipmentCreatedEvent.builder()
                 .merchantId(merchantId)
@@ -194,7 +164,112 @@ public class MerchantOrderShipmentServiceImpl implements MerchantOrderShipmentSe
         return OrderShipmentConvert.toRsp(shipment, shop, allShipped);
     }
 
-    private void syncPayOrderIfAllShipped(long payOrderId, LocalDateTime now, long staffId, String remark) {
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY, rollbackFor = Exception.class)
+    public void reconcileAfterRefund(long shopId, long locationId, long customerId) {
+        MerchantContext.require();
+        Order shop = orderMapper.selectShopOrderByIdForUpdate(shopId);
+        if (shop == null || !Objects.equals(shop.getLocationId(), locationId)
+                || !Objects.equals(shop.getCustomerId(), customerId)) {
+            throw new BizException(ORDER_NOT_FOUND);
+        }
+        if (!OrderFulfillmentType.EXPRESS.name().equals(shop.getFulfillmentType())) {
+            throw new BizException(ORDER_NOT_EXPRESS);
+        }
+        if (shop.getStatus() != PAID) {
+            return;
+        }
+        List<Order> items = orderMapper.selectItemsByShopIdForUpdate(shopId, locationId);
+        Map<Long, Integer> shipped = shipmentApi.sumShippedQtyByShopOrderId(shopId);
+        var quantities = afterSales.lockFulfillmentQuantities(shop, items, shipped);
+        if (shipped.isEmpty() || quantities.getRefundedOnly().isEmpty()) {
+            return;
+        }
+        List<ShipmentDTO> deliveries = shipmentApi.listByShopOrderId(shopId).stream()
+                .filter(delivery -> delivery.getShipmentType() == ShipmentType.DELIVERY).toList();
+        if (deliveries.isEmpty() || deliveries.stream().anyMatch(delivery -> delivery.getShippedAt() == null)) {
+            throw new BizException(ORDER_STATUS_CONFLICT);
+        }
+        reconcile(shop, items, quantities, shipped, Map.of(), deliveries, LocalDateTime.now(clock),
+                null, "仅退款成功后复核快递履约");
+    }
+
+    private boolean reconcile(Order shop, List<Order> items, FulfillmentQuantitiesBO quantities,
+                              Map<Long, Integer> shipped, Map<Long, Integer> added, List<ShipmentDTO> deliveries,
+                              LocalDateTime now, Long staffId, String remark) {
+        boolean complete = items.stream().allMatch(item -> shipped.getOrDefault(item.getId(), 0)
+                == quantities.required(item.getId(), item.getQuantity()));
+        for (Order item : items) {
+            long id = item.getId();
+            int required = quantities.required(id, item.getQuantity());
+            int delivered = shipped.getOrDefault(id, 0);
+            if (item.getStatus() == CLOSED && "REFUNDED".equals(item.getReverseStatus())
+                    || item.getStatus() == SHIPPED && delivered == required && delivered > 0) {
+                continue;
+            }
+            if (item.getStatus() != PAID) {
+                throw new BizException(ORDER_STATUS_CONFLICT);
+            }
+            OrderOperateLog itemLog;
+            if (required == 0 && complete) {
+                if (item.getShipTime() != null || !"REFUNDED".equals(item.getReverseStatus())) {
+                    throw new BizException(ORDER_STATUS_CONFLICT);
+                }
+                itemLog = OrderShipmentConvert.closeRefundedItem(item, idGenerator.nextId(), now);
+            } else if (delivered > 0 && delivered == required) {
+                LocalDateTime shippedAt = added.containsKey(id) ? now : lastShipment(deliveries, id);
+                itemLog = OrderShipmentConvert.markShipped(
+                        item, idGenerator.nextId(), now, shippedAt, null, staffId, remark);
+            } else if (added.containsKey(id)) {
+                itemLog = OrderShipmentConvert.markPartialShipped(item, idGenerator.nextId(), now, staffId, remark);
+            } else {
+                continue;
+            }
+            if (orderMapper.updateItemFulfillment(item, PAID) != 1
+                    || orderOperateLogMapper.insertItemLog(itemLog, item.getLocationId()) != 1) {
+                throw new BizException(ORDER_STATUS_CONFLICT);
+            }
+        }
+        if (!complete && added.isEmpty()) {
+            return false;
+        }
+        OrderOperateLog shopLog;
+        LocalDateTime lastShipped = added.isEmpty() ? lastShipment(deliveries, null) : now;
+        if (complete) {
+            var settings = merchantSettingApi.currentReadOnly();
+            LocalDateTime deadline = lastShipped.plusDays(settings.autoConfirmDays());
+            shopLog = OrderShipmentConvert.markShipped(
+                    shop, idGenerator.nextId(), now, lastShipped, deadline, staffId, remark);
+            if (added.isEmpty() && deliveries.stream().allMatch(delivery -> delivery.getSignedAt() != null)) {
+                LocalDateTime signedDeadline = deliveries.stream().map(ShipmentDTO::getSignedAt)
+                        .max(LocalDateTime::compareTo).orElseThrow().plusDays(settings.signedAutoConfirmDays());
+                if (signedDeadline.isBefore(deadline)) {
+                    shop.setExpiredAt(signedDeadline);
+                    shop.setStatusEx(OrderTimerConvert.STATUS_EX_SIGNED_AUTO_CONFIRM);
+                }
+            }
+        } else {
+            shopLog = OrderShipmentConvert.markPartialShipped(shop, idGenerator.nextId(), now, staffId, remark);
+        }
+        if (orderMapper.updateShopFulfillment(shop, PAID) != 1
+                || orderOperateLogMapper.insertShopLog(shopLog, shop.getLocationId()) != 1) {
+            throw new BizException(ORDER_STATUS_CONFLICT);
+        }
+        if (complete) {
+            syncPayOrderIfAllShipped(shop.getPayOrderId(), now, lastShipped, staffId, remark);
+        }
+        return complete;
+    }
+
+    private static LocalDateTime lastShipment(List<ShipmentDTO> deliveries, Long itemId) {
+        return deliveries.stream().filter(delivery -> itemId == null || delivery.getItems().stream()
+                        .anyMatch(line -> itemId.equals(line.getItemOrderId())))
+                .map(ShipmentDTO::getShippedAt).max(LocalDateTime::compareTo)
+                .orElseThrow(() -> new BizException(ORDER_STATUS_CONFLICT));
+    }
+
+    private void syncPayOrderIfAllShipped(long payOrderId, LocalDateTime now, LocalDateTime shippedAt,
+                                          Long staffId, String remark) {
         Order pay = orderMapper.selectPayOrderByIdForUpdate(payOrderId);
         if (pay == null || pay.getStatus() != PAID) {
             return;
@@ -211,7 +286,7 @@ public class MerchantOrderShipmentServiceImpl implements MerchantOrderShipmentSe
                 .max(LocalDateTime::compareTo)
                 .orElse(null);
         OrderOperateLog payLog = OrderShipmentConvert.markShipped(
-                pay, idGenerator.nextId(), now, maxExpiredAt, staffId, remark);
+                pay, idGenerator.nextId(), now, shippedAt, maxExpiredAt, staffId, remark);
         if (orderMapper.updatePayFulfillment(pay, PAID) != 1) {
             throw new BizException(ORDER_STATUS_CONFLICT);
         }

@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.chainstore.app.support.IntegrationTest;
+import com.chainstore.common.error.BizException;
 import com.chainstore.common.id.OrderNoGenerator;
 import com.chainstore.common.id.SnowflakeIdGenerator;
 import com.chainstore.common.security.LoginUser;
@@ -35,7 +36,11 @@ import com.chainstore.order.model.AfterSaleItem;
 import com.chainstore.order.model.ItemSnapshot;
 import com.chainstore.order.model.Order;
 import com.chainstore.order.model.OrderAddress;
+import com.chainstore.order.service.ExpressRefundService;
+import com.chainstore.order.service.MallOrderActionService;
 import com.chainstore.order.service.OrderAfterSaleService;
+import com.chainstore.order.service.OrderAutoCompleteService;
+import com.chainstore.order.service.OrderAutoConfirmService;
 import com.chainstore.order.service.OrderPaidFulfillmentService;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -65,6 +70,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -88,6 +94,10 @@ class OrderFulfillmentIntegrationTest extends IntegrationTest {
     @Autowired JdbcClient jdbc;
     @Autowired JsonMapper json;
     @Autowired OrderAfterSaleService afterSales;
+    @Autowired ExpressRefundService expressRefunds;
+    @Autowired MallOrderActionService actions;
+    @Autowired OrderAutoConfirmService autoConfirm;
+    @Autowired OrderAutoCompleteService autoComplete;
     @Autowired AfterSaleMapper sales;
     @Autowired AfterSaleItemMapper lines;
     @Autowired TransactionTemplate transactions;
@@ -382,22 +392,24 @@ class OrderFulfillmentIntegrationTest extends IntegrationTest {
     }
 
     @Test
-    void refundOnlyAndReturnsConsumeDifferentUnitsAndKeepOriginalCompletionRule() throws Exception {
+    void pendingRefundOnlyBlocksCompletionAndReturnsDoNotReduceShipmentTarget() {
         var fixture = fixture(OrderFulfillmentType.EXPRESS, 4);
         long item = fixture.order().itemId();
         assertThat(fulfill(fixture, item, 1)).isZero();
         reserve(fixture, item, AfterSaleType.RETURN_REFUND, AfterSaleStatus.REFUNDED, 2000);
         reserve(fixture, item, AfterSaleType.REFUND_ONLY, AfterSaleStatus.REFUNDED, 2000);
-        reserve(fixture, item, AfterSaleType.REFUND_ONLY, AfterSaleStatus.REFUNDING, 2000);
+        long pending = reserve(fixture, item, AfterSaleType.REFUND_ONLY, AfterSaleStatus.REFUNDING, 2000);
         assertThat(fulfill(fixture, item, 2)).isEqualTo(OrderErrorCode.SHIPMENT_QUANTITY_EXCEEDED.code());
         assertThat(fulfill(fixture, item, 1)).isZero();
         assertThat(fulfill(fixture, item, 1)).isEqualTo(OrderErrorCode.SHIPMENT_QUANTITY_EXCEEDED.code());
         assertThat(shipped(fixture)).containsExactlyEntriesOf(Map.of(item, 2));
         assertPartial(fixture);
+        release(fixture, pending, AfterSaleStatus.REFUNDED);
+        assertShipped(fixture);
     }
 
     @Test
-    void twoBoughtOneRefundedOneShippedAndReverseOrderRemainPartial() throws Exception {
+    void twoBoughtOneRefundedOneShippedCompletesInEitherOrder() {
         for (boolean refundFirst : List.of(true, false)) {
             var fixture = fixture(OrderFulfillmentType.EXPRESS, 2);
             long item = fixture.order().itemId();
@@ -406,12 +418,26 @@ class OrderFulfillmentIntegrationTest extends IntegrationTest {
             }
             assertThat(fulfill(fixture, item, 1)).isZero();
             if (!refundFirst) {
-                reserve(fixture, item, AfterSaleType.REFUND_ONLY, AfterSaleStatus.REFUNDED, 2000);
+                long pending = reserve(fixture, item, AfterSaleType.REFUND_ONLY, AfterSaleStatus.REFUNDING, 2000);
+                release(fixture, pending, AfterSaleStatus.REFUNDED);
             }
-            assertThat(fulfill(fixture, item, 1)).isEqualTo(OrderErrorCode.SHIPMENT_QUANTITY_EXCEEDED.code());
+            assertThat(fulfill(fixture, item, 1)).isEqualTo(OrderErrorCode.ORDER_NOT_SHIPPABLE.code());
             assertThat(shipped(fixture)).containsExactlyEntriesOf(Map.of(item, 1));
-            assertPartial(fixture);
+            assertShipped(fixture);
         }
+    }
+
+    private void assertShipped(GuardFixture fixture) {
+        MerchantContext.runAs(fixture.merchant(), () -> {
+            var order = fixture.order();
+            Order shop = orderMapper.selectShopOrderByIdOnly(order.shopId());
+            Order pay = orderMapper.selectPayOrderById(order.payId());
+            Order item = orderMapper.selectItemOrderById(order.itemId(), fixture.store());
+            assertThat(List.of(item, shop, pay)).extracting(Order::getStatus).containsOnly(OrderStatus.SHIPPED);
+            assertThat(List.of(item, shop, pay)).extracting(Order::getStatusEx).containsOnlyNulls();
+            assertThat(shop.getExpiredAt()).isEqualTo(shop.getShipTime().plusDays(7));
+            assertThat(pay.getExpiredAt()).isEqualTo(shop.getExpiredAt());
+        });
     }
 
     @Test
@@ -427,7 +453,169 @@ class OrderFulfillmentIntegrationTest extends IntegrationTest {
         assertNoFulfillment(fixture);
         assertThat(fulfill(fixture, item, 1)).isZero();
         assertThat(shipped(fixture)).containsExactlyEntriesOf(Map.of(item, 1));
+        assertShipped(fixture);
+        assertClosed(fixture, free);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true,true", "false,false", "true,false", "false,true"})
+    void mixedOrderSkipsClosedItemThroughReceiptAndCompletion(boolean refundFirst, boolean automatic) {
+        var fixture = fixture(OrderFulfillmentType.EXPRESS, 1);
+        var order = fixture.order();
+        long free = addFreeItem(fixture);
+        long pending = reserve(fixture, free, AfterSaleType.REFUND_ONLY, AfterSaleStatus.REFUNDING, 0);
+        if (refundFirst) {
+            release(fixture, pending, AfterSaleStatus.REFUNDED);
+        }
+        assertThat(fulfill(fixture, order.itemId(), 1)).isZero();
+        if (!refundFirst) {
+            assertPartial(fixture);
+            release(fixture, pending, AfterSaleStatus.REFUNDED);
+        }
+        assertShipped(fixture);
+        assertClosed(fixture, free);
+        MerchantContext.runAs(fixture.merchant(), () -> {
+            var snapshot = orderMapper.selectShopOrderByIdOnly(order.shopId());
+            transactions.executeWithoutResult(transaction ->
+                    expressRefunds.reconcileAfterRefund(order.shopId(), fixture.store(), fixture.customer()));
+            var replay = orderMapper.selectShopOrderByIdOnly(order.shopId());
+            assertThat(replay.getVersion()).isEqualTo(snapshot.getVersion());
+            assertThat(replay.getExpiredAt()).isEqualTo(snapshot.getExpiredAt());
+            if (automatic) {
+                expire(order.shopId());
+                assertThat(autoConfirm.autoConfirmIfExpired(order.shopId())).isTrue();
+            } else {
+                actions.confirmReceive(order.shopId(), fixture.customer());
+            }
+            assertThat(orderMapper.selectPayOrderById(order.payId()).getStatus()).isEqualTo(OrderStatus.RECEIVED);
+            expire(order.shopId());
+            assertThat(autoComplete.autoCompleteIfExpired(order.shopId())).isTrue();
+            assertThat(orderMapper.selectPayOrderById(order.payId()).getStatus()).isEqualTo(OrderStatus.COMPLETED);
+            assertThat(orderMapper.selectShopOrderByIdOnly(order.shopId()).getStatus()).isEqualTo(OrderStatus.COMPLETED);
+            assertThat(orderMapper.selectItemOrderById(order.itemId(), fixture.store()).getStatus())
+                    .isEqualTo(OrderStatus.COMPLETED);
+        });
+        assertClosed(fixture, free);
+    }
+
+    private void expire(long shopId) {
+        assertThat(jdbc.sql("UPDATE ord_order SET expired_at = ? WHERE id = ?")
+                .params(LocalDateTime.now(clock).minusDays(1), shopId).update()).isOne();
+    }
+
+    @Test
+    void pureRefundNeverShipsAndReconciliationRequiresTransactionAndOwner() {
+        var fixture = fixture(OrderFulfillmentType.EXPRESS, 1);
+        long shop = fixture.order().shopId();
+        long pending = reserve(fixture, fixture.order().itemId(), AfterSaleType.REFUND_ONLY, AfterSaleStatus.REFUNDING, 2000);
+        release(fixture, pending, AfterSaleStatus.REFUNDED);
+        assertNoFulfillment(fixture);
+        assertThatThrownBy(() -> MerchantContext.runAs(fixture.merchant(),
+                () -> expressRefunds.reconcileAfterRefund(shop, fixture.store(), fixture.customer())))
+                .isInstanceOf(IllegalTransactionStateException.class);
+        assertHidden(newMerchant(), shop, fixture.store(), fixture.customer());
+        assertHidden(fixture.merchant(), shop, newStore(fixture.merchant(), "其他门店"), fixture.customer());
+        assertHidden(fixture.merchant(), shop, fixture.store(), SEQ.incrementAndGet());
+        assertNoFulfillment(fixture);
+    }
+
+    private void assertHidden(long merchant, long shop, long store, long customer) {
+        assertThatThrownBy(() -> MerchantContext.runAs(merchant, () -> transactions.executeWithoutResult(transaction ->
+                expressRefunds.reconcileAfterRefund(shop, store, customer))))
+                .isInstanceOfSatisfying(BizException.class,
+                        failure -> assertThat(failure.errorCode()).isEqualTo(OrderErrorCode.ORDER_NOT_FOUND));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"1,4", "5,7", "-1,7"})
+    void refundUsesLastRealPackageAndEarlierAllSignedDeadline(int signedDays, int deadlineDays) {
+        var fixture = fixture(OrderFulfillmentType.EXPRESS, 3);
+        var order = fixture.order();
+        long pending = reserve(fixture, order.itemId(), AfterSaleType.REFUND_ONLY, AfterSaleStatus.REFUNDING, 2000);
+        assertThat(fulfill(fixture, order.itemId(), 1)).isZero();
+        assertThat(fulfill(fixture, order.itemId(), 1)).isZero();
+        LocalDateTime last = LocalDateTime.now(clock).minusDays(6).withNano(0);
+        assertThat(jdbc.sql("""
+                UPDATE ful_shipment SET shipped_at = ?, signed_at = ? WHERE shop_order_id = ? AND package_seq = 1
+                """).params(last.minusDays(2), last.minusDays(1), order.shopId()).update()).isOne();
+        assertThat(jdbc.sql("""
+                UPDATE ful_shipment SET shipped_at = ?, signed_at = ? WHERE shop_order_id = ? AND package_seq = 2
+                """).params(last, signedDays < 0 ? null : last.plusDays(signedDays), order.shopId()).update()).isOne();
+        release(fixture, pending, AfterSaleStatus.REFUNDED);
+        MerchantContext.runAs(fixture.merchant(), () -> {
+            Order shop = orderMapper.selectShopOrderByIdOnly(order.shopId());
+            Order pay = orderMapper.selectPayOrderById(order.payId());
+            Order item = orderMapper.selectItemOrderById(order.itemId(), fixture.store());
+            assertThat(List.of(item, shop, pay)).extracting(Order::getShipTime).containsOnly(last);
+            assertThat(shop.getExpiredAt()).isEqualTo(last.plusDays(deadlineDays));
+            assertThat(pay.getExpiredAt()).isEqualTo(shop.getExpiredAt());
+            assertThat(shop.getStatusEx()).isEqualTo(deadlineDays < 7 ? "SIGNED_AUTO_CONFIRM" : null);
+        });
+    }
+
+    @Test
+    void rollbackRestoresPendingRefundPartialShipmentAndLogs() {
+        var fixture = fixture(OrderFulfillmentType.EXPRESS, 1);
+        long free = addFreeItem(fixture);
+        long pending = reserve(fixture, free, AfterSaleType.REFUND_ONLY, AfterSaleStatus.REFUNDING, 0);
+        assertThat(fulfill(fixture, fixture.order().itemId(), 1)).isZero();
+        transactions.executeWithoutResult(transaction -> {
+            release(fixture, pending, AfterSaleStatus.REFUNDED);
+            assertClosed(fixture, free);
+            assertShipped(fixture);
+            transaction.setRollbackOnly();
+        });
         assertPartial(fixture);
+        assertThat(jdbc.sql("SELECT status FROM ord_after_sale WHERE id = ?")
+                .param(pending).query(String.class).single()).isEqualTo("REFUNDING");
+        assertThat(jdbc.sql("SELECT status FROM ord_order WHERE id = ?").param(free).query(String.class).single())
+                .isEqualTo("PAID");
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM ord_order_operate_log WHERE merchant_id = ? AND operator_type = 'SYSTEM'")
+                .param(fixture.merchant()).query(Integer.class).single()).isZero();
+        release(fixture, pending, AfterSaleStatus.REFUNDED);
+        assertClosed(fixture, free);
+        assertShipped(fixture);
+    }
+
+    @Test
+    void lastShipmentAndRefundSuccessSerializeWithoutDuplicateAdvancement() throws Exception {
+        var fixture = fixture(OrderFulfillmentType.EXPRESS, 2);
+        var order = fixture.order();
+        long pending = reserve(fixture, order.itemId(), AfterSaleType.REFUND_ONLY, AfterSaleStatus.REFUNDING, 2000);
+        var pool = Executors.newFixedThreadPool(2);
+        var barrier = new CyclicBarrier(2);
+        try {
+            var refund = pool.submit(() -> {
+                barrier.await(5, TimeUnit.SECONDS);
+                release(fixture, pending, AfterSaleStatus.REFUNDED);
+                return true;
+            });
+            var shipment = pool.submit(() -> {
+                barrier.await(5, TimeUnit.SECONDS);
+                return fulfill(fixture, order.itemId(), 1);
+            });
+            assertThat(shipment.get(15, TimeUnit.SECONDS)).isZero();
+            assertThat(refund.get(15, TimeUnit.SECONDS)).isTrue();
+        } finally {
+            pool.shutdownNow();
+            assertThat(pool.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
+        }
+        assertShipped(fixture);
+        assertThat(jdbc.sql("SELECT order_id FROM ord_order_operate_log WHERE merchant_id = ? AND operate_type = 'SHIP'")
+                .param(fixture.merchant()).query(Long.class).list())
+                .containsExactlyInAnyOrder(order.itemId(), order.shopId(), order.payId());
+        assertThat(shipped(fixture)).containsExactlyEntriesOf(Map.of(order.itemId(), 1));
+    }
+
+    private void assertClosed(GuardFixture fixture, long id) {
+        Order item = MerchantContext.callAs(fixture.merchant(),
+                () -> orderMapper.selectItemOrderById(id, fixture.store()));
+        assertThat(item.getStatus()).isEqualTo(OrderStatus.CLOSED);
+        assertThat(item.getReverseStatus()).isEqualTo("REFUNDED");
+        assertThat(item.getShipTime()).isNull();
+        assertThat(item.getReceiveTime()).isNull();
+        assertThat(jdbc.sql("SELECT operate_type FROM ord_order_operate_log WHERE order_id = ? AND operator_type = 'SYSTEM'")
+                .param(id).query(String.class).list()).containsExactly("CLOSE");
     }
 
     @Test
@@ -534,7 +722,7 @@ class OrderFulfillmentIntegrationTest extends IntegrationTest {
                 assertNoFulfillment(fixture);
             } else if (type == OrderFulfillmentType.EXPRESS) {
                 assertThat(shipped(fixture)).containsExactlyEntriesOf(Map.of(item, 1));
-                assertPartial(fixture);
+                assertShipped(fixture);
             } else {
                 assertThat(pickup(fixture).getStatus()).isEqualTo(PickupCodeStatus.USED);
             }
@@ -635,6 +823,9 @@ class OrderFulfillmentIntegrationTest extends IntegrationTest {
             assertThat(jdbc.sql("UPDATE ord_after_sale SET status = ? WHERE id = ?")
                     .params(status.name(), sale).update()).isOne();
             afterSales.synchronize(shop, fixture.store(), fixture.customer());
+            if (status == AfterSaleStatus.REFUNDED) {
+                expressRefunds.reconcileAfterRefund(shop, fixture.store(), fixture.customer());
+            }
         }));
     }
 

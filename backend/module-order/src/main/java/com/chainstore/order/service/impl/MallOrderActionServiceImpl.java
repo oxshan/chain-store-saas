@@ -58,10 +58,13 @@ public class MallOrderActionServiceImpl implements MallOrderActionService {
         LocalDateTime expiredAt = now.plusDays(afterSaleDays);
 
         List<Order> items = orderMapper.selectItemsByShopIdForUpdate(shop.getId(), shop.getLocationId());
-        if (items.isEmpty()) {
+        if (items.stream().noneMatch(item -> item.getStatus() == SHIPPED)) {
             throw new BizException(ORDER_STATUS_CONFLICT);
         }
         for (Order item : items) {
+            if (item.getStatus() == CLOSED && "REFUNDED".equals(item.getReverseStatus())) {
+                continue;
+            }
             if (item.getStatus() != SHIPPED) {
                 throw new BizException(ORDER_STATUS_CONFLICT);
             }

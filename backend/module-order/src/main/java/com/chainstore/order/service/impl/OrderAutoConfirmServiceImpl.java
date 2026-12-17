@@ -1,6 +1,7 @@
 package com.chainstore.order.service.impl;
 
 import static com.chainstore.order.api.OrderErrorCode.ORDER_STATUS_CONFLICT;
+import static com.chainstore.order.api.dto.OrderStatus.CLOSED;
 import static com.chainstore.order.api.dto.OrderStatus.COMPLETED;
 import static com.chainstore.order.api.dto.OrderStatus.RECEIVED;
 import static com.chainstore.order.api.dto.OrderStatus.SHIPPED;
@@ -60,10 +61,13 @@ public class OrderAutoConfirmServiceImpl implements OrderAutoConfirmService {
         LocalDateTime nextExpiredAt = now.plusDays(afterSaleDays);
 
         List<Order> items = orderMapper.selectItemsByShopIdForUpdate(shop.getId(), shop.getLocationId());
-        if (items.isEmpty()) {
+        if (items.stream().noneMatch(item -> item.getStatus() == SHIPPED)) {
             throw new BizException(ORDER_STATUS_CONFLICT);
         }
         for (Order item : items) {
+            if (item.getStatus() == CLOSED && "REFUNDED".equals(item.getReverseStatus())) {
+                continue;
+            }
             if (item.getStatus() != SHIPPED) {
                 throw new BizException(ORDER_STATUS_CONFLICT);
             }

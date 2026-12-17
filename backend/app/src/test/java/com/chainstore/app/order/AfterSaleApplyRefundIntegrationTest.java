@@ -1,8 +1,10 @@
 package com.chainstore.app.order;
 
 import static com.chainstore.order.api.OrderErrorCode.ORDER_NOT_FOUND;
+import static com.chainstore.order.api.OrderErrorCode.ORDER_STATUS_CONFLICT;
 import static com.chainstore.order.enums.AfterSaleStatus.REFUNDING;
 import static com.chainstore.order.enums.AfterSaleType.REFUND_ONLY;
+import static com.chainstore.order.enums.AfterSaleType.RETURN_REFUND;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -31,7 +33,13 @@ import com.chainstore.payment.mapper.PayPaymentMapper;
 import com.chainstore.payment.mapper.PayRefundMapper;
 import com.chainstore.payment.model.PayPayment;
 import com.chainstore.payment.service.AfterSaleRefundService;
+import java.time.Clock;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -57,6 +65,7 @@ class AfterSaleApplyRefundIntegrationTest extends IntegrationTest {
     @Autowired PayRefundMapper refunds;
     @Autowired TransactionTemplate transactions;
     @Autowired JdbcClient jdbc;
+    @Autowired Clock clock;
 
     private TransactionTemplate caller;
     private long merchant;
@@ -87,11 +96,12 @@ class AfterSaleApplyRefundIntegrationTest extends IntegrationTest {
             var paid = payment();
             String number = caller.execute(tx -> {
                 var result = apply();
-                String first = register(result);
-                assertThat(register(result)).isEqualTo(first);
+                String first = registerIfNeeded(result);
+                assertThat(registerIfNeeded(result)).isEqualTo(first);
                 return first;
             });
-            assertCommitted(paid, number);
+            assertThat(refunds.selectCount(null)).isOne();
+            assertReserved(paid, number);
         });
     }
 
@@ -100,13 +110,13 @@ class AfterSaleApplyRefundIntegrationTest extends IntegrationTest {
         MerchantContext.runAs(merchant, () -> {
             var paid = payment();
             assertThatThrownBy(() -> caller.executeWithoutResult(tx -> {
-                String number = register(apply());
-                assertCommitted(paid, number);
+                String number = registerIfNeeded(apply());
+                assertReserved(paid, number);
                 throw new IllegalStateException("登记后中断");
             })).isInstanceOf(IllegalStateException.class).hasMessage("登记后中断");
             assertEmpty();
             assertQuota(paid, 0);
-            assertCommitted(paid, submit());
+            assertReserved(paid, submit());
         });
     }
 
@@ -123,7 +133,7 @@ class AfterSaleApplyRefundIntegrationTest extends IntegrationTest {
             assertThat(quotas.findByPayOrderId(pay)).isEmpty();
             var paid = payment();
             String number = submit();
-            assertCommitted(paid, number);
+            assertReserved(paid, number);
             MerchantContext.runAs(other, () -> {
                 assertThat(refunds.selectByRefundNo(number)).isNull();
                 assertThat(sales.selectByShop(shop, LOCATION, CUSTOMER)).isEmpty();
@@ -132,25 +142,122 @@ class AfterSaleApplyRefundIntegrationTest extends IntegrationTest {
         });
     }
 
+    @Test
+    void oneCentShortRollsBackOnlyTheNewApplicationUntilPreviousQuotaIsReleased() {
+        MerchantContext.runAs(merchant, () -> {
+            var paid = payment();
+            String previous = registration.register(pay, ids.nextId(), 77L);
+            var pending = refunds.selectByRefundNo(previous);
+            assertThatThrownBy(this::submit).isInstanceOfSatisfying(BizException.class,
+                    e -> assertThat(e.errorCode()).isEqualTo(PaymentErrorCode.REFUND_QUOTA_EXCEEDED));
+            assertNoApplication();
+            assertThat(refunds.selectCount(null)).isOne();
+            assertThat(refunds.selectByRefundNo(previous)).usingRecursiveComparison().isEqualTo(pending);
+            assertQuota(paid, 77);
+
+            assertThat(refunds.updateRefundResultCas(pending.getId(), RefundStatus.FAILED,
+                    null, null, LocalDateTime.now(clock))).isOne();
+            assertQuota(paid, 0);
+            assertReserved(paid, submit());
+            assertThat(refunds.selectByRefundNo(previous).getStatus()).isEqualTo(RefundStatus.FAILED);
+        });
+    }
+
+    @Test
+    void concurrentApplicationsForOneItemCommitOnlyOnePaymentReservation() throws Exception {
+        var paid = MerchantContext.callAs(merchant, this::payment);
+        var barrier = new CyclicBarrier(2);
+        Callable<String> request = () -> {
+            barrier.await(5, TimeUnit.SECONDS);
+            try {
+                return MerchantContext.callAs(merchant, this::submit);
+            } catch (BizException error) {
+                assertThat(error.errorCode()).isEqualTo(ORDER_STATUS_CONFLICT);
+                return "CONFLICT";
+            }
+        };
+        var pool = Executors.newFixedThreadPool(2);
+        try {
+            var first = pool.submit(request);
+            var second = pool.submit(request);
+            var results = List.of(first.get(15, TimeUnit.SECONDS), second.get(15, TimeUnit.SECONDS));
+            assertThat(results).containsOnlyOnce("CONFLICT");
+            MerchantContext.runAs(merchant, () -> {
+                assertThat(refunds.selectCount(null)).isOne();
+                assertThat(results).filteredOn(number -> !"CONFLICT".equals(number)).singleElement()
+                        .satisfies(number -> assertReserved(paid, number));
+            });
+        } finally {
+            pool.shutdownNow();
+            assertThat(pool.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
+        }
+    }
+
+    @Test
+    void shippedReturnReservesTheItemButLeavesPaymentAvailableUntilReview() {
+        MerchantContext.runAs(merchant, () -> {
+            var paid = payment();
+            shipment();
+            caller.executeWithoutResult(tx -> {
+                var result = applications.apply(shop, CUSTOMER, RETURN_REFUND,
+                        List.of(new AfterSaleSelectionBO(item, 1)), "退货", null);
+                assertThat(result.getStatus()).isEqualTo(AfterSaleStatus.PENDING_REVIEW);
+                assertThat(result.isInitiateRefund()).isFalse();
+                assertThat(result.getRefundAmount()).isEqualTo(33);
+                assertThat(registerIfNeeded(result)).isNull();
+            });
+            assertReverse("IN_PROGRESS");
+            assertThat(refunds.selectCount(null)).isZero();
+            assertQuota(paid, 0);
+        });
+    }
+
+    @Test
+    void zeroCashWithPointsSkipsPaymentAndRollsBackUntilBenefitsCanBeHandled() {
+        MerchantContext.runAs(merchant, () -> {
+            var paid = payment();
+            caller.executeWithoutResult(tx -> {
+                var result = applications.apply(shop, CUSTOMER, REFUND_ONLY,
+                        List.of(new AfterSaleSelectionBO(free, 1)), "退积分", null);
+                assertThat(result.isInitiateRefund()).isTrue();
+                assertThat(result.getRefundAmount()).isZero();
+                assertThat(result.getRefundPoints()).isEqualTo(4);
+                assertThat(registerIfNeeded(result)).isNull();
+                assertThat(refunds.selectCount(null)).isZero();
+                assertQuota(paid, 0);
+                tx.setRollbackOnly();
+            });
+            assertEmpty();
+            assertThat(orders.selectItemOrderById(free, LOCATION).getReverseStatus()).isEqualTo("NONE");
+        });
+    }
+
     private String submit() {
-        return caller.execute(tx -> register(apply()));
+        return caller.execute(tx -> registerIfNeeded(apply()));
     }
 
     private AfterSaleApplicationBO apply() {
-        return applications.apply(shop, CUSTOMER, REFUND_ONLY,
+        var result = applications.apply(shop, CUSTOMER, REFUND_ONLY,
                 List.of(new AfterSaleSelectionBO(item, 1)), "退款", null);
-    }
-
-    private String register(AfterSaleApplicationBO result) {
         assertThat(result.getStatus()).isEqualTo(REFUNDING);
         assertThat(result.isInitiateRefund()).isTrue();
         assertThat(result.getPayOrderId()).isEqualTo(pay);
         assertThat(result.getRefundAmount()).isEqualTo(33);
+        return result;
+    }
+
+    private String registerIfNeeded(AfterSaleApplicationBO result) {
+        if (!result.isInitiateRefund() || result.getRefundAmount() <= 0) {
+            return null;
+        }
         return registration.register(result.getPayOrderId(), result.getAfterSaleId(), result.getRefundAmount());
     }
 
-    private void assertCommitted(PayPayment paid, String number) {
+    private void assertReserved(PayPayment paid, String number) {
+        assertThat(number).hasSize(20);
         var refund = refunds.selectByRefundNo(number);
+        assertThat(refund).isNotNull();
+        assertThat(refund.getSubMchid()).isEqualTo(paid.getSubMchid());
         assertThat(refund.getPaymentId()).isEqualTo(paid.getId());
         assertThat(refund.getPayOrderId()).isEqualTo(pay);
         assertThat(refund.getAmount()).isEqualTo(33);
@@ -175,10 +282,16 @@ class AfterSaleApplyRefundIntegrationTest extends IntegrationTest {
     }
 
     private void assertEmpty() {
-        assertThat(sales.selectByShop(shop, LOCATION, CUSTOMER)).isEmpty();
-        assertThat(lines.selectByShop(shop, LOCATION, CUSTOMER)).isEmpty();
-        assertThat(logs.selectShopLogs(shop, LOCATION)).isEmpty();
+        assertNoApplication();
         assertThat(refunds.selectCount(null)).isZero();
+    }
+
+    private void assertNoApplication() {
+        assertThat(sales.selectByShop(shop, LOCATION, CUSTOMER)).isEmpty();
+        // selectByShop 关联申请主表，直接按全局唯一 ITEM 检查孤立明细。
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM ord_after_sale_item WHERE item_order_id IN (?, ?)")
+                .params(item, free).query(Long.class).single()).isZero();
+        assertThat(logs.selectShopLogs(shop, LOCATION)).isEmpty();
         assertReverse("NONE");
     }
 
@@ -204,6 +317,19 @@ class AfterSaleApplyRefundIntegrationTest extends IntegrationTest {
         paid.setStatus(PaymentStatus.SUCCESS);
         payments.insert(paid);
         return paid;
+    }
+
+    private void shipment() {
+        long id = ids.nextId();
+        jdbc.sql("""
+                INSERT INTO ful_shipment (id, merchant_id, shop_order_id, shipment_type, package_seq,
+                    company_code, waybill_no, shipped_by, shipped_at, created_at, updated_at)
+                VALUES (?, ?, ?, 'DELIVERY', ?, 'SF', ?, 1, NOW(3), NOW(3), NOW(3))
+                """).params(id, merchant, shop, 1, "SF" + id).update();
+        jdbc.sql("""
+                INSERT INTO ful_shipment_item (id, merchant_id, shipment_id, item_order_id, quantity, created_at, updated_at)
+                VALUES (?, ?, ?, ?, 1, NOW(3), NOW(3))
+                """).params(ids.nextId(), merchant, id, item).update();
     }
 
     private void order(long id, String level, Long parent, Long payId, int quantity, long cash, int points, long freight) {

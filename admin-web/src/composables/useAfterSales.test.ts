@@ -2,10 +2,10 @@ import { createPinia, setActivePinia } from 'pinia'
 import { effectScope, nextTick } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useMerchantContextStore } from '@/stores/useMerchantContextStore'
-import { useAfterSales } from './useAfterSales'
+import { useAfterSales, validateReturnAddress } from './useAfterSales'
 import { ApiError } from '@/api/http'
 
-const api = vi.hoisted(() => ({ list: vi.fn(), detail: vi.fn(), reject: vi.fn() }))
+const api = vi.hoisted(() => ({ list: vi.fn(), detail: vi.fn(), approve: vi.fn(), reject: vi.fn() }))
 vi.mock('@/api/afterSale', () => ({ afterSaleApi: api }))
 vi.mock('@/api', () => import('@/api/http'))
 vi.mock('@/api/merchantAuth', () => ({ merchantAuthApi: {} }))
@@ -17,6 +17,7 @@ const first = { list: [{ id: '101' }, { id: '102' }], total: 2 }
 beforeEach(() => {
   setActivePinia(createPinia())
   scope = effectScope()
+  api.approve.mockReset()
   api.reject.mockReset()
   api.list.mockReset().mockResolvedValue(empty)
   api.detail.mockReset().mockImplementation(async (id: string) => ({ summary: { id } }))
@@ -257,4 +258,179 @@ it('keeps failed counts distinct from zero and supports detail and list retries'
   await sales.reset()
   expect(sales.error.value).toBe('')
   expect(sales.rows.value).toEqual([])
+})
+
+it('validates returnAddress for blank, exact 255 chars and 256-char overflow', () => {
+  expect(validateReturnAddress('')).toEqual({ valid: false, error: '请填写退货地址' })
+  expect(validateReturnAddress('   \t\n  ')).toEqual({ valid: false, error: '请填写退货地址' })
+  const max = '地'.repeat(255)
+  expect(validateReturnAddress(`  ${max}  `)).toEqual({ valid: true, value: max })
+  expect(validateReturnAddress('地'.repeat(256))).toEqual({ valid: false, error: '退货地址不能超过 255 个字符' })
+})
+
+it.each([
+  ['PENDING_REVIEW', ['REJECT'], 'RETURN_REFUND'],
+  ['PENDING_REVIEW', [], 'RETURN_REFUND'],
+  ['PENDING_RETURN', ['APPROVE'], 'RETURN_REFUND'],
+  ['PENDING_RECEIVE', ['APPROVE'], 'RETURN_REFUND'],
+  ['PENDING_REVIEW', ['APPROVE'], 'REFUND_ONLY'],
+])('hides and blocks approve when %s / %j / %s is not eligible', async (status, allowedActions, type) => {
+  const sales = await review(status, allowedActions, type)
+  expect(sales.canApprove.value).toBe(false)
+  sales.openApproveDialog()
+  expect(sales.approveDialogOpen.value).toBe(false)
+  sales.returnAddress.value = '上海市静安区愚园路188号'
+  await sales.submitApprove()
+  expect(api.approve).not.toHaveBeenCalled()
+})
+
+it('shows approve only when after-sale:manage and APPROVE allowedAction both match', async () => {
+  api.list.mockResolvedValue(first)
+  api.detail.mockImplementation(async (id: string) => ({
+    summary: { id, type: 'RETURN_REFUND', status: 'PENDING_REVIEW' },
+    allowedActions: ['APPROVE', 'REJECT'],
+  }))
+  const sales = setup()
+  await nextTick()
+  await nextTick()
+  expect(sales.canApprove.value).toBe(false)
+  useMerchantContextStore().context!.permissions.push('after-sale:manage')
+  expect(sales.canApprove.value).toBe(true)
+})
+
+it('trims returnAddress, blocks invalid input, reuses retry key on failure and rotates on edit or reopen', async () => {
+  const sales = await review('PENDING_REVIEW', ['APPROVE', 'REJECT'])
+  expect(sales.canApprove.value).toBe(true)
+  sales.openApproveDialog()
+  expect(sales.approveDialogOpen.value).toBe(true)
+  expect(sales.approveValidationError.value).toBe('')
+
+  await sales.submitApprove()
+  expect(sales.approveValidationError.value).toBe('请填写退货地址')
+  expect(api.approve).not.toHaveBeenCalled()
+
+  sales.returnAddress.value = '   '
+  expect(sales.approveValidationError.value).toBe('请填写退货地址')
+  await sales.submitApprove()
+  expect(api.approve).not.toHaveBeenCalled()
+
+  sales.returnAddress.value = '址'.repeat(256)
+  expect(sales.approveValidationError.value).toBe('退货地址不能超过 255 个字符')
+  await sales.submitApprove()
+  expect(api.approve).not.toHaveBeenCalled()
+
+  const maxAddress = '址'.repeat(255)
+  api.approve.mockRejectedValue(new Error('network'))
+  sales.returnAddress.value = `  ${maxAddress}  `
+  expect(sales.validReturnAddress.value).toBe(true)
+  await sales.submitApprove()
+  expect(sales.approveError.value).toBe('提交失败，请重试')
+  expect(sales.approveDialogOpen.value).toBe(true)
+  expect(sales.returnAddress.value).toBe(`  ${maxAddress}  `)
+
+  // Retry with same trimmed value reuses idempotencyKey
+  sales.returnAddress.value = maxAddress
+  await sales.submitApprove()
+
+  // Modifying returnAddress clears error & rotates idempotencyKey
+  sales.returnAddress.value = '上海市静安区愚园路188号 静安寺烘焙坊'
+  expect(sales.approveError.value).toBe('')
+  await sales.submitApprove()
+
+  // Closing and reopening dialog rotates idempotencyKey even for the exact same address
+  sales.closeApproveDialog()
+  expect(sales.approveDialogOpen.value).toBe(false)
+  expect(sales.returnAddress.value).toBe('')
+  sales.openApproveDialog()
+  sales.returnAddress.value = '上海市静安区愚园路188号 静安寺烘焙坊'
+  await sales.submitApprove()
+
+  const keys = api.approve.mock.calls.map(call => call[2])
+  expect(api.approve.mock.calls[0]).toEqual(['101', { returnAddress: maxAddress }, expect.any(String)])
+  expect(keys[0]).toBe(keys[1])
+  expect(keys[2]).not.toBe(keys[1])
+  expect(keys[3]).not.toBe(keys[2])
+  expect(new Set(keys).size).toBe(3)
+})
+
+it('prevents duplicate approve submits while in-flight and discards late writes on context change', async () => {
+  const sales = await review('PENDING_REVIEW', ['APPROVE', 'REJECT'])
+  const request = deferred<void>()
+  api.approve.mockReturnValue(request.promise)
+  sales.openApproveDialog()
+  sales.returnAddress.value = '上海市静安区愚园路188号'
+
+  const firstSubmit = sales.submitApprove()
+  expect(sales.approveSubmitting.value).toBe(true)
+  // Duplicate click & close attempt while submitting are ignored
+  await sales.submitApprove()
+  sales.closeApproveDialog()
+  expect(sales.approveDialogOpen.value).toBe(true)
+  expect(api.approve).toHaveBeenCalledTimes(1)
+
+  // Switching detail while in-flight discards the late response
+  await sales.select('102')
+  expect(sales.approveDialogOpen.value).toBe(false)
+  expect(sales.approveSubmitting.value).toBe(false)
+  expect(sales.returnAddress.value).toBe('')
+  api.list.mockClear()
+  request.resolve()
+  await firstSubmit
+  expect(api.list).not.toHaveBeenCalled()
+  expect(sales.notice.value).toBe('')
+})
+
+it('refreshes list, pending badge and detail after approving return, hiding APPROVE and REJECT actions', async () => {
+  const sales = await review('PENDING_REVIEW', ['APPROVE', 'REJECT'])
+  sales.filters.orderNo = 'JZ01'
+  await sales.search()
+  sales.filters.orderNo = 'unsaved-draft'
+
+  sales.openApproveDialog()
+  sales.returnAddress.value = ' 上海市静安区愚园路188号 静安寺烘焙坊 '
+  api.approve.mockResolvedValueOnce(undefined)
+  api.list.mockResolvedValueOnce(empty).mockResolvedValueOnce(first)
+  api.detail.mockResolvedValueOnce({
+    summary: { id: '101', type: 'RETURN_REFUND', status: 'PENDING_RETURN' },
+    allowedActions: ['RETURN_SHIPMENT'],
+  })
+
+  await sales.submitApprove()
+
+  expect(api.approve).toHaveBeenCalledWith(
+    '101',
+    { returnAddress: '上海市静安区愚园路188号 静安寺烘焙坊' },
+    expect.any(String),
+  )
+  expect(sales.approveDialogOpen.value).toBe(false)
+  expect(sales.returnAddress.value).toBe('')
+  expect(api.list.mock.lastCall?.[0]).toMatchObject({ orderNo: 'JZ01', storeId: '11' })
+  expect(sales.pending.value).toBe(0)
+  expect(sales.detail.value?.summary.status).toBe('PENDING_RETURN')
+  expect(sales.canApprove.value).toBe(false)
+  expect(sales.action.value).toBeNull()
+  expect(sales.notice.value).toBe('已同意退货，等待顾客寄回商品')
+  expect(sales.noticeFailed.value).toBe(false)
+})
+
+it.each([
+  ['status conflict', new ApiError(163003, '订单状态已变更，请刷新后重试', 200, null, null), '订单状态已变更，请刷新后重试'],
+  ['permission denied', new ApiError(100403, '权限不足', 403, null, null), '权限不足'],
+  [
+    'validation errors',
+    new ApiError(100001, '参数错误', 200, { errors: [{ field: 'returnAddress', message: '退货地址不能超过255个字符' }] }, null),
+    '退货地址不能超过255个字符',
+  ],
+])('shows backend %s error and preserves returnAddress input in dialog', async (_label, error, expectedMessage) => {
+  const sales = await review('PENDING_REVIEW', ['APPROVE', 'REJECT'])
+  sales.openApproveDialog()
+  sales.returnAddress.value = '上海市静安区愚园路188号 门店前台'
+  api.approve.mockRejectedValueOnce(error)
+
+  await sales.submitApprove()
+
+  expect(sales.approveSubmitting.value).toBe(false)
+  expect(sales.approveDialogOpen.value).toBe(true)
+  expect(sales.approveError.value).toBe(expectedMessage)
+  expect(sales.returnAddress.value).toBe('上海市静安区愚园路188号 门店前台')
 })

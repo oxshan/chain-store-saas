@@ -1,10 +1,32 @@
 import { computed, onScopeDispose, reactive, ref, watch } from 'vue'
-import { ApiError } from '@/api'
+import { ApiError, type ValidationErrors } from '@/api'
 import { afterSaleApi, type RejectAction } from '@/api/afterSale'
 import { useMerchantContextStore } from '@/stores/useMerchantContextStore'
 import type { components } from '@/types/afterSale'
 
 type Schemas = components['schemas']
+
+export const RETURN_ADDRESS_MAX_LENGTH = 255
+
+export function validateReturnAddress(
+  raw: string,
+): { valid: true; value: string } | { valid: false; error: string } {
+  const value = raw.trim()
+  if (!value) return { valid: false, error: '请填写退货地址' }
+  if (value.length > RETURN_ADDRESS_MAX_LENGTH) {
+    return { valid: false, error: `退货地址不能超过 ${RETURN_ADDRESS_MAX_LENGTH} 个字符` }
+  }
+  return { valid: true, value }
+}
+
+function formatApproveError(cause: unknown) {
+  if (!(cause instanceof ApiError)) return '提交失败，请重试'
+  const data = cause.data as ValidationErrors | null
+  if (data && Array.isArray(data.errors) && data.errors.length) {
+    return data.errors.map(item => item.message).join('；')
+  }
+  return cause.message || '提交失败，请重试'
+}
 
 export const statusLabels: Record<Schemas['Status'], string> = {
   PENDING_REVIEW: '待审核',
@@ -46,16 +68,36 @@ export function useAfterSales() {
     if (sale.summary.status === 'PENDING_RECEIVE' && sale.allowedActions?.includes('REJECT_RECEIPT')) return 'REJECT_RECEIPT'
     return null
   })
+  const canApprove = computed(() => {
+    const sale = detail.value
+    return !denied.value && accessible.value && store.can('after-sale:manage') && !!sale &&
+      sale.summary.id === selected.value && sale.summary.type === 'RETURN_REFUND' &&
+      sale.summary.status === 'PENDING_REVIEW' && !!sale.allowedActions?.includes('APPROVE')
+  })
   const reason = ref('')
   const confirming = ref(false)
   const submitting = ref(false)
   const rejectError = ref('')
+  const approveDialogOpen = ref(false)
+  const returnAddress = ref('')
+  const approveTouched = ref(false)
+  const approveSubmitting = ref(false)
+  const approveError = ref('')
   const notice = ref('')
   const noticeFailed = ref(false)
   const trimmedReason = computed(() => reason.value.trim())
   const validReason = computed(() => !!trimmedReason.value && trimmedReason.value.length <= 255)
+  const trimmedReturnAddress = computed(() => returnAddress.value.trim())
+  const validReturnAddress = computed(() => validateReturnAddress(returnAddress.value).valid)
+  const approveValidationError = computed(() => {
+    if (!approveTouched.value && !returnAddress.value) return ''
+    const checked = validateReturnAddress(returnAddress.value)
+    return checked.valid ? '' : checked.error
+  })
   let retryKey = ''
   let operationVersion = 0
+  let approveRetryKey = ''
+  let approveVersion = 0
   let listVersion = 0
   let detailVersion = 0
   let applied: Pick<Schemas['Query'], 'orderNo' | 'afterSaleNo'> = {}
@@ -66,6 +108,21 @@ export function useAfterSales() {
     rejectError.value = ''
   }, { flush: 'sync' })
 
+  watch(trimmedReturnAddress, () => {
+    approveRetryKey = ''
+    approveError.value = ''
+  }, { flush: 'sync' })
+
+  function clearApproveOperation() {
+    approveVersion++
+    approveRetryKey = ''
+    approveDialogOpen.value = false
+    returnAddress.value = ''
+    approveTouched.value = false
+    approveSubmitting.value = false
+    approveError.value = ''
+  }
+
   function clearOperation() {
     operationVersion++
     retryKey = ''
@@ -73,9 +130,49 @@ export function useAfterSales() {
     confirming.value = false
     submitting.value = false
     rejectError.value = ''
+    clearApproveOperation()
   }
 
   watch(action, clearOperation, { flush: 'sync' })
+  watch(canApprove, (allowed) => {
+    if (!allowed) clearApproveOperation()
+  }, { flush: 'sync' })
+  watch(approveDialogOpen, (open) => {
+    if (!open) clearApproveOperation()
+  }, { flush: 'sync' })
+
+  function openApproveDialog() {
+    if (!canApprove.value) return
+    clearApproveOperation()
+    approveDialogOpen.value = true
+  }
+
+  function closeApproveDialog() {
+    if (approveSubmitting.value) return
+    clearApproveOperation()
+  }
+
+  async function submitApprove() {
+    if (!canApprove.value || approveSubmitting.value) return
+    approveTouched.value = true
+    const checked = validateReturnAddress(returnAddress.value)
+    if (!checked.valid) return
+    const version = approveVersion
+    const id = selected.value
+    approveSubmitting.value = true
+    approveError.value = ''
+    try {
+      approveRetryKey ||= crypto.randomUUID()
+      await afterSaleApi.approve(id, { returnAddress: checked.value }, approveRetryKey)
+      if (version !== approveVersion) return
+      clearApproveOperation()
+      await load(pageNo.value, { id, message: '已同意退货，等待顾客寄回商品' })
+    } catch (cause) {
+      if (version !== approveVersion) return
+      approveSubmitting.value = false
+      approveError.value = formatApproveError(cause)
+    }
+  }
 
   async function submit() {
     if (!action.value || !validReason.value || !confirming.value || submitting.value) return
@@ -189,5 +286,8 @@ export function useAfterSales() {
     accessible, filters, status, pageNo, pageSize, rows, total, pending, countFailed, loading, error,
     selected, detail, detailError, select, load, search, reset,
     action, reason, validReason, confirming, submitting, submit, rejectError, notice, noticeFailed,
+    canApprove, approveDialogOpen, returnAddress, trimmedReturnAddress, validReturnAddress,
+    approveTouched, approveValidationError, approveSubmitting, approveError,
+    openApproveDialog, closeApproveDialog, submitApprove,
   }
 }

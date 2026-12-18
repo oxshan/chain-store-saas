@@ -3,14 +3,22 @@ import { computed } from 'vue'
 import { statusLabels, useAfterSales } from '@/composables/useAfterSales'
 import { formatDateTime } from '@/utils/format'
 import { formatYuan } from './order'
+import AfterSaleApproveDialog from './AfterSaleApproveDialog.vue'
 import AfterSaleDetail from './AfterSaleDetail.vue'
 
 const {
   accessible, filters, status, pageNo, pageSize, rows, total, pending, countFailed, loading, error,
   selected, detail, detailError, select, load, search, reset,
   action, reason, validReason, confirming, submitting, submit, rejectError, notice, noticeFailed,
+  canApprove, approveDialogOpen, returnAddress, trimmedReturnAddress,
+  approveTouched, approveValidationError, approveSubmitting, approveError,
+  openApproveDialog, closeApproveDialog, submitApprove,
 } = useAfterSales()
 const actionLabel = computed(() => action.value === 'REJECT' ? '拒绝申请' : '拒收退货')
+function handleReturnAddressInput(value: string) {
+  returnAddress.value = value
+  approveTouched.value = true
+}
 </script>
 
 <template>
@@ -93,6 +101,13 @@ const actionLabel = computed(() => action.value === 'REJECT' ? '拒绝申请' : 
       </el-alert>
       <template v-else-if="detail">
         <AfterSaleDetail :detail="detail" />
+        <section v-if="canApprove" class="approval">
+          <div>
+            <strong>审核同意退货</strong>
+            <small>同意后状态变为「待顾客寄回」，需填写退货地址供顾客寄回商品。</small>
+          </div>
+          <el-button type="primary" @click="openApproveDialog">同意退货</el-button>
+        </section>
         <section v-if="action" class="rejection">
           <strong>{{ actionLabel }}</strong>
           <template v-if="confirming">
@@ -123,6 +138,20 @@ const actionLabel = computed(() => action.value === 'REJECT' ? '拒绝申请' : 
       <el-empty description="选择售后单查看详情" :image-size="72" />
     </el-card>
   </div>
+  <AfterSaleApproveDialog
+    v-if="detail"
+    v-model="approveDialogOpen"
+    :after-sale-no="detail.summary.afterSaleNo"
+    :return-address="returnAddress"
+    :trimmed-length="trimmedReturnAddress.length"
+    :validation-error="approveValidationError"
+    :submitting="approveSubmitting"
+    :submit-error="approveError"
+    @update:return-address="handleReturnAddressInput"
+    @blur="approveTouched = true"
+    @close="closeApproveDialog"
+    @submit="submitApprove"
+  />
 </template>
 
 <style scoped>
@@ -136,6 +165,20 @@ h2 { margin: 0 0 16px; font-size: 18px; }
 }
 .el-card { min-width: 0; }
 .detail { border-color: var(--el-color-primary-light-7); }
+.approval {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 12px;
+  border-radius: var(--el-border-radius-base);
+  background: var(--cs-banner-bg);
+  border: 1px solid var(--cs-banner-border);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.approval > div { display: grid; gap: 2px; }
 .rejection { display: grid; gap: 10px; margin-top: 16px; font-size: 14px; line-height: 1.6; }
 .rejection small { color: var(--el-color-danger); }
 .reason { white-space: pre-wrap; overflow-wrap: anywhere; }

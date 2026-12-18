@@ -188,4 +188,9 @@ cd admin-web     && pnpm lint && pnpm test && pnpm build
 cd mall-h5       && pnpm lint && pnpm test && pnpm build
 ```
 
-CI（GitHub Actions，`.github/workflows/ci.yml`）在每个 PR 上跑同样的检查。
+GitHub Actions（`.github/workflows/ci.yml`）对 PR 和推送到 `main` 的提交按变更路径选择检查，手动触发时运行所有检查。三种触发方式都只跑以下 Maven 轻测，完整的 `./mvnw verify` 在提 PR 前由开发者在本地执行。
+
+- 后端运行 `./mvnw -B -ntp test -DexcludedGroups=integration`，覆盖单元测试和 ArchUnit。
+- 模拟服务运行 `./mvnw -B -ntp test -Dtest='!*ApplicationTest'`，排除使用 Testcontainers 的应用集成测试。
+
+为兼容分支保护，两个检查名称仍显示 `mvn verify`。

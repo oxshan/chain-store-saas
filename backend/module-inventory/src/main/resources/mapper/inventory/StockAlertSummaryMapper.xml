@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 库存预警汇总（inv_sku_stock）。merchant_id 条件由多租户插件自动加，这里不写。 -->
+<mapper namespace="com.chainstore.inventory.mapper.StockAlertSummaryMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.inventory.model.SkuStock">
+        <id column="id" property="id"/>
+        <result column="merchant_id" property="merchantId"/>
+        <result column="location_id" property="locationId"/>
+        <result column="sku_id" property="skuId"/>
+        <result column="available" property="available"/>
+        <result column="warn_threshold" property="warnThreshold"/>
+        <result column="version" property="version"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+        <result column="deleted" property="deleted"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, merchant_id, location_id, sku_id, available, warn_threshold, version,
+        created_at, updated_at, created_by, updated_by, deleted
+    </sql>
+
+    <select id="countWarningStocks" resultType="long">
+        SELECT COUNT(*)
+        FROM inv_sku_stock
+        WHERE deleted = 0
+          AND warn_threshold &gt; 0
+          AND available &lt;= warn_threshold
+        <if test="locationIds != null">
+          AND location_id IN
+          <foreach collection="locationIds" item="lid" open="(" separator="," close=")">#{lid}</foreach>
+        </if>
+    </select>
+</mapper>

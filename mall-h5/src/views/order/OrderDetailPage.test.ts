@@ -226,6 +226,7 @@ async function mountDetail(
       { path: '/s/:shopCode/orders', name: 'order-list', component: { template: '<div />' } },
       { path: '/s/:shopCode/orders/:shopOrderId', name: 'order-detail', component: { template: '<div />' } },
       { path: '/s/:shopCode/orders/:payOrderId/pay', name: 'order-pay', component: { template: '<div />' } },
+      { path: '/s/:shopCode/after-sales/apply', name: 'after-sale-apply', component: { template: '<div />' } },
     ],
   })
   await router.push(`/s/${shopCode}/orders/${shopOrderId}`)
@@ -469,4 +470,33 @@ describe('OrderDetailPage 06 快递详情 & 07 自提详情', () => {
     ])
     expect(view.host.querySelector('[data-testid="pkg-abnormal-strip"]')?.textContent).toContain('物流异常（退回）')
   })
+
+  it.each(['PAID', 'SHIPPED', 'RECEIVED', 'COMPLETED'] as const)(
+    '已支付未取消/未关闭订单（%s）展示申请售后入口并跳转 09a 页面',
+    async (status) => {
+      const view = await mountDetail(makeExpressDetail({ status }))
+      await vi.waitFor(() => {
+        expect(view.host.querySelector('[data-testid="apply-after-sale-btn"]')).not.toBeNull()
+      }, { interval: 5 })
+
+      const applyBtn = view.host.querySelector('[data-testid="apply-after-sale-btn"]') as HTMLButtonElement
+      applyBtn.click()
+      await vi.waitFor(() => {
+        expect(view.router.currentRoute.value.fullPath).toBe(
+          `/s/${shopCode}/after-sales/apply?shopOrderId=${shopOrderId}`,
+        )
+      }, { interval: 5 })
+    },
+  )
+
+  it.each(['CREATED', 'CANCELED', 'CLOSED'] as const)(
+    '未支付、已取消或已关闭订单（%s）隐藏申请售后入口',
+    async (status) => {
+      const view = await mountDetail(makeExpressDetail({ status }))
+      await vi.waitFor(() => {
+        expect(view.host.textContent).toContain('202612161400001001')
+      }, { interval: 5 })
+      expect(view.host.querySelector('[data-testid="apply-after-sale-btn"]')).toBeNull()
+    },
+  )
 })

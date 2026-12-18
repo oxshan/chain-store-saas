@@ -61,6 +61,51 @@ export interface components {
             companyCode: string;
             waybillNo: string;
         };
+        AfterSalePreviewItemReq: {
+            itemOrderId: string;
+            quantity: number;
+        };
+        AfterSalePreviewReq: {
+            shopOrderId: string;
+            /** @enum {string} */
+            type: "REFUND_ONLY" | "RETURN_REFUND";
+            items: components["schemas"]["AfterSalePreviewItemReq"][];
+        };
+        AfterSalePreviewItemRsp: {
+            itemOrderId: string;
+            availableQuantity: number;
+            quantity: number;
+            refundAmount: number;
+            refundPoints: number;
+        };
+        AfterSalePreviewRsp: {
+            items: components["schemas"]["AfterSalePreviewItemRsp"][];
+            freightAmount: number;
+            refundAmount: number;
+            refundPoints: number;
+        };
+        AfterSaleCreateItemReq: {
+            itemOrderId: string;
+            quantity: number;
+        };
+        AfterSaleCreateReq: {
+            shopOrderId: string;
+            /** @enum {string} */
+            type: "REFUND_ONLY" | "RETURN_REFUND";
+            items: components["schemas"]["AfterSaleCreateItemReq"][];
+            reason: string;
+            description?: string | null;
+        };
+        AfterSaleCreateRsp: {
+            id: string;
+            afterSaleNo: string;
+            /** @enum {string} */
+            type: "REFUND_ONLY" | "RETURN_REFUND";
+            /** @enum {string} */
+            status: "PENDING_REVIEW" | "PENDING_RETURN" | "PENDING_RECEIVE" | "REFUNDING" | "REFUNDED" | "REJECTED" | "CANCELLED";
+            refundAmount: number;
+            refundPoints: number;
+        };
     };
     responses: never;
     parameters: never;

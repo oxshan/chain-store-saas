@@ -1,8 +1,13 @@
 openapi: 3.1.0
-info: { title: Merchant after-sale payloads, version: a316c32 }
+info: { title: Merchant after-sale payloads, version: da61d95 }
 paths: {}
 components:
   schemas:
+    Approve:
+      type: object
+      required: [returnAddress]
+      properties:
+        returnAddress: { type: string, minLength: 1, maxLength: 255 }
     Reject:
       type: object
       required: [reason]

@@ -16,6 +16,7 @@ import com.chainstore.order.bo.AfterSaleReviewBO;
 import com.chainstore.order.bo.AfterSaleRowBO;
 import com.chainstore.order.enums.AfterSaleEvent;
 import com.chainstore.order.enums.AfterSaleType;
+import com.chainstore.order.enums.OrderFulfillmentType;
 import com.chainstore.order.enums.OrderLevel;
 import com.chainstore.order.mapper.AfterSaleMapper;
 import com.chainstore.order.mapper.AfterSaleQueryMapper;
@@ -115,6 +116,10 @@ public class ZeroRefundSettlementServiceImpl implements ZeroRefundSettlementServ
         var items = closingOrders.lockItems(shop.getId());
         Order pay = orders.selectPayOrderByIdForUpdate(payId);
         requireZeroPayment(shop, pay);
+        require(shop.getMerchantId().equals(pay.getMerchantId()) && shop.getCustomerId().equals(pay.getCustomerId())
+                && pay.getParentOrderId() == null && pay.getPayOrderId() == null && pay.getReverseStatus() == null);
+        var shops = orders.selectShopOrdersByPayId(payId);
+        require(shops.size() == 1 && shop.getId().equals(shops.getFirst().getId()));
         var sale = receipts.lockSale(saleId, shop);
         if (sale == null || !shop.getMerchantId().equals(sale.getMerchantId())) {
             throw new BizException(ORDER_NOT_FOUND);
@@ -170,10 +175,10 @@ public class ZeroRefundSettlementServiceImpl implements ZeroRefundSettlementServ
         stock.restore(shopId, locationId, customerId, saleId);
         points.restore(shopId, locationId, customerId, saleId);
         coupons.returnIfFullyRefunded(shopId, locationId, customerId, saleId);
-        if ("PICKUP".equals(shop.getFulfillmentType())) {
+        if (OrderFulfillmentType.PICKUP.name().equals(shop.getFulfillmentType())) {
             pickup.releaseIfFullyRefunded(shopId, locationId, customerId, saleId);
         } else {
-            require("EXPRESS".equals(shop.getFulfillmentType()));
+            require(OrderFulfillmentType.EXPRESS.name().equals(shop.getFulfillmentType()));
             express.reconcileAfterRefund(shopId, locationId, customerId);
         }
         audit(sale, now);

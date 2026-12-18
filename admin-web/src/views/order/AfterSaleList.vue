@@ -5,6 +5,7 @@ import { parseAfterSaleLocationQuery, parseAfterSaleStatusQuery, statusLabels, u
 import { formatDateTime } from '@/utils/format'
 import { formatYuan } from './order'
 import AfterSaleApproveDialog from './AfterSaleApproveDialog.vue'
+import AfterSaleConfirmReceiptDialog from './AfterSaleConfirmReceiptDialog.vue'
 import AfterSaleDetail from './AfterSaleDetail.vue'
 
 const route = inject(routeLocationKey, null)
@@ -18,6 +19,8 @@ const {
   canApprove, approveDialogOpen, returnAddress, trimmedReturnAddress,
   approveTouched, approveValidationError, approveSubmitting, approveError,
   openApproveDialog, closeApproveDialog, submitApprove,
+  canConfirmReceipt, confirmReceiptDialogOpen, confirmReceiptSubmitting, confirmReceiptError,
+  openConfirmReceiptDialog, closeConfirmReceiptDialog, submitConfirmReceipt,
 } = useAfterSales({ initialStatus, initialLocationId })
 
 watch(
@@ -124,6 +127,13 @@ function handleReturnAddressInput(value: string) {
           </div>
           <el-button type="primary" @click="openApproveDialog">同意退货</el-button>
         </section>
+        <section v-if="canConfirmReceipt" class="confirm-receipt">
+          <div>
+            <strong>确认收到退货并退款</strong>
+            <small>验收顾客寄回商品无误后确认收货，系统将立即发起退款。</small>
+          </div>
+          <el-button type="primary" @click="openConfirmReceiptDialog">确认收货并退款</el-button>
+        </section>
         <section v-if="action" class="rejection">
           <strong>{{ actionLabel }}</strong>
           <template v-if="confirming">
@@ -168,6 +178,15 @@ function handleReturnAddressInput(value: string) {
     @close="closeApproveDialog"
     @submit="submitApprove"
   />
+  <AfterSaleConfirmReceiptDialog
+    v-if="detail"
+    v-model="confirmReceiptDialogOpen"
+    :detail="detail"
+    :submitting="confirmReceiptSubmitting"
+    :submit-error="confirmReceiptError"
+    @close="closeConfirmReceiptDialog"
+    @submit="submitConfirmReceipt"
+  />
 </template>
 
 <style scoped>
@@ -181,7 +200,8 @@ h2 { margin: 0 0 16px; font-size: 18px; }
 }
 .el-card { min-width: 0; }
 .detail { border-color: var(--el-color-primary-light-7); }
-.approval {
+.approval,
+.confirm-receipt {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -194,7 +214,8 @@ h2 { margin: 0 0 16px; font-size: 18px; }
   font-size: 14px;
   line-height: 1.5;
 }
-.approval > div { display: grid; gap: 2px; }
+.approval > div,
+.confirm-receipt > div { display: grid; gap: 2px; }
 .rejection { display: grid; gap: 10px; margin-top: 16px; font-size: 14px; line-height: 1.6; }
 .rejection small { color: var(--el-color-danger); }
 .reason { white-space: pre-wrap; overflow-wrap: anywhere; }

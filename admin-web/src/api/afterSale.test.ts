@@ -13,6 +13,15 @@ it('posts approve with encoded id, returnAddress body and supplied idempotency k
   )
 })
 
+it('posts confirmReceipt with encoded id, empty body and supplied idempotency key', async () => {
+  await afterSaleApi.confirmReceipt('9007199254740993/1', 'confirm-receipt-key')
+  expect(post).toHaveBeenLastCalledWith(
+    '/after-sales/9007199254740993%2F1/confirm-receipt',
+    undefined,
+    { silent: true, idempotent: true, idempotencyKey: 'confirm-receipt-key' },
+  )
+})
+
 it.each([['REJECT', 'reject'], ['REJECT_RECEIPT', 'reject-receipt']] as const)(
   'posts %s with the supplied retry key', async (action, path) => {
     await afterSaleApi.reject('9007199254740993/1', action, { reason: '商品不符' }, 'retry-key')

@@ -90,6 +90,13 @@ function createMockSalesState(overrides: Record<string, unknown> = {}) {
     openApproveDialog: vi.fn(),
     closeApproveDialog: vi.fn(),
     submitApprove: vi.fn(),
+    canConfirmReceipt: ref(false),
+    confirmReceiptDialogOpen: ref(false),
+    confirmReceiptSubmitting: ref(false),
+    confirmReceiptError: ref(''),
+    openConfirmReceiptDialog: vi.fn(),
+    closeConfirmReceiptDialog: vi.fn(),
+    submitConfirmReceipt: vi.fn(),
     ...overrides,
   }
 }

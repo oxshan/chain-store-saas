@@ -2,7 +2,12 @@ import { createPinia, setActivePinia } from 'pinia'
 import { effectScope, nextTick } from 'vue'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useMerchantContextStore } from '@/stores/useMerchantContextStore'
-import { useAfterSales, validateReturnAddress } from './useAfterSales'
+import {
+  parseAfterSaleLocationQuery,
+  parseAfterSaleStatusQuery,
+  useAfterSales,
+  validateReturnAddress,
+} from './useAfterSales'
 import { ApiError } from '@/api/http'
 
 const api = vi.hoisted(() => ({ list: vi.fn(), detail: vi.fn(), approve: vi.fn(), reject: vi.fn() }))
@@ -433,4 +438,32 @@ it.each([
   expect(sales.approveDialogOpen.value).toBe(true)
   expect(sales.approveError.value).toBe(expectedMessage)
   expect(sales.returnAddress.value).toBe('上海市静安区愚园路188号 门店前台')
+})
+
+it('parses status/location query and loads initial status from route query without resetting it', async () => {
+  expect(parseAfterSaleStatusQuery('PENDING_REVIEW')).toBe('PENDING_REVIEW')
+  expect(parseAfterSaleStatusQuery(['REFUNDED', 'REJECTED'])).toBe('REFUNDED')
+  expect(parseAfterSaleStatusQuery('UNKNOWN')).toBe('')
+  expect(parseAfterSaleLocationQuery(' 12 ')).toBe('12')
+
+  api.list.mockResolvedValueOnce(first)
+  const sales = scope.run(() => useAfterSales({ initialStatus: 'PENDING_REVIEW', initialLocationId: '12' }))!
+  await nextTick()
+  await nextTick()
+
+  expect(sales.status.value).toBe('PENDING_REVIEW')
+  expect(useMerchantContextStore().currentStoreId).toBe('12')
+  expect(api.list).toHaveBeenCalledTimes(1)
+  expect(api.list).toHaveBeenCalledWith({
+    storeId: '12',
+    status: 'PENDING_REVIEW',
+    pageNo: 1,
+    pageSize: 20,
+  })
+  expect(sales.pending.value).toBe(2)
+
+  // Manual reset clears status back to all
+  api.list.mockResolvedValueOnce(empty).mockResolvedValueOnce(empty)
+  await sales.reset()
+  expect(sales.status.value).toBe('')
 })

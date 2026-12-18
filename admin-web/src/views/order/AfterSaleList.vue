@@ -1,10 +1,15 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { statusLabels, useAfterSales } from '@/composables/useAfterSales'
+import { computed, inject, watch } from 'vue'
+import { routeLocationKey } from 'vue-router'
+import { parseAfterSaleLocationQuery, parseAfterSaleStatusQuery, statusLabels, useAfterSales } from '@/composables/useAfterSales'
 import { formatDateTime } from '@/utils/format'
 import { formatYuan } from './order'
 import AfterSaleApproveDialog from './AfterSaleApproveDialog.vue'
 import AfterSaleDetail from './AfterSaleDetail.vue'
+
+const route = inject(routeLocationKey, null)
+const initialStatus = parseAfterSaleStatusQuery(route?.query.status)
+const initialLocationId = parseAfterSaleLocationQuery(route?.query.locationId)
 
 const {
   accessible, filters, status, pageNo, pageSize, rows, total, pending, countFailed, loading, error,
@@ -13,7 +18,18 @@ const {
   canApprove, approveDialogOpen, returnAddress, trimmedReturnAddress,
   approveTouched, approveValidationError, approveSubmitting, approveError,
   openApproveDialog, closeApproveDialog, submitApprove,
-} = useAfterSales()
+} = useAfterSales({ initialStatus, initialLocationId })
+
+watch(
+  () => route?.query.status,
+  (nextStatus) => {
+    const parsed = parseAfterSaleStatusQuery(nextStatus)
+    if (parsed !== status.value) {
+      status.value = parsed
+      void search()
+    }
+  },
+)
 const actionLabel = computed(() => action.value === 'REJECT' ? '拒绝申请' : '拒收退货')
 function handleReturnAddressInput(value: string) {
   returnAddress.value = value

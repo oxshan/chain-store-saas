@@ -21,6 +21,7 @@ import {
   orderStatusLabel,
   orderStatusTagType,
   pickupCodeStatusLabel,
+  resolveOrderListInitialState,
   shipmentTrackLabel,
   shipmentTrackTagType,
   summarizeOrderItems,
@@ -164,6 +165,26 @@ describe('order list query & filters', () => {
     expect(validateBuyerPhoneFilter('13800138000')).toBe('')
     expect(validateBuyerPhoneFilter('1380013')).not.toBe('')
     expect(validateBuyerPhoneFilter('23800138000')).not.toBe('')
+  })
+
+  it('resolves initial tab and filters from route query params', () => {
+    expect(resolveOrderListInitialState({ fulfillmentType: 'EXPRESS', status: 'PAID', locationId: '501' }, ['501', '502'])).toEqual({
+      tab: 'PAID_EXPRESS',
+      filters: { ...createDefaultOrderFilters(), fulfillmentType: 'EXPRESS', locationId: '501' },
+    })
+
+    expect(
+      resolveOrderListInitialState({ fulfillmentType: 'PICKUP', status: 'PAID', pickupOverdue: 'true' }, ['501']),
+    ).toEqual({
+      tab: 'PAID_PICKUP',
+      filters: { ...createDefaultOrderFilters(), fulfillmentType: 'PICKUP', pickupOverdue: true },
+    })
+
+    // Ignores unauthorized locationId outside allowed store scope
+    expect(resolveOrderListInitialState({ status: 'SHIPPED', locationId: '999' }, ['501'])).toEqual({
+      tab: 'SHIPPED',
+      filters: createDefaultOrderFilters(),
+    })
   })
 })
 

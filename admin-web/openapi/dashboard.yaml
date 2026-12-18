@@ -1,0 +1,118 @@
+openapi: 3.1.0
+info:
+  title: Merchant dashboard overview API
+  version: 4ec61b0
+paths:
+  /api/merchant/v1/dashboard/overview:
+    get:
+      summary: 商户后台概况首页聚合数据
+      description: >-
+        按当前员工门店数据权限与可选 locationId 实时聚合待处理数、今日概况及各门店今日订单数；
+        locationId 越权、跨商户或不存在时按交集为空返回 0 与空列表。需要权限点 dashboard:view。
+      parameters:
+        - name: locationId
+          in: query
+          required: false
+          description: 可选门店 / 库存点 ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 聚合成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Overview'
+components:
+  schemas:
+    Pending:
+      type: object
+      required:
+        - pendingShipmentCount
+        - pendingPickupCount
+        - overduePickupCount
+        - pendingAfterSaleCount
+        - stockWarningCount
+      properties:
+        pendingShipmentCount:
+          type: integer
+          format: int64
+          description: 待发货数（快递 SHOP 单且状态为 PAID，与订单列表 fulfillmentType=EXPRESS&status=PAID 一致）
+        pendingPickupCount:
+          type: integer
+          format: int64
+          description: 待自提数（自提 SHOP 单且状态为 PAID，含超期未取，与订单列表 fulfillmentType=PICKUP&status=PAID 一致）
+        overduePickupCount:
+          type: integer
+          format: int64
+          description: 其中超期未取自提数（与订单列表 pickupOverdue=true 按同一 Clock 及 Asia/Shanghai 实时判定口径一致）
+        pendingAfterSaleCount:
+          type: integer
+          format: int64
+          description: 售后待审核数（ord_after_sale.status = PENDING_REVIEW，与售后列表 status=PENDING_REVIEW 一致）
+        stockWarningCount:
+          type: integer
+          format: int64
+          description: 库存预警数（warn_threshold > 0 且 available <= warn_threshold，与库存列表 lowStockOnly=true 一致）
+    Today:
+      type: object
+      required:
+        - paidAmount
+        - orderCount
+        - avgOrderAmount
+        - newMemberCount
+      properties:
+        paidAmount:
+          type: integer
+          format: int64
+          description: 今日实付金额（分，Asia/Shanghai 当日已支付 SHOP 单，含 CLOSED，不含 CREATED/CANCELED）
+        orderCount:
+          type: integer
+          format: int64
+          description: 今日已支付 SHOP 单数
+        avgOrderAmount:
+          type: integer
+          format: int64
+          description: 今日客单价（分，orderCount 为 0 时为 0）
+        newMemberCount:
+          type: integer
+          format: int64
+          description: 今日新增会员数（商户级，不按门店过滤，按 mbr_member.joined_at 统计）
+    StoreOrder:
+      type: object
+      required:
+        - locationId
+        - locationName
+        - orderCount
+        - paidAmount
+      properties:
+        locationId:
+          type: string
+          description: 门店 / 库存点 ID（字符串）
+        locationName:
+          type: string
+          description: 门店 / 库存点名称
+        orderCount:
+          type: integer
+          format: int64
+          description: 该门店今日已支付 SHOP 单数
+        paidAmount:
+          type: integer
+          format: int64
+          description: 该门店今日实付金额（分）
+    Overview:
+      type: object
+      required:
+        - pending
+        - today
+        - storeOrders
+      properties:
+        pending:
+          $ref: '#/components/schemas/Pending'
+        today:
+          $ref: '#/components/schemas/Today'
+        storeOrders:
+          type: array
+          description: 当前员工可见门店的今日订单统计（无单可见门店补零，按 orderCount 倒序、locationId 升序）
+          items:
+            $ref: '#/components/schemas/StoreOrder'

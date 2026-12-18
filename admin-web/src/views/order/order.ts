@@ -47,6 +47,52 @@ export function createDefaultOrderFilters(): OrderFilterForm {
   }
 }
 
+function firstQueryValue(raw: unknown): string {
+  const value = Array.isArray(raw) ? raw[0] : raw
+  return typeof value === 'string' ? value.trim() : ''
+}
+
+/** 从路由 query 初始化订单列表的 Tab 与筛选条件（如从概况首页待办卡片跳转）。 */
+export function resolveOrderListInitialState(
+  query: Record<string, unknown>,
+  allowedStoreIds: string[],
+): { tab: OrderListTabKey; filters: OrderFilterForm } {
+  const filters = createDefaultOrderFilters()
+  const status = firstQueryValue(query.status)
+  const fulfillmentType = firstQueryValue(query.fulfillmentType)
+  const locationId = firstQueryValue(query.locationId)
+  const pickupOverdue = firstQueryValue(query.pickupOverdue)
+
+  let tab: OrderListTabKey = 'ALL'
+  if (status === 'PAID' && fulfillmentType === 'EXPRESS') {
+    tab = 'PAID_EXPRESS'
+    filters.fulfillmentType = 'EXPRESS'
+  } else if (status === 'PAID' && fulfillmentType === 'PICKUP') {
+    tab = 'PAID_PICKUP'
+    filters.fulfillmentType = 'PICKUP'
+  } else if (status === 'CREATED') {
+    tab = 'CREATED'
+  } else if (status === 'SHIPPED') {
+    tab = 'SHIPPED'
+  } else if (status === 'COMPLETED') {
+    tab = 'COMPLETED'
+  } else if (status === 'CANCELED') {
+    tab = 'CANCELED'
+  }
+
+  if (!filters.fulfillmentType && (fulfillmentType === 'EXPRESS' || fulfillmentType === 'PICKUP')) {
+    filters.fulfillmentType = fulfillmentType
+  }
+  if (pickupOverdue === 'true' || pickupOverdue === '1') {
+    filters.pickupOverdue = true
+  }
+  if (locationId && (allowedStoreIds.length === 0 || allowedStoreIds.includes(locationId))) {
+    filters.locationId = locationId
+  }
+
+  return { tab, filters }
+}
+
 export function validateBuyerPhoneFilter(phone: string): string {
   const trimmed = phone.trim()
   if (!trimmed) {

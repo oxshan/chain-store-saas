@@ -38,16 +38,47 @@ export const statusLabels: Record<Schemas['Status'], string> = {
   CANCELLED: '已取消',
 }
 
+export function parseAfterSaleStatusQuery(raw: unknown): Schemas['Status'] | '' {
+  const value = Array.isArray(raw) ? raw[0] : raw
+  if (typeof value === 'string' && value in statusLabels) {
+    return value as Schemas['Status']
+  }
+  return ''
+}
+
+export function parseAfterSaleLocationQuery(raw: unknown): string {
+  const value = Array.isArray(raw) ? raw[0] : raw
+  return typeof value === 'string' ? value.trim() : ''
+}
+
 function message(error: unknown) {
   return error instanceof ApiError ? error.message : '加载失败，请重试'
 }
 
-export function useAfterSales() {
+export interface UseAfterSalesOptions {
+  initialStatus?: Schemas['Status'] | ''
+  initialLocationId?: string
+}
+
+export function useAfterSales(options: UseAfterSalesOptions = {}) {
   const store = useMerchantContextStore()
+  if (
+    options.initialLocationId &&
+    store.context &&
+    store.currentStoreId !== options.initialLocationId &&
+    store.context.stores.some((s) => s.id === options.initialLocationId)
+  ) {
+    if (typeof localStorage !== 'undefined') {
+      store.selectStore(options.initialLocationId)
+    } else {
+      store.currentStoreId = options.initialLocationId
+    }
+  }
   const accessible = computed(() => store.can('after-sale:view') &&
     (store.currentStoreId === null ? !!store.context?.allLocations : !!store.currentStore))
   const filters = reactive({ afterSaleNo: '', orderNo: '' })
-  const status = ref<Schemas['Status'] | ''>('')
+  const initialStatus = options.initialStatus ?? ''
+  const status = ref<Schemas['Status'] | ''>(initialStatus)
   const pageNo = ref(1)
   const pageSize = ref(20)
   const rows = ref<Schemas['Summary'][]>([])
@@ -280,7 +311,16 @@ export function useAfterSales() {
     scopeVersion.value++
   }, { flush: 'sync' })
   watch(() => store.context, () => { denied.value = false }, { flush: 'sync' })
-  watch(scopeVersion, reset, { immediate: true })
+  watch(scopeVersion, (_current, prev) => {
+    if (prev === undefined) {
+      filters.orderNo = ''
+      filters.afterSaleNo = ''
+      status.value = initialStatus
+      void search()
+      return
+    }
+    void reset()
+  }, { immediate: true })
   onScopeDispose(invalidate)
   return {
     accessible, filters, status, pageNo, pageSize, rows, total, pending, countFailed, loading, error,

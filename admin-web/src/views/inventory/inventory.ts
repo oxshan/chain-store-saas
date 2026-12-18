@@ -27,6 +27,28 @@ export function isPositiveId(value: string): boolean {
   return /^[1-9]\d*$/.test(value.trim())
 }
 
+function firstQueryValue(raw: unknown): string {
+  const value = Array.isArray(raw) ? raw[0] : raw
+  return typeof value === 'string' ? value.trim() : ''
+}
+
+/** 从路由 query 初始化库存列表筛选（如从概况首页「库存预警」跳转携带 lowStockOnly=true）。 */
+export function resolveStockFiltersFromQuery(
+  query: Record<string, unknown>,
+  fallbackLocationId: string,
+  allowedStoreIds: string[],
+): { locationId: string; skuId: string; lowStockOnly: boolean } {
+  const rawLocationId = firstQueryValue(query.locationId)
+  const locationId =
+    rawLocationId && (allowedStoreIds.length === 0 || allowedStoreIds.includes(rawLocationId))
+      ? rawLocationId
+      : fallbackLocationId
+  const skuId = firstQueryValue(query.skuId)
+  const rawLowStock = firstQueryValue(query.lowStockOnly)
+  const lowStockOnly = rawLowStock === 'true' || rawLowStock === '1'
+  return { locationId, skuId, lowStockOnly }
+}
+
 export interface AdjustFormModel {
   locationId: string
   skuId: string

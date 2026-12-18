@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   formatChangeQty,
   isPositiveId,
+  resolveStockFiltersFromQuery,
   STOCK_BIZ_TYPE_LABEL,
   validateAdjustForm,
   validateBatchInitRows,
@@ -62,5 +63,25 @@ describe('inventory helpers', () => {
     expect(validateWarnThreshold('101', '201', 0)).toBeNull()
     expect(validateWarnThreshold('101', '201', -1)).toContain('不小于 0')
     expect(STOCK_BIZ_TYPE_LABEL.ORDER_DEDUCT).toBe('下单扣减')
+  })
+
+  it('resolves stock filters from route query with store scope guard', () => {
+    expect(resolveStockFiltersFromQuery({ lowStockOnly: 'true', locationId: '102' }, '', ['101', '102'])).toEqual({
+      locationId: '102',
+      skuId: '',
+      lowStockOnly: true,
+    })
+
+    expect(resolveStockFiltersFromQuery({ lowStockOnly: '1', locationId: '999', skuId: '301' }, '101', ['101'])).toEqual({
+      locationId: '101',
+      skuId: '301',
+      lowStockOnly: true,
+    })
+
+    expect(resolveStockFiltersFromQuery({}, '', ['101'])).toEqual({
+      locationId: '',
+      skuId: '',
+      lowStockOnly: false,
+    })
   })
 })

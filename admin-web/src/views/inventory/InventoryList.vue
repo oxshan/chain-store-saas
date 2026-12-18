@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ElMessage } from 'element-plus'
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, inject, onMounted, reactive, ref, watch } from 'vue'
+import { routeLocationKey } from 'vue-router'
 import { ApiError, type ValidationErrors } from '@/api'
 import { inventoryApi } from '@/api/inventory'
 import { useMerchantContextStore } from '@/stores/useMerchantContextStore'
@@ -9,6 +10,7 @@ import { formatDateTime } from '@/utils/format'
 import {
   formatChangeQty,
   isPositiveId,
+  resolveStockFiltersFromQuery,
   STOCK_BIZ_TYPE_LABEL,
   STOCK_BIZ_TYPE_TAG,
   validateAdjustForm,
@@ -19,6 +21,7 @@ import {
 } from './inventory'
 
 // 库存管理与流水（原型 07-库存管理与流水、15-店长视角；店员只读，店长仅限本店）
+const route = inject(routeLocationKey, null)
 const merchantStore = useMerchantContextStore()
 
 const canEdit = computed(() => merchantStore.can('inventory:edit'))
@@ -335,6 +338,19 @@ async function submitBatchInit() {
   }
 }
 
+function applyRouteQuery() {
+  const fallbackLocationId = merchantStore.currentStoreId ?? (allLocations.value ? '' : defaultLocationId())
+  const initial = resolveStockFiltersFromQuery(
+    (route?.query ?? {}) as Record<string, unknown>,
+    fallbackLocationId,
+    stores.value.map((s) => s.id),
+  )
+  stockFilters.locationId = initial.locationId
+  stockFilters.skuId = initial.skuId
+  stockFilters.lowStockOnly = initial.lowStockOnly
+  ledgerFilters.locationId = initial.locationId
+}
+
 // 与顶部门店切换保持同步
 watch(
   () => merchantStore.currentStoreId,
@@ -348,9 +364,17 @@ watch(
   },
 )
 
+watch(
+  () => route?.fullPath,
+  () => {
+    applyRouteQuery()
+    stockPage.pageNo = 1
+    void loadStocks()
+  },
+)
+
 onMounted(() => {
-  stockFilters.locationId = merchantStore.currentStoreId ?? (allLocations.value ? '' : defaultLocationId())
-  ledgerFilters.locationId = merchantStore.currentStoreId ?? (allLocations.value ? '' : defaultLocationId())
+  applyRouteQuery()
   void loadStocks()
   void loadLedgers()
 })

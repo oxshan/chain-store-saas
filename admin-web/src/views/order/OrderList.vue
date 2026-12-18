@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, inject, onMounted, reactive, ref, watch } from 'vue'
+import { routeLocationKey, useRouter } from 'vue-router'
 import { orderApi } from '@/api/order'
 import { useMerchantContextStore } from '@/stores/useMerchantContextStore'
 import type { LogisticsCompany, MerchantOrderListItem } from '@/types/order'
@@ -18,11 +18,13 @@ import {
   orderShipSummary,
   orderStatusLabel,
   orderStatusTagType,
+  resolveOrderListInitialState,
   summarizeOrderItems,
   validateBuyerPhoneFilter,
   type OrderListTabKey,
 } from './order'
 
+const route = inject(routeLocationKey, null)
 const router = useRouter()
 const contextStore = useMerchantContextStore()
 
@@ -136,15 +138,37 @@ function onShipped() {
   void loadOrders()
 }
 
+function applyRouteQuery() {
+  const initial = resolveOrderListInitialState(
+    (route?.query ?? {}) as Record<string, unknown>,
+    stores.value.map((s) => s.id),
+  )
+  activeTab.value = initial.tab
+  Object.assign(filters, initial.filters)
+}
+
 watch(
   () => contextStore.currentStoreId,
+  (nextStoreId) => {
+    if (filters.locationId && filters.locationId !== (nextStoreId ?? '')) {
+      filters.locationId = ''
+    }
+    page.pageNo = 1
+    void loadOrders()
+  },
+)
+
+watch(
+  () => route?.fullPath,
   () => {
+    applyRouteQuery()
     page.pageNo = 1
     void loadOrders()
   },
 )
 
 onMounted(() => {
+  applyRouteQuery()
   void loadOrders()
 })
 </script>

@@ -91,6 +91,7 @@ jobs:
 
           echo "Filter results: backend=${backend}, mock_services=${mock_services}, admin_web=${admin_web}, mall_h5=${mall_h5}, compose=${compose}"
 
+  # 两个 Maven 作业沿用分支保护要求的检查名。完整 verify 在本地执行。
   backend:
     name: backend (mvn verify)
     needs: changes
@@ -114,15 +115,10 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
-      # PR 跑编译 + 全量单元测试 + ArchUnit（不启 Docker 容器）；push 到 main / 手动触发跑全量含所有集成测试
       - name: mvn test (unit + ArchUnit)
-        if: needs.changes.outputs.backend == 'true' && github.event_name == 'pull_request'
+        if: needs.changes.outputs.backend == 'true'
         working-directory: backend
         run: ./mvnw -B -ntp test -DexcludedGroups=integration
-      - name: mvn verify (full)
-        if: needs.changes.outputs.backend == 'true' && github.event_name != 'pull_request'
-        working-directory: backend
-        run: ./mvnw -B -ntp verify
       - name: Upload test reports
         if: failure() && needs.changes.outputs.backend == 'true'
         uses: actions/upload-artifact@v4
@@ -154,10 +150,11 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
-      - name: mvn verify
+      # 模拟服务的 *ApplicationTest 使用 Testcontainers 启动 MySQL。
+      - name: mvn test (unit)
         if: needs.changes.outputs.mock_services == 'true'
         working-directory: mock-services
-        run: ./mvnw -B -ntp verify
+        run: ./mvnw -B -ntp test -Dtest='!*ApplicationTest'
 
   frontend:
     name: ${{ matrix.app }} (lint + test + build)

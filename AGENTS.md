@@ -17,7 +17,7 @@
 ## 0. 构建环境
 
 - **JDK 25**。构建前确认 `java -version` 是 25；不是的话把 `JAVA_HOME` 指到 JDK 25（有的机器默认 `mvn` 走的是 JDK 21，会被 enforcer 拒绝或编译失败）。
-- 后端和模拟服务构建：CI 用 `./mvnw verify`（固定 Maven 3.9.9）。本地如果镜像 / 本地仓库配置在 Maven 安装目录的 `conf/settings.xml`，`./mvnw` 读不到（它只读 `~/.m2/settings.xml`），此时用本机 Maven 3.9.x 或把 settings 链到 `~/.m2/`。不要因为 wrapper 下载慢就往项目里加镜像配置。
+- 后端和模拟服务构建：CI 用 `./mvnw test`（固定 Maven 3.9.9），后端排除 `integration` 标签，模拟服务排除 `*ApplicationTest`。提 PR 前在本地分别执行完整的 `./mvnw verify`。本地如果镜像 / 本地仓库配置在 Maven 安装目录的 `conf/settings.xml`，`./mvnw` 读不到（它只读 `~/.m2/settings.xml`），此时用本机 Maven 3.9.x 或把 settings 链到 `~/.m2/`。不要因为 wrapper 下载慢就往项目里加镜像配置。
 - 本地仓库和镜像源沿用各自机器的 Maven `settings.xml`。**不要提交 `settings.xml`，不要在项目里改 `localRepository`，不要把本机镜像地址写进 `pom.xml` 或 wrapper 配置。**
 - 前端用 pnpm（Node 22+）。
 

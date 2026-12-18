@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 商户后台概况首页聚合查询（ord_order / ord_after_sale）。merchant_id 条件由多租户插件自动注入，这里不写。 -->
+<mapper namespace="com.chainstore.order.mapper.MerchantDashboardMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.order.model.Order" autoMapping="true">
+        <id column="id" property="id"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        ord.id, ord.merchant_id, ord.order_no, ord.level, ord.parent_order_id, ord.pay_order_id,
+        ord.customer_id, ord.member_id, ord.location_id, ord.pickup_location_id, ord.fulfillment_type,
+        ord.pay_amount, ord.status, ord.status_ex, ord.pickup_date, ord.pickup_slot_start, ord.pickup_slot_end,
+        ord.pay_time, ord.created_at, ord.updated_at
+    </sql>
+
+    <sql id="ShopLocationScopeFilter">
+        <if test="query.requestedLocationId != null">
+            AND (ord.location_id = #{query.requestedLocationId} OR ord.pickup_location_id = #{query.requestedLocationId})
+        </if>
+        <if test="query.scopeLocationIds != null and !query.scopeLocationIds.isEmpty()">
+            AND ord.location_id IN
+            <foreach collection="query.scopeLocationIds" item="locId" open="(" separator="," close=")">#{locId}</foreach>
+            AND (ord.pickup_location_id IS NULL OR ord.pickup_location_id IN
+            <foreach collection="query.scopeLocationIds" item="locId" open="(" separator="," close=")">#{locId}</foreach>)
+        </if>
+    </sql>
+
+    <sql id="TodayPaidShopFilter">
+        WHERE ord.level = 'SHOP'
+          AND ord.status IN ('PAID', 'SHIPPED', 'RECEIVED', 'COMPLETED', 'CLOSED')
+          AND ord.pay_time &gt;= #{query.startInclusive}
+          AND ord.pay_time &lt; #{query.endExclusive}
+          <include refid="ShopLocationScopeFilter"/>
+    </sql>
+
+    <select id="selectShopPendingCounts" resultType="com.chainstore.order.bo.MerchantDashboardPendingCountsBO">
+        SELECT
+            COALESCE(SUM(CASE WHEN ord.fulfillment_type = 'EXPRESS' THEN 1 ELSE 0 END), 0) AS pending_shipment_count,
+            COALESCE(SUM(CASE WHEN ord.fulfillment_type = 'PICKUP' THEN 1 ELSE 0 END), 0) AS pending_pickup_count,
+            COALESCE(SUM(CASE WHEN ord.fulfillment_type = 'PICKUP'
+                               AND ord.pickup_date IS NOT NULL
+                               AND ord.pickup_slot_end IS NOT NULL
+                               AND (ord.pickup_date &lt; #{query.nowDate}
+                                    OR (ord.pickup_date = #{query.nowDate} AND ord.pickup_slot_end &lt; #{query.nowTime}))
+                              THEN 1 ELSE 0 END), 0) AS overdue_pickup_count
+        FROM ord_order ord
+        WHERE ord.level = 'SHOP'
+          AND ord.status = 'PAID'
+          <include refid="ShopLocationScopeFilter"/>
+    </select>
+
+    <select id="countPendingReviewAfterSales" resultType="long">
+        SELECT COUNT(*)
+        FROM ord_after_sale sale
+        JOIN ord_order shop ON shop.id = sale.shop_order_id AND shop.location_id = sale.location_id
+        WHERE shop.level = 'SHOP'
+          AND sale.status = 'PENDING_REVIEW'
+        <if test="locationIds != null and !locationIds.isEmpty()">
+          AND sale.location_id IN
+          <foreach collection="locationIds" item="locId" open="(" separator="," close=")">#{locId}</foreach>
+        </if>
+    </select>
+
+    <select id="selectShopTodayPaidSummary" resultType="com.chainstore.order.bo.MerchantDashboardTodaySummaryBO">
+        SELECT
+            COUNT(*) AS order_count,
+            COALESCE(SUM(ord.pay_amount), 0) AS paid_amount
+        FROM ord_order ord
+        <include refid="TodayPaidShopFilter"/>
+    </select>
+
+    <select id="selectShopTodayStoreOrders" resultType="com.chainstore.order.bo.MerchantDashboardStoreOrderStatBO">
+        SELECT
+            COALESCE(ord.pickup_location_id, ord.location_id) AS location_id,
+            COUNT(*) AS order_count,
+            COALESCE(SUM(ord.pay_amount), 0) AS paid_amount
+        FROM ord_order ord
+        <include refid="TodayPaidShopFilter"/>
+        GROUP BY COALESCE(ord.pickup_location_id, ord.location_id)
+    </select>
+</mapper>

@@ -26,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
@@ -39,6 +40,8 @@ import org.springframework.test.context.TestPropertySource;
 @TestPropertySource(properties = {"chainstore.payment.provider=wechat",
         "chainstore.payment.wechat.base-url=${WECHATPAY_E2E_BASE_URL}",
         "chainstore.payment.wechat.mock-sub-merchant=true"})
+// 随机回调地址只在本类有效，结束后释放专用上下文及连接池。
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @Timeout(120)
 class AfterSaleRefundFlowMockE2ETest extends AfterSaleRefundFlowSupport {
 

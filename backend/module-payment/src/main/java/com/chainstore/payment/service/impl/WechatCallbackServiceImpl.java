@@ -1,9 +1,12 @@
 package com.chainstore.payment.service.impl;
 
 import com.chainstore.common.error.BizException;
+import com.chainstore.common.tenant.MerchantContext;
+import com.chainstore.order.api.AfterSaleRefundSuccessHandler;
 import com.chainstore.payment.api.ChannelNotification;
 import com.chainstore.payment.api.ChannelOrder;
 import com.chainstore.payment.api.ChannelRefund;
+import com.chainstore.payment.api.ChannelRefundStatus;
 import com.chainstore.payment.api.NotificationRequest;
 import com.chainstore.payment.api.PaymentChannel;
 import com.chainstore.payment.api.PaymentErrorCode;
@@ -11,6 +14,8 @@ import com.chainstore.payment.bo.CallbackOutcomeBO;
 import com.chainstore.payment.bo.SettlementOutcomeBO;
 import com.chainstore.payment.enums.NotifyType;
 import com.chainstore.payment.enums.PaymentChannelType;
+import com.chainstore.payment.enums.RefundStatus;
+import com.chainstore.payment.enums.RefundType;
 import com.chainstore.payment.internal.wechat.WechatPayProperties;
 import com.chainstore.payment.mapper.PayPaymentMapper;
 import com.chainstore.payment.mapper.PayRefundMapper;
@@ -35,6 +40,7 @@ public class WechatCallbackServiceImpl implements WechatCallbackService {
     private final PayRefundMapper refunds;
     private final PaymentSettlementService settlementService;
     private final PaymentNotifyLogService notifyLogService;
+    private final ObjectProvider<AfterSaleRefundSuccessHandler> afterSaleRefundSuccessHandlerProvider;
 
     @Override
     public CallbackOutcomeBO handleNotification(NotificationRequest request) {
@@ -121,7 +127,32 @@ public class WechatCallbackServiceImpl implements WechatCallbackService {
         if (lookup == null) {
             return SettlementOutcomeBO.failed("退款单不存在");
         }
-        return settlementService.settleRefundNotification(lookup.getMerchantId(), refund);
+        long merchantId = lookup.getMerchantId();
+        SettlementOutcomeBO outcome = settlementService.settleRefundNotification(merchantId, refund);
+        if (outcome.getErrorMsg() != null) {
+            return outcome;
+        }
+        if (refund.status() == ChannelRefundStatus.SUCCESS && notifyAfterSaleSuccess(merchantId, refund.refundNo())
+                && "DUPLICATE_IGNORED".equals(outcome.getProcessResult())) {
+            return SettlementOutcomeBO.of("PROCESSED");
+        }
+        return outcome;
+    }
+
+    private boolean notifyAfterSaleSuccess(long merchantId, String refundNo) {
+        AfterSaleRefundSuccessHandler handler = afterSaleRefundSuccessHandlerProvider.getIfAvailable();
+        if (handler == null) {
+            return false;
+        }
+        return MerchantContext.callAs(merchantId, () -> {
+            PayRefund latest = refunds.selectByRefundNo(refundNo);
+            if (latest == null || latest.getRefundType() != RefundType.AFTER_SALE
+                    || latest.getStatus() != RefundStatus.SUCCESS || latest.getAfterSaleId() == null) {
+                return false;
+            }
+            return handler.onRefundSucceeded(
+                    latest.getPayOrderId(), latest.getAfterSaleId(), latest.getRefundNo(), latest.getAmount());
+        });
     }
 
     private static String resolveBizNo(ChannelNotification notification) {

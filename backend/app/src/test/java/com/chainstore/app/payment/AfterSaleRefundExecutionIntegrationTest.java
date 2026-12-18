@@ -12,6 +12,7 @@ import com.chainstore.app.support.IntegrationTest;
 import com.chainstore.common.error.BizException;
 import com.chainstore.common.id.SnowflakeIdGenerator;
 import com.chainstore.common.tenant.MerchantContext;
+import com.chainstore.order.api.AfterSaleRefundSuccessHandler;
 import com.chainstore.payment.api.ChannelRefund;
 import com.chainstore.payment.api.ChannelRefundStatus;
 import com.chainstore.payment.api.PayScene;
@@ -35,6 +36,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.IllegalTransactionStateException;
@@ -44,9 +46,11 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @TestPropertySource(properties = {"chainstore.payment.wechat.base-url=http://localhost:8091",
         "chainstore.payment.wechat.mock-sub-merchant=true"})
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class AfterSaleRefundExecutionIntegrationTest extends IntegrationTest {
 
     @MockitoBean PaymentChannel channel;
+    @MockitoBean AfterSaleRefundSuccessHandler refundSuccessHandler;
     @Autowired SnowflakeIdGenerator ids;
     @Autowired PayPaymentMapper payments;
     @Autowired PayRefundMapper refunds;

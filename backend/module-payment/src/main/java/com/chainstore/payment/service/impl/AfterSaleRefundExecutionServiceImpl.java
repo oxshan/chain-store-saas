@@ -2,6 +2,7 @@ package com.chainstore.payment.service.impl;
 
 import com.chainstore.common.error.BizException;
 import com.chainstore.common.tenant.MerchantContext;
+import com.chainstore.order.api.AfterSaleRefundSuccessHandler;
 import com.chainstore.payment.api.ChannelRefund;
 import com.chainstore.payment.api.ChannelRefundStatus;
 import com.chainstore.payment.api.PaymentChannel;
@@ -38,6 +39,7 @@ public class AfterSaleRefundExecutionServiceImpl implements AfterSaleRefundExecu
     private final PayPaymentMapper payments;
     private final PaymentSettlementService settlement;
     private final ObjectProvider<PaymentChannel> channels;
+    private final ObjectProvider<AfterSaleRefundSuccessHandler> afterSaleRefundSuccessHandlers;
     private final WechatPayProperties properties;
     private final Clock clock;
 
@@ -72,6 +74,9 @@ public class AfterSaleRefundExecutionServiceImpl implements AfterSaleRefundExecu
             throw new BizException(PaymentErrorCode.PAYMENT_NOT_FOUND);
         }
         if (refund.getStatus() != RefundStatus.PROCESSING) {
+            if (refund.getStatus() == RefundStatus.SUCCESS) {
+                notifyAfterSaleSuccess(refund);
+            }
             return refund.getStatus();
         }
         if (payment.getPaidAmount() == null || payment.getPaidAmount() > payment.getAmount()
@@ -95,7 +100,11 @@ public class AfterSaleRefundExecutionServiceImpl implements AfterSaleRefundExecu
                 throw failure;
             }
             if (!submit || refund.getChannelRefundNo() != null || !claim(refund)) {
-                return refunds.selectById(refund.getId()).getStatus();
+                PayRefund latest = refunds.selectById(refund.getId());
+                if (latest.getStatus() == RefundStatus.SUCCESS) {
+                    notifyAfterSaleSuccess(latest);
+                }
+                return latest.getStatus();
             }
             result = send(channel, payment, refund);
         }
@@ -111,7 +120,21 @@ public class AfterSaleRefundExecutionServiceImpl implements AfterSaleRefundExecu
         } else if (refund.getChannelRefundNo() == null) {
             refunds.updateChannelRefundAccepted(refund.getId(), result.channelRefundNo(), LocalDateTime.now(clock));
         }
-        return refunds.selectById(refund.getId()).getStatus();
+        PayRefund latest = refunds.selectById(refund.getId());
+        if (latest.getStatus() == RefundStatus.SUCCESS) {
+            notifyAfterSaleSuccess(latest);
+        }
+        return latest.getStatus();
+    }
+
+    private void notifyAfterSaleSuccess(PayRefund refund) {
+        AfterSaleRefundSuccessHandler handler = afterSaleRefundSuccessHandlers.getIfAvailable();
+        if (handler == null || refund == null || refund.getRefundType() != RefundType.AFTER_SALE
+                || refund.getStatus() != RefundStatus.SUCCESS || refund.getAfterSaleId() == null) {
+            return;
+        }
+        handler.onRefundSucceeded(
+                refund.getPayOrderId(), refund.getAfterSaleId(), refund.getRefundNo(), refund.getAmount());
     }
 
     private boolean claim(PayRefund refund) {

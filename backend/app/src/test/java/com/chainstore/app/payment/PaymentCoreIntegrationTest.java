@@ -15,14 +15,19 @@ import com.chainstore.common.id.OrderNoGenerator;
 import com.chainstore.common.id.SnowflakeIdGenerator;
 import com.chainstore.common.security.LoginUser;
 import com.chainstore.marketing.api.MemberCouponApi;
+import com.chainstore.member.api.MemberApi;
+import com.chainstore.member.api.PointsApi;
 import com.chainstore.order.api.OrderLifecycleApi;
 import com.chainstore.order.api.OrderPayApi;
 import com.chainstore.order.api.dto.OrderStatus;
+import com.chainstore.order.bo.AfterSaleSelectionBO;
+import com.chainstore.order.enums.AfterSaleType;
 import com.chainstore.order.enums.OrderLevel;
 import com.chainstore.order.mapper.ItemSnapshotMapper;
 import com.chainstore.order.mapper.OrderMapper;
 import com.chainstore.order.model.ItemSnapshot;
 import com.chainstore.order.model.Order;
+import com.chainstore.order.service.AfterSaleApplyService;
 import com.chainstore.payment.api.ChannelNotification;
 import com.chainstore.payment.api.ChannelOrder;
 import com.chainstore.payment.api.ChannelRefund;
@@ -192,6 +197,10 @@ class PaymentCoreIntegrationTest extends IntegrationTest {
     @Autowired OrderPayApi orderPayApi;
     @Autowired OrderLifecycleApi orderLifecycleApi;
     @Autowired MemberCouponApi memberCouponApi;
+    @Autowired MemberApi memberApi;
+    @Autowired PointsApi pointsApi;
+    @Autowired AfterSaleApplyService afterSaleApplyService;
+    @Autowired org.springframework.transaction.PlatformTransactionManager transactionManager;
     @Autowired SnowflakeIdGenerator ids;
     @Autowired OrderNoGenerator orderNoGenerator;
     @Autowired TransactionTemplate transactions;
@@ -232,8 +241,14 @@ class PaymentCoreIntegrationTest extends IntegrationTest {
             jdbc.sql("DELETE FROM sys_audit_log WHERE merchant_id = ?").param(m).update();
             jdbc.sql("DELETE FROM sys_mq_outbox WHERE merchant_id = ?").param(m).update();
             jdbc.sql("DELETE FROM ord_order_operate_log WHERE merchant_id = ?").param(m).update();
+            jdbc.sql("DELETE FROM ord_after_sale_item WHERE merchant_id = ?").param(m).update();
+            jdbc.sql("DELETE FROM ord_after_sale WHERE merchant_id = ?").param(m).update();
             jdbc.sql("DELETE FROM ord_order WHERE merchant_id = ? AND level IN ('ITEM', 'SHOP', 'PAY')").param(m).update();
             jdbc.sql("DELETE FROM ord_item_snapshot WHERE merchant_id = ?").param(m).update();
+            jdbc.sql("DELETE FROM inv_stock_ledger WHERE merchant_id = ?").param(m).update();
+            jdbc.sql("DELETE FROM inv_sku_stock WHERE merchant_id = ?").param(m).update();
+            jdbc.sql("DELETE FROM mbr_points_ledger WHERE merchant_id = ?").param(m).update();
+            jdbc.sql("DELETE FROM mbr_member WHERE merchant_id = ?").param(m).update();
             jdbc.sql("DELETE FROM mkt_member_coupon WHERE merchant_id = ?").param(m).update();
             jdbc.sql("DELETE FROM store_location WHERE merchant_id = ?").param(m).update();
             jdbc.sql("DELETE FROM plat_merchant WHERE id = ?").param(m).update();
@@ -331,7 +346,8 @@ class PaymentCoreIntegrationTest extends IntegrationTest {
 
     @Test
     void refundCallbackAuditsMismatchThenSettlesOnlyTheRegisteredAmount() throws Exception {
-        Order order = seedOrderTree(merchant, customer, 2500L, false, false);
+        long realMember = callAs(merchant, () -> memberApi.ensureMember(customer));
+        Order order = seedPartialRefundOrderTree(merchant, customer, realMember, 300L, 2200L);
         String payNo = createPaymentViaHttp(order.getId());
         String sub = "MOCK-" + shop;
         String trade = "WX_" + payNo;
@@ -340,7 +356,17 @@ class PaymentCoreIntegrationTest extends IntegrationTest {
         mvc.perform(get("/api/mall/v1/{shopCode}/orders/{payOrderId}/payment-status", shop, order.getId())
                         .param("sync", "true").header("Authorization", customerToken))
                 .andExpect(jsonPath("$.data.orderStatus").value("PAID"));
-        String number = callAs(merchant, () -> registration.register(order.getId(), ids.nextId(), 300L));
+        runAs(merchant, () -> pointsApi.earn(realMember, 2500L, order.getOrderNo()));
+        Order shopOrder = callAs(merchant, () -> orderMapper.selectShopOrdersByPayId(order.getId()).getFirst());
+        Order refundItem = callAs(merchant, () -> orderMapper.selectItemsByShopId(shopOrder.getId(), storeId).stream()
+                .filter(i -> Long.valueOf(300L).equals(i.getPayAmount())).findFirst().orElseThrow());
+        var rcTx = new TransactionTemplate(transactionManager);
+        rcTx.setIsolationLevel(org.springframework.transaction.TransactionDefinition.ISOLATION_READ_COMMITTED);
+        String number = callAs(merchant, () -> rcTx.execute(tx -> {
+            var sale = afterSaleApplyService.apply(shopOrder.getId(), customer, AfterSaleType.REFUND_ONLY,
+                    List.of(new AfterSaleSelectionBO(refundItem.getId(), 1)), "部分退款", null);
+            return registration.register(order.getId(), sale.getAfterSaleId(), 300L);
+        }));
         refundCallback(new ChannelRefund(sub, payNo, number, "WX_" + number, trade,
                 ChannelRefundStatus.CLOSED, 301, 2500, null), "FAILED");
         refundCallback(new ChannelRefund("1900009999", payNo, number, "WX_" + number, trade,
@@ -362,6 +388,97 @@ class PaymentCoreIntegrationTest extends IntegrationTest {
             assertThat(paymentMapper.selectByPayNo(payNo).getRefundedAmount()).isEqualTo(300L);
         });
         assertThat(stubChannel.refundCommands).isEmpty();
+    }
+
+    private Order seedPartialRefundOrderTree(long merchantId, long customerId, long memberId,
+                                             long firstAmount, long secondAmount) {
+        long total = firstAmount + secondAmount;
+        LocalDateTime now = LocalDateTime.now(clock).withNano(0);
+        LocalDateTime expiry = now.plusMinutes(30);
+        return callAs(merchantId, () -> transactions.execute(status -> {
+            Order pay = new Order();
+            pay.setId(ids.nextId());
+            pay.setOrderNo(orderNoGenerator.next());
+            pay.setCreatedAt(now);
+            pay.setLevel(OrderLevel.PAY);
+            pay.setCustomerId(customerId);
+            pay.setMemberId(memberId);
+            pay.setQuantity(2);
+            pay.setGoodsAmount(total);
+            pay.setPromotionAmount(0L);
+            pay.setPointsUsed(0);
+            pay.setPointsAmount(0L);
+            pay.setFreightAmount(0L);
+            pay.setPayAmount(total);
+            pay.setStatus(OrderStatus.CREATED);
+            pay.setExpiredAt(expiry);
+            pay.setVersion(0);
+            assertThat(orderMapper.insertPayOrder(pay)).isOne();
+
+            Order shopOrder = new Order();
+            shopOrder.setId(ids.nextId());
+            shopOrder.setOrderNo(orderNoGenerator.next());
+            shopOrder.setCreatedAt(now);
+            shopOrder.setLevel(OrderLevel.SHOP);
+            shopOrder.setParentOrderId(pay.getId());
+            shopOrder.setPayOrderId(pay.getId());
+            shopOrder.setLocationId(storeId);
+            shopOrder.setFulfillmentType("EXPRESS");
+            shopOrder.setCustomerId(customerId);
+            shopOrder.setMemberId(memberId);
+            shopOrder.setQuantity(2);
+            shopOrder.setGoodsAmount(total);
+            shopOrder.setPromotionAmount(0L);
+            shopOrder.setPointsUsed(0);
+            shopOrder.setPointsAmount(0L);
+            shopOrder.setFreightAmount(0L);
+            shopOrder.setPayAmount(total);
+            shopOrder.setStatus(OrderStatus.CREATED);
+            shopOrder.setExpiredAt(expiry);
+            shopOrder.setVersion(0);
+            assertThat(orderMapper.insertShopOrder(shopOrder)).isOne();
+
+            for (long itemAmount : List.of(firstAmount, secondAmount)) {
+                long skuId = ids.nextId();
+                ItemSnapshot snapshot = ItemSnapshot.builder()
+                        .md5(UUID.randomUUID().toString().replace("-", ""))
+                        .title("测试商品").imageKey("item.png").specText("标准").specJson("{}").optionsJson("[]")
+                        .price(itemAmount).originalPrice(itemAmount).sevenDayReturn(true)
+                        .presaleLeadMinutes(0).detail("{}").build();
+                assertThat(snapshotMapper.insert(snapshot)).isOne();
+                Order itemOrder = new Order();
+                itemOrder.setId(ids.nextId());
+                itemOrder.setOrderNo(orderNoGenerator.next());
+                itemOrder.setCreatedAt(now);
+                itemOrder.setLevel(OrderLevel.ITEM);
+                itemOrder.setParentOrderId(shopOrder.getId());
+                itemOrder.setPayOrderId(pay.getId());
+                itemOrder.setLocationId(storeId);
+                itemOrder.setFulfillmentType("EXPRESS");
+                itemOrder.setProductId(skuId + 1);
+                itemOrder.setSkuId(skuId);
+                itemOrder.setHqProductId(skuId + 1);
+                itemOrder.setHqSkuId(skuId);
+                itemOrder.setSnapshotId(snapshot.getId());
+                itemOrder.setCustomerId(customerId);
+                itemOrder.setMemberId(memberId);
+                itemOrder.setQuantity(1);
+                itemOrder.setGoodsAmount(itemAmount);
+                itemOrder.setPromotionAmount(0L);
+                itemOrder.setPointsUsed(0);
+                itemOrder.setPointsAmount(0L);
+                itemOrder.setFreightAmount(0L);
+                itemOrder.setPayAmount(itemAmount);
+                itemOrder.setStatus(OrderStatus.CREATED);
+                itemOrder.setVersion(0);
+                assertThat(orderMapper.insertItemOrder(itemOrder)).isOne();
+                jdbc.sql("""
+                        INSERT INTO inv_sku_stock (id, merchant_id, location_id, sku_id, available, created_at, updated_at)
+                        VALUES (?, ?, ?, ?, 10, NOW(3), NOW(3))
+                        """).params(ids.nextId(), merchantId, storeId, skuId).update();
+            }
+            return pay;
+        }));
     }
 
     private void refundCallback(ChannelRefund refund, String result) throws Exception {

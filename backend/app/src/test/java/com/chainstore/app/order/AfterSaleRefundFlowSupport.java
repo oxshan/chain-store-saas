@@ -9,6 +9,8 @@ import com.chainstore.app.support.IntegrationTest;
 import com.chainstore.common.id.OrderNoGenerator;
 import com.chainstore.common.id.SnowflakeIdGenerator;
 import com.chainstore.common.tenant.MerchantContext;
+import com.chainstore.member.api.MemberApi;
+import com.chainstore.member.api.PointsApi;
 import com.chainstore.order.bo.AfterSaleSelectionBO;
 import com.chainstore.order.enums.AfterSaleType;
 import com.chainstore.order.service.AfterSaleApplyService;
@@ -45,12 +47,18 @@ abstract class AfterSaleRefundFlowSupport extends IntegrationTest {
     @Autowired AfterSaleRefundExecutionService execution;
     @Autowired AfterSaleRefundSuccessService success;
     @Autowired RefundQuotaApi quotas;
+    @Autowired MemberApi members;
+    @Autowired PointsApi points;
 
     long merchant;
+    long member;
     long pay;
     long shop;
     long firstItem;
     long secondItem;
+    long firstSku;
+    long secondSku;
+    String payOrderNo;
     String payNo;
     String sub;
 
@@ -59,27 +67,41 @@ abstract class AfterSaleRefundFlowSupport extends IntegrationTest {
     @BeforeEach
     void prepareOrders() {
         merchant = ids.nextId();
+        ensureMerchant(merchant);
+        member = MerchantContext.callAs(merchant, () -> members.ensureMember(71L));
         pay = ids.nextId();
         shop = ids.nextId();
         firstItem = ids.nextId();
         secondItem = ids.nextId();
+        firstSku = ids.nextId();
+        secondSku = ids.nextId();
+        payOrderNo = numbers.next();
         payNo = "%020d".formatted(ids.nextId());
         sub = "flow-" + merchant;
-        order(pay, "PAY", null, null, 2, 100);
-        order(shop, "SHOP", pay, pay, 2, 100);
-        order(firstItem, "ITEM", shop, pay, 1, 50);
-        order(secondItem, "ITEM", shop, pay, 1, 50);
+        order(pay, payOrderNo, "PAY", null, null, null, 2, 100, null);
+        order(shop, numbers.next(), "SHOP", pay, pay, null, 2, 100, "NONE");
+        order(firstItem, numbers.next(), "ITEM", shop, pay, firstSku, 1, 50, "NONE");
+        order(secondItem, numbers.next(), "ITEM", shop, pay, secondSku, 1, 50, "NONE");
+        for (long sku : List.of(firstSku, secondSku)) {
+            jdbc.sql("""
+                    INSERT INTO inv_sku_stock (id, merchant_id, location_id, sku_id, available, created_at, updated_at)
+                    VALUES (?, ?, 82, ?, 10, NOW(3), NOW(3))
+                    """).params(ids.nextId(), merchant, sku).update();
+        }
+        MerchantContext.runAs(merchant, () -> points.earn(member, 100L, payOrderNo));
     }
 
-    private void order(long id, String level, Long parent, Long payId, int quantity, long cash) {
+    private void order(long id, String orderNo, String level, Long parent, Long payId, Long skuId,
+                       int quantity, long cash, String reverseStatus) {
         jdbc.sql("""
                 INSERT INTO ord_order (id, merchant_id, order_no, level, parent_order_id, pay_order_id,
-                    customer_id, member_id, location_id, fulfillment_type, quantity, goods_amount,
+                    customer_id, member_id, location_id, sku_id, fulfillment_type, quantity, goods_amount,
                     promotion_amount, points_used, points_amount, freight_amount, pay_amount,
                     status, reverse_status, refunded_quantity, refunded_amount, visible, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, 71, 90, 82, 'EXPRESS', ?, ?, 0, 0, 0, 0, ?,
-                        'PAID', 'NONE', 0, 0, 1, NOW(3), NOW(3))
-                """).params(id, merchant, numbers.next(), level, parent, payId, quantity, cash, cash).update();
+                VALUES (?, ?, ?, ?, ?, ?, 71, ?, 82, ?, 'EXPRESS', ?, ?, 0, 0, 0, 0, ?,
+                        'PAID', ?, 0, 0, 1, NOW(3), NOW(3))
+                """).params(id, merchant, orderNo, level, parent, payId, member, skuId, quantity, cash, cash,
+                reverseStatus).update();
     }
 
     void paid(String tradeNo) {

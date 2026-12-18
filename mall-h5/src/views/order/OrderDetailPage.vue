@@ -15,6 +15,7 @@ import type {
   OrderShipmentDetail,
   ShipmentTraceSummary,
 } from '@/types/order'
+import { canApplyAfterSaleStatus } from '@/utils/afterSale'
 import { validOrderId } from '@/utils/order'
 import {
   copyText,
@@ -112,10 +113,14 @@ const fullShippingAddress = computed(() => {
     .join('')
 })
 
+const canApplyAfterSale = computed(() =>
+  Boolean(detail.value && canApplyAfterSaleStatus(detail.value.status)),
+)
+
 const showBottomBar = computed(() => {
   const d = detail.value
   if (!d) return false
-  return d.status === 'CREATED' || d.status === 'SHIPPED' || isTerminalOrderStatus(d.status)
+  return d.status === 'CREATED' || d.status === 'SHIPPED' || isTerminalOrderStatus(d.status) || canApplyAfterSale.value
 })
 
 function abortActive() {
@@ -182,6 +187,15 @@ function goPay() {
   void router.push({
     name: 'order-pay',
     params: { shopCode: props.shopCode, payOrderId: detail.value.payOrderId },
+  })
+}
+
+function goApplyAfterSale() {
+  if (!detail.value) return
+  void router.push({
+    name: 'after-sale-apply',
+    params: { shopCode: props.shopCode },
+    query: { shopOrderId: detail.value.shopOrderId },
   })
 }
 
@@ -770,13 +784,32 @@ onBeforeUnmount(() => {
           <van-button round :loading="actionBusy" @click="handleCancel">取消订单</van-button>
           <van-button round type="primary" @click="goPay">去支付</van-button>
         </template>
-        <template v-else-if="detail.status === 'SHIPPED'">
-          <van-button round type="primary" :loading="actionBusy" @click="handleConfirmReceive">
+        <template v-else>
+          <van-button
+            v-if="isTerminalOrderStatus(detail.status)"
+            round
+            :loading="actionBusy"
+            @click="handleDelete"
+          >
+            删除订单
+          </van-button>
+          <van-button
+            v-if="canApplyAfterSale"
+            round
+            data-testid="apply-after-sale-btn"
+            @click="goApplyAfterSale"
+          >
+            申请售后
+          </van-button>
+          <van-button
+            v-if="detail.status === 'SHIPPED'"
+            round
+            type="primary"
+            :loading="actionBusy"
+            @click="handleConfirmReceive"
+          >
             确认收货
           </van-button>
-        </template>
-        <template v-else-if="isTerminalOrderStatus(detail.status)">
-          <van-button round :loading="actionBusy" @click="handleDelete">删除订单</van-button>
         </template>
       </footer>
     </template>

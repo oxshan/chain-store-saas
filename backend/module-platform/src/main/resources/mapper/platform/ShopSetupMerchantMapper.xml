@@ -3,7 +3,7 @@
 <!-- plat_merchant 为平台级表（多租户忽略清单），所有读写均按当前商户上下文 ID 定位 -->
 <mapper namespace="com.chainstore.platform.mapper.ShopSetupMerchantMapper">
 
-    <resultMap id="BaseResultMap" type="com.chainstore.platform.internal.Merchant">
+    <resultMap id="BaseResultMap" type="com.chainstore.platform.model.Merchant">
         <id column="id" property="id"/>
         <result column="shop_code" property="shopCode"/>
         <result column="name" property="name"/>

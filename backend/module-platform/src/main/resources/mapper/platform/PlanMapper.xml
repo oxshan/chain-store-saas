@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 套餐（plat_plan，平台级表，多租户忽略清单）。 -->
+<mapper namespace="com.chainstore.platform.mapper.PlanMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.platform.model.Plan">
+        <id column="id" property="id"/>
+        <result column="name" property="name"/>
+        <result column="max_stores" property="maxStores"/>
+        <result column="max_products" property="maxProducts"/>
+        <result column="status" property="status"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+        <result column="deleted" property="deleted"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, name, max_stores, max_products, status, created_at, updated_at, created_by, updated_by, deleted
+    </sql>
+
+    <select id="selectPlanPage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM plat_plan
+        WHERE deleted = 0
+        <if test="status != null">
+            AND status = #{status}
+        </if>
+    </select>
+</mapper>

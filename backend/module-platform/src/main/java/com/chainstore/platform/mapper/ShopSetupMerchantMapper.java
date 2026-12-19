@@ -1,7 +1,7 @@
 package com.chainstore.platform.mapper;
 
 import com.chainstore.platform.api.InventoryMode;
-import com.chainstore.platform.internal.Merchant;
+import com.chainstore.platform.model.Merchant;
 import java.time.LocalDateTime;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;

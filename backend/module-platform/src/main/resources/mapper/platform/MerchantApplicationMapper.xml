@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 入驻申请（plat_merchant_application，平台级表，多租户忽略清单）。 -->
+<mapper namespace="com.chainstore.platform.mapper.MerchantApplicationMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.platform.model.MerchantApplication">
+        <id column="id" property="id"/>
+        <result column="company_name" property="companyName"/>
+        <result column="license_no" property="licenseNo"/>
+        <result column="license_file_key" property="licenseFileKey"/>
+        <result column="contact_name" property="contactName"/>
+        <result column="contact_phone" property="contactPhone"/>
+        <result column="shop_name" property="shopName"/>
+        <result column="business_mode" property="businessMode"/>
+        <result column="status" property="status"/>
+        <result column="reject_reason" property="rejectReason"/>
+        <result column="reviewed_by" property="reviewedBy"/>
+        <result column="reviewed_at" property="reviewedAt"/>
+        <result column="merchant_id" property="merchantId"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+        <result column="deleted" property="deleted"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, company_name, license_no, license_file_key, contact_name, contact_phone, shop_name,
+        business_mode, status, reject_reason, reviewed_by, reviewed_at, merchant_id,
+        created_at, updated_at, created_by, updated_by, deleted
+    </sql>
+
+    <select id="selectLatestByPhone" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM plat_merchant_application
+        WHERE contact_phone = #{contactPhone} AND deleted = 0
+        ORDER BY id DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectApplicationPage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM plat_merchant_application
+        WHERE deleted = 0
+        <if test="status != null">
+            AND status = #{status}
+        </if>
+        <if test="businessMode != null">
+            AND business_mode = #{businessMode}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND (company_name LIKE CONCAT('%', #{keyword}, '%')
+                 OR shop_name LIKE CONCAT('%', #{keyword}, '%')
+                 OR contact_phone LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+    </select>
+
+    <update id="resubmitRejected">
+        UPDATE plat_merchant_application
+        SET company_name = #{companyName},
+            license_no = #{licenseNo},
+            license_file_key = #{licenseFileKey},
+            contact_name = #{contactName},
+            shop_name = #{shopName},
+            business_mode = #{businessMode},
+            status = 'PENDING',
+            reject_reason = NULL,
+            reviewed_by = NULL,
+            reviewed_at = NULL,
+            updated_at = #{updatedAt}
+            <if test="updatedBy != null">, updated_by = #{updatedBy}</if>
+        WHERE id = #{id} AND status = 'REJECTED' AND deleted = 0
+    </update>
+
+    <update id="reviewPending">
+        UPDATE plat_merchant_application
+        SET status = #{status},
+            reject_reason = #{rejectReason},
+            reviewed_by = #{reviewedBy},
+            reviewed_at = #{reviewedAt},
+            updated_at = #{updatedAt}
+            <if test="updatedBy != null">, updated_by = #{updatedBy}</if>
+        WHERE id = #{id} AND status = 'PENDING' AND deleted = 0
+    </update>
+
+    <update id="updateMerchantId">
+        UPDATE plat_merchant_application
+        SET merchant_id = #{merchantId},
+            updated_at = #{updatedAt}
+            <if test="updatedBy != null">, updated_by = #{updatedBy}</if>
+        WHERE id = #{id} AND deleted = 0
+    </update>
+</mapper>

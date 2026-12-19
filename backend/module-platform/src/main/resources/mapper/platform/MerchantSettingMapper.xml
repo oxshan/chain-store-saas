@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <!-- 商户配置（plat_merchant_setting，平台级表，主键 = merchant_id）。 -->
-<mapper namespace="com.chainstore.platform.internal.MerchantSettingMapper">
+<mapper namespace="com.chainstore.platform.mapper.MerchantSettingMapper">
 
-    <resultMap id="BaseResultMap" type="com.chainstore.platform.internal.MerchantSetting">
+    <resultMap id="BaseResultMap" type="com.chainstore.platform.model.MerchantSetting">
         <id column="merchant_id" property="merchantId"/>
         <result column="unpaid_cancel_minutes" property="unpaidCancelMinutes"/>
         <result column="auto_confirm_days" property="autoConfirmDays"/>
@@ -26,7 +26,7 @@
     </sql>
 
     <!-- 并发补建默认配置：已有记录时不修改任何字段，同时持有 X 锁避免 S 锁升级死锁 -->
-    <insert id="insertDefaultIfAbsent" parameterType="com.chainstore.platform.internal.MerchantSetting">
+    <insert id="insertDefaultIfAbsent" parameterType="com.chainstore.platform.model.MerchantSetting">
         INSERT INTO plat_merchant_setting (
             merchant_id, unpaid_cancel_minutes, auto_confirm_days, points_earn_per_yuan, points_per_yuan,
             points_max_deduct_ratio, after_sale_days, pickup_overdue_days, signed_auto_confirm_days,

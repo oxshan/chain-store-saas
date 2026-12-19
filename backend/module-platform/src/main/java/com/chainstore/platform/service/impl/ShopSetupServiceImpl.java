@@ -17,7 +17,7 @@ import com.chainstore.platform.dto.ShopSetupInventoryModeReqDTO;
 import com.chainstore.platform.dto.ShopSetupLogoUploadReqDTO;
 import com.chainstore.platform.dto.ShopSetupLogoUploadRspDTO;
 import com.chainstore.platform.dto.ShopSetupProgressRspDTO;
-import com.chainstore.platform.internal.Merchant;
+import com.chainstore.platform.model.Merchant;
 import com.chainstore.platform.mapper.ShopSetupMerchantMapper;
 import com.chainstore.platform.service.ShopSetupService;
 import java.time.Clock;

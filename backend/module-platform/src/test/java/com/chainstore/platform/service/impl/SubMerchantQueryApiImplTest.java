@@ -7,7 +7,7 @@ import static org.mockito.Mockito.when;
 
 import com.chainstore.common.error.BizException;
 import com.chainstore.platform.api.PlatformErrorCode;
-import com.chainstore.platform.internal.Merchant;
+import com.chainstore.platform.model.Merchant;
 import com.chainstore.platform.mapper.SubMerchantMapper;
 import org.junit.jupiter.api.Test;
 

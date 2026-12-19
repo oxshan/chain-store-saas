@@ -3,7 +3,7 @@
 <!-- plat_merchant 为平台级表（多租户忽略清单），按主键只读查询子商户号 -->
 <mapper namespace="com.chainstore.platform.mapper.SubMerchantMapper">
 
-    <resultMap id="BaseResultMap" type="com.chainstore.platform.internal.Merchant">
+    <resultMap id="BaseResultMap" type="com.chainstore.platform.model.Merchant">
         <id column="id" property="id"/>
         <result column="wx_sub_mchid" property="wxSubMchid"/>
         <result column="deleted" property="deleted"/>

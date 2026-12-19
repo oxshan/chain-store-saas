@@ -7,7 +7,7 @@ import com.chainstore.platform.api.InventoryMode;
 import com.chainstore.platform.api.ShopSetupStoreSnapshot;
 import com.chainstore.platform.dto.ShopSetupProgressRspDTO;
 import com.chainstore.platform.enums.ShopSetupStepCode;
-import com.chainstore.platform.internal.Merchant;
+import com.chainstore.platform.model.Merchant;
 import org.junit.jupiter.api.Test;
 
 class ShopSetupConvertTest {

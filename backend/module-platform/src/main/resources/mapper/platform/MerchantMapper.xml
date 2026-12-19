@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 商户（plat_merchant，平台级表，多租户忽略清单）。 -->
+<mapper namespace="com.chainstore.platform.mapper.MerchantMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.platform.model.Merchant">
+        <id column="id" property="id"/>
+        <result column="shop_code" property="shopCode"/>
+        <result column="name" property="name"/>
+        <result column="logo_key" property="logoKey"/>
+        <result column="business_mode" property="businessMode"/>
+        <result column="inventory_mode" property="inventoryMode"/>
+        <result column="inventory_mode_locked" property="inventoryModeLocked"/>
+        <result column="express_enabled" property="expressEnabled"/>
+        <result column="pickup_enabled" property="pickupEnabled"/>
+        <result column="plan_id" property="planId"/>
+        <result column="plan_expire_at" property="planExpireAt"/>
+        <result column="status" property="status"/>
+        <result column="wx_sub_mchid" property="wxSubMchid"/>
+        <result column="application_id" property="applicationId"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+        <result column="deleted" property="deleted"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, shop_code, name, logo_key, business_mode, inventory_mode, inventory_mode_locked,
+        express_enabled, pickup_enabled, plan_id, plan_expire_at, status, wx_sub_mchid,
+        application_id, created_at, updated_at, created_by, updated_by, deleted
+    </sql>
+
+    <select id="selectByShopCode" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM plat_merchant
+        WHERE shop_code = #{shopCode} AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectMerchantPage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM plat_merchant
+        WHERE deleted = 0
+        <if test="status != null">
+            AND status = #{status}
+        </if>
+        <if test="planId != null">
+            AND plan_id = #{planId}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND (name LIKE CONCAT('%', #{keyword}, '%') OR shop_code LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+    </select>
+
+    <select id="countByPlanIds" resultType="com.chainstore.platform.bo.PlanMerchantCountBO">
+        SELECT plan_id AS planId, COUNT(1) AS cnt
+        FROM plat_merchant
+        WHERE deleted = 0
+          AND plan_id IN
+          <foreach collection="planIds" item="planId" open="(" separator="," close=")">
+              #{planId}
+          </foreach>
+        GROUP BY plan_id
+    </select>
+
+    <update id="updateStatusIfMatch">
+        UPDATE plat_merchant
+        SET status = #{toStatus},
+            updated_at = #{updatedAt}
+            <if test="updatedBy != null">, updated_by = #{updatedBy}</if>
+        WHERE id = #{id} AND status = #{fromStatus} AND deleted = 0
+    </update>
+
+    <update id="updatePlan">
+        UPDATE plat_merchant
+        SET plan_id = #{planId},
+            plan_expire_at = #{planExpireAt},
+            updated_at = #{updatedAt}
+            <if test="updatedBy != null">, updated_by = #{updatedBy}</if>
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="updateFulfillment">
+        UPDATE plat_merchant
+        SET express_enabled = #{expressEnabled},
+            pickup_enabled = #{pickupEnabled},
+            updated_at = #{updatedAt}
+            <if test="updatedBy != null">, updated_by = #{updatedBy}</if>
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="lockInventoryMode">
+        UPDATE plat_merchant
+        SET inventory_mode = #{inventoryMode},
+            inventory_mode_locked = 1,
+            updated_at = #{updatedAt}
+            <if test="updatedBy != null">, updated_by = #{updatedBy}</if>
+        WHERE id = #{id} AND inventory_mode_locked = 0 AND deleted = 0
+    </update>
+</mapper>

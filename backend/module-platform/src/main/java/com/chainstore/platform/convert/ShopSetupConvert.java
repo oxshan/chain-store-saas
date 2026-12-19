@@ -7,7 +7,7 @@ import com.chainstore.platform.dto.ShopSetupProgressRspDTO;
 import com.chainstore.platform.dto.ShopSetupStepRspDTO;
 import com.chainstore.platform.dto.ShopSetupStoreSummaryRspDTO;
 import com.chainstore.platform.enums.ShopSetupStepCode;
-import com.chainstore.platform.internal.Merchant;
+import com.chainstore.platform.model.Merchant;
 import java.util.ArrayList;
 import java.util.List;
 

@@ -14,6 +14,9 @@ public interface PickupCodeMapper extends BaseMapper<PickupCode> {
 
     PickupCode selectByShopOrderId(@Param("shopOrderId") Long shopOrderId);
 
+    /** 当前读（FOR UPDATE），用于在并发插入触发唯一键冲突时绕过 REPEATABLE READ 快照与一级缓存读取已提交核销码。 */
+    PickupCode selectByShopOrderIdForUpdate(@Param("shopOrderId") Long shopOrderId);
+
     PickupCode selectByCode(@Param("code") String code);
 
     /** 当前读（FOR UPDATE），用于在 CAS 核销失败时绕过 REPEATABLE READ 快照读取实时状态。 */

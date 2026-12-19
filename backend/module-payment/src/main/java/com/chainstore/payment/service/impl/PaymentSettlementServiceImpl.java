@@ -144,7 +144,9 @@ public class PaymentSettlementServiceImpl implements PaymentSettlementService {
         }
 
         if (updated == 0) {
-            PayPayment latest = payments.selectById(payment.getId());
+            // 在 MySQL REPEATABLE READ 隔离级别下，selectById 会读取事务初始快照（仍为 CREATED），
+            // 导致并发回调误判为 CAS 未命中并抛 500；必须走 FOR UPDATE 当前读获取已提交最新状态。
+            PayPayment latest = payments.lockByPayNo(payment.getPayNo());
             if (latest != null && latest.getStatus() == PaymentStatus.SUCCESS) {
                 return SettlementOutcomeBO.of("DUPLICATE_IGNORED");
             }

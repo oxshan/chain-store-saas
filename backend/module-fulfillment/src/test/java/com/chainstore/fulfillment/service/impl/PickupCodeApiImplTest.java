@@ -80,7 +80,8 @@ class PickupCodeApiImplTest {
     @Test
     void createForOrderReturnsConcurrentRecordWhenShopOrderAlreadyCreated() {
         PickupCode concurrent = entity(88L, 102L, 202L, "999999999999", PickupCodeStatus.UNUSED);
-        when(mapper.selectByShopOrderId(102L)).thenReturn(null, concurrent);
+        when(mapper.selectByShopOrderId(102L)).thenReturn(null);
+        when(mapper.selectByShopOrderIdForUpdate(102L)).thenReturn(concurrent);
         when(mapper.insert(any(PickupCode.class)))
                 .thenThrow(new DuplicateKeyException("Duplicate entry for uk_ful_pickup_code_shop_order"));
 
@@ -90,6 +91,7 @@ class PickupCodeApiImplTest {
         assertThat(dto.getId()).isEqualTo(88L);
         assertThat(dto.getCode()).isEqualTo("999999999999");
         verify(mapper, times(1)).insert(any(PickupCode.class));
+        verify(mapper, times(1)).selectByShopOrderIdForUpdate(102L);
     }
 
     @Test

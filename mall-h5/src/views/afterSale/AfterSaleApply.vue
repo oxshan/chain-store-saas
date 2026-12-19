@@ -102,7 +102,10 @@ const conflictHint = computed(() => {
   const current = order.value
   const isVerifiedPickup =
     current.fulfillmentType === 'PICKUP' &&
-    (current.status === 'RECEIVED' || current.status === 'COMPLETED' || current.pickupCode?.status === 'VERIFIED')
+    (current.status === 'RECEIVED' ||
+      current.status === 'COMPLETED' ||
+      current.pickupCode?.status === 'USED' ||
+      current.pickupCode?.status === 'VERIFIED')
   if (isVerifiedPickup) {
     return '该自提订单已核销，当前状态暂不支持自助申请售后，请联系门店协助处理。'
   }

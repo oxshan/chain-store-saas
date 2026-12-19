@@ -60,7 +60,10 @@ let activeController: AbortController | null = null
 let unmounted = false
 
 const isPickup = computed(() => detail.value?.fulfillmentType === 'PICKUP')
-const isVerified = computed(() => detail.value?.pickupCode?.status === 'VERIFIED')
+const isVerified = computed(() => {
+  const status = detail.value?.pickupCode?.status
+  return status === 'USED' || status === 'VERIFIED'
+})
 const headline = computed(() =>
   detail.value ? orderDetailHeadline(detail.value.status, detail.value.fulfillmentType) : '',
 )
@@ -78,7 +81,7 @@ const heroSubtitle = computed(() => {
     return d.expiredAt ? `请在 ${formatDateTime(d.expiredAt, false)} 前完成支付` : '超时未支付将自动关闭'
   }
   if (d.fulfillmentType === 'PICKUP') {
-    if (d.pickupCode?.status === 'VERIFIED' && d.pickupCode.verifiedAt) {
+    if (isVerified.value && d.pickupCode?.verifiedAt) {
       return `已于 ${formatDateTime(d.pickupCode.verifiedAt, false)} 完成到店核销`
     }
     return `预约取货：${pickupScheduleText.value}`

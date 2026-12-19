@@ -379,6 +379,13 @@ const OPERATE_TYPE_LABEL: Record<string, string> = {
   PICKUP_VERIFY: '到店核销',
   SELLER_REMARK: '修改卖家备注',
   CONFIRM_RECEIVE: '确认收货',
+  AUTO_CONFIRM_RECEIVE: '自动确认收货',
+  SIGNED_SHORTEN_CONFIRM: '签收缩短确认收货',
+  AUTO_COMPLETE: '自动完成交易',
+  PICKUP_OVERDUE: '超期未自提标记',
+  AFTER_SALE_APPLY: '申请售后',
+  REFUND_SUCCESS: '退款成功',
+  CLOSE: '订单关闭',
   BUYER_DELETE: '买家删除订单',
 }
 

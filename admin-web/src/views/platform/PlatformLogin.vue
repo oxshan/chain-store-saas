@@ -74,33 +74,33 @@ async function login() {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: linear-gradient(135deg, #101b3a 0%, #152a5c 55%, #155bd4 100%);
+  background: var(--cs-brand-gradient);
 }
 .card {
   width: 440px;
   max-width: 100%;
   padding: 40px 36px 32px;
   border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
+  background: var(--el-color-white);
+  box-shadow: var(--cs-login-card-shadow);
 }
 .badge {
   display: inline-block;
   padding: 3px 10px;
   border-radius: 4px;
-  background: #edf4ff;
-  color: #155bd4;
+  background: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
   font-size: 12px;
   font-weight: 600;
 }
 h1 {
   margin: 14px 0 4px;
   font-size: 24px;
-  color: #323233;
+  color: var(--el-text-color-primary);
 }
 .sub {
   margin: 0 0 24px;
-  color: #646566;
+  color: var(--el-text-color-regular);
   font-size: 13px;
 }
 .error {
@@ -113,8 +113,8 @@ h1 {
   margin: 20px 0 0;
   padding: 12px;
   border-radius: 6px;
-  background: #f7f8fa;
-  color: #646566;
+  background: var(--el-bg-color-page);
+  color: var(--el-text-color-regular);
   font-size: 12px;
   line-height: 1.6;
 }

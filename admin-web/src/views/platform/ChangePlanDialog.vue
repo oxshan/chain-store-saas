@@ -116,8 +116,8 @@ function confirm() {
   margin-bottom: 16px;
   padding: 10px 12px;
   border-radius: 6px;
-  background: #f7f8fa;
-  color: #646566;
+  background: var(--el-bg-color-page);
+  color: var(--el-text-color-regular);
   font-size: 13px;
 }
 </style>

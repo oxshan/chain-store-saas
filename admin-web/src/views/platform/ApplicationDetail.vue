@@ -157,6 +157,6 @@ onMounted(load)
   font-weight: 600;
 }
 .muted {
-  color: #969799;
+  color: var(--el-text-color-secondary);
 }
 </style>

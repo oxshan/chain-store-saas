@@ -428,7 +428,7 @@ onMounted(async () => {
 .list {
   width: 280px;
   flex: none;
-  background: #fff;
+  background: var(--el-color-white);
   border-radius: 4px;
   padding: 12px;
   display: flex;
@@ -444,7 +444,7 @@ onMounted(async () => {
   text-align: left;
   border: 1px solid var(--el-border-color-lighter);
   border-radius: 4px;
-  background: #fff;
+  background: var(--el-color-white);
   padding: 12px;
   display: flex;
   flex-direction: column;
@@ -462,7 +462,7 @@ onMounted(async () => {
 .tpl-name {
   font-size: 14px;
   font-weight: 600;
-  color: #323233;
+  color: var(--el-text-color-primary);
 }
 .tpl-desc {
   font-size: 12px;
@@ -471,7 +471,7 @@ onMounted(async () => {
 .editor {
   flex: 1;
   min-width: 0;
-  background: #fff;
+  background: var(--el-color-white);
   border-radius: 4px;
   padding: 24px 24px 16px;
 }

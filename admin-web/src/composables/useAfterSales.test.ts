@@ -10,7 +10,13 @@ import {
 } from './useAfterSales'
 import { ApiError } from '@/api/http'
 
-const api = vi.hoisted(() => ({ list: vi.fn(), detail: vi.fn(), approve: vi.fn(), reject: vi.fn() }))
+const api = vi.hoisted(() => ({
+  list: vi.fn(),
+  detail: vi.fn(),
+  approve: vi.fn(),
+  confirmReceipt: vi.fn(),
+  reject: vi.fn(),
+}))
 vi.mock('@/api/afterSale', () => ({ afterSaleApi: api }))
 vi.mock('@/api', () => import('@/api/http'))
 vi.mock('@/api/merchantAuth', () => ({ merchantAuthApi: {} }))
@@ -23,6 +29,7 @@ beforeEach(() => {
   setActivePinia(createPinia())
   scope = effectScope()
   api.approve.mockReset()
+  api.confirmReceipt.mockReset()
   api.reject.mockReset()
   api.list.mockReset().mockResolvedValue(empty)
   api.detail.mockReset().mockImplementation(async (id: string) => ({ summary: { id } }))
@@ -466,4 +473,165 @@ it('parses status/location query and loads initial status from route query witho
   api.list.mockResolvedValueOnce(empty).mockResolvedValueOnce(empty)
   await sales.reset()
   expect(sales.status.value).toBe('')
+})
+
+it.each([
+  ['PENDING_RECEIVE', ['REJECT_RECEIPT'], 'RETURN_REFUND'],
+  ['PENDING_RECEIVE', [], 'RETURN_REFUND'],
+  ['PENDING_REVIEW', ['CONFIRM_RECEIPT'], 'RETURN_REFUND'],
+  ['PENDING_RETURN', ['CONFIRM_RECEIPT'], 'RETURN_REFUND'],
+  ['REFUNDING', ['CONFIRM_RECEIPT'], 'RETURN_REFUND'],
+  ['REFUNDED', ['CONFIRM_RECEIPT'], 'RETURN_REFUND'],
+  ['PENDING_RECEIVE', ['CONFIRM_RECEIPT'], 'REFUND_ONLY'],
+])('hides and blocks confirmReceipt when %s / %j / %s is not eligible', async (status, allowedActions, type) => {
+  const sales = await review(status, allowedActions, type)
+  expect(sales.canConfirmReceipt.value).toBe(false)
+  sales.openConfirmReceiptDialog()
+  expect(sales.confirmReceiptDialogOpen.value).toBe(false)
+  await sales.submitConfirmReceipt()
+  expect(api.confirmReceipt).not.toHaveBeenCalled()
+})
+
+it('shows confirmReceipt only when after-sale:manage and CONFIRM_RECEIPT allowedAction both match', async () => {
+  api.list.mockResolvedValue(first)
+  api.detail.mockImplementation(async (id: string) => ({
+    summary: { id, type: 'RETURN_REFUND', status: 'PENDING_RECEIVE' },
+    allowedActions: ['CONFIRM_RECEIPT', 'REJECT_RECEIPT'],
+  }))
+  const sales = setup()
+  await nextTick()
+  await nextTick()
+  expect(sales.canConfirmReceipt.value).toBe(false)
+  useMerchantContextStore().context!.permissions.push('after-sale:manage')
+  expect(sales.canConfirmReceipt.value).toBe(true)
+})
+
+it('refreshes list, badge and detail after confirming receipt, hiding CONFIRM_RECEIPT and REJECT_RECEIPT actions', async () => {
+  const sales = await review('PENDING_RECEIVE', ['CONFIRM_RECEIPT', 'REJECT_RECEIPT'])
+  sales.filters.orderNo = 'JZ02'
+  await sales.search()
+  sales.filters.orderNo = 'unsaved-draft'
+
+  sales.openConfirmReceiptDialog()
+  expect(sales.confirmReceiptDialogOpen.value).toBe(true)
+  api.confirmReceipt.mockResolvedValueOnce(undefined)
+  api.list.mockResolvedValueOnce(empty).mockResolvedValueOnce(first)
+  api.detail.mockResolvedValueOnce({
+    summary: { id: '101', type: 'RETURN_REFUND', status: 'REFUNDING' },
+    allowedActions: ['REFUND_PROCESSING'],
+  })
+
+  await sales.submitConfirmReceipt()
+
+  expect(api.confirmReceipt).toHaveBeenCalledWith('101', expect.any(String))
+  expect(sales.confirmReceiptDialogOpen.value).toBe(false)
+  expect(sales.confirmReceiptSubmitting.value).toBe(false)
+  expect(api.list.mock.lastCall?.[0]).toMatchObject({ orderNo: 'JZ02', storeId: '11' })
+  expect(sales.pending.value).toBe(0)
+  expect(sales.detail.value?.summary.status).toBe('REFUNDING')
+  expect(sales.canConfirmReceipt.value).toBe(false)
+  expect(sales.action.value).toBeNull()
+  expect(sales.notice.value).toBe('已确认收货并触发退款')
+  expect(sales.noticeFailed.value).toBe(false)
+})
+
+it('reuses idempotency key on confirmReceipt retry and rotates on reopen or switching detail', async () => {
+  const sales = await review('PENDING_RECEIVE', ['CONFIRM_RECEIPT', 'REJECT_RECEIPT'])
+  api.confirmReceipt
+    .mockRejectedValueOnce(new Error('network'))
+    .mockRejectedValueOnce(new ApiError(100500, '服务暂时不可用', 500, null, null))
+    .mockRejectedValueOnce(new Error('network'))
+    .mockRejectedValueOnce(new Error('network'))
+
+  sales.openConfirmReceiptDialog()
+  await sales.submitConfirmReceipt()
+  expect(sales.confirmReceiptDialogOpen.value).toBe(true)
+  expect(sales.confirmReceiptSubmitting.value).toBe(false)
+  expect(sales.confirmReceiptError.value).toBe('提交失败，请重试')
+
+  // Retry within same dialog session reuses idempotencyKey
+  await sales.submitConfirmReceipt()
+  expect(sales.confirmReceiptDialogOpen.value).toBe(true)
+  expect(sales.confirmReceiptError.value).toBe('服务暂时不可用')
+
+  // Close & reopen clears error and rotates idempotencyKey
+  sales.closeConfirmReceiptDialog()
+  expect(sales.confirmReceiptDialogOpen.value).toBe(false)
+  expect(sales.confirmReceiptError.value).toBe('')
+  sales.openConfirmReceiptDialog()
+  await sales.submitConfirmReceipt()
+
+  // Switching detail closes dialog and rotates idempotencyKey
+  await sales.select('102')
+  expect(sales.confirmReceiptDialogOpen.value).toBe(false)
+  sales.openConfirmReceiptDialog()
+  await sales.submitConfirmReceipt()
+
+  const keys = api.confirmReceipt.mock.calls.map(call => call[1])
+  expect(keys[0]).toBe(keys[1])
+  expect(keys[2]).not.toBe(keys[1])
+  expect(keys[3]).not.toBe(keys[2])
+  expect(new Set(keys).size).toBe(3)
+  expect(api.confirmReceipt.mock.calls[3][0]).toBe('102')
+})
+
+it.each(['store', 'merchant', 'detail', 'permission', 'dispose'])(
+  'prevents duplicate confirmReceipt submits and discards late response after %s changes',
+  async (change) => {
+    const sales = await review('PENDING_RECEIVE', ['CONFIRM_RECEIPT', 'REJECT_RECEIPT'])
+    const store = useMerchantContextStore()
+    const request = deferred<void>()
+    api.confirmReceipt.mockReturnValue(request.promise)
+
+    sales.openConfirmReceiptDialog()
+    const firstSubmit = sales.submitConfirmReceipt()
+    expect(sales.confirmReceiptSubmitting.value).toBe(true)
+
+    // Duplicate click & close attempt while submitting are ignored
+    await sales.submitConfirmReceipt()
+    sales.closeConfirmReceiptDialog()
+    expect(sales.confirmReceiptDialogOpen.value).toBe(true)
+    expect(api.confirmReceipt).toHaveBeenCalledTimes(1)
+
+    if (change === 'store') store.currentStoreId = '12'
+    if (change === 'merchant') store.context!.merchant.id = '3'
+    if (change === 'detail') await sales.select('102')
+    if (change === 'permission') store.context!.permissions = ['after-sale:view']
+    if (change === 'dispose') scope.stop()
+    await nextTick()
+
+    expect(sales.confirmReceiptDialogOpen.value).toBe(false)
+    expect(sales.confirmReceiptSubmitting.value).toBe(false)
+    api.list.mockClear()
+    request.resolve()
+    await firstSubmit
+    expect(api.list).not.toHaveBeenCalled()
+    expect(sales.notice.value).toBe('')
+  },
+)
+
+it.each([
+  ['401 unauthorized', new ApiError(100401, '登录已失效', 401, null, null), true],
+  ['403 forbidden', new ApiError(100403, '权限失效', 403, null, null), true],
+  ['404 not found', new ApiError(100404, '售后单不存在', 404, null, null), false],
+  ['163001 order not found', new ApiError(163001, '订单不存在', 200, null, null), false],
+  ['163003 status conflict', new ApiError(163003, '订单状态已变更，请刷新后重试', 200, null, null), false],
+])('refreshes list and syncs denied state on confirmReceipt %s', async (_label, error, expectDenied) => {
+  const sales = await review('PENDING_RECEIVE', ['CONFIRM_RECEIPT', 'REJECT_RECEIPT'])
+  sales.openConfirmReceiptDialog()
+  api.confirmReceipt.mockRejectedValueOnce(error)
+  api.list.mockResolvedValueOnce(empty).mockResolvedValueOnce(first)
+  api.detail.mockResolvedValueOnce({
+    summary: { id: '101', type: 'RETURN_REFUND', status: expectDenied ? 'PENDING_RECEIVE' : 'REFUNDED' },
+    allowedActions: expectDenied ? ['CONFIRM_RECEIPT', 'REJECT_RECEIPT'] : [],
+  })
+
+  await sales.submitConfirmReceipt()
+
+  expect(sales.confirmReceiptDialogOpen.value).toBe(false)
+  expect(sales.confirmReceiptSubmitting.value).toBe(false)
+  expect(sales.notice.value).toBe(error.message)
+  expect(sales.noticeFailed.value).toBe(true)
+  expect(sales.canConfirmReceipt.value).toBe(false)
+  expect(sales.action.value).toBeNull()
 })

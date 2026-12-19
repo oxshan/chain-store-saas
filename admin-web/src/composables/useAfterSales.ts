@@ -105,6 +105,12 @@ export function useAfterSales(options: UseAfterSalesOptions = {}) {
       sale.summary.id === selected.value && sale.summary.type === 'RETURN_REFUND' &&
       sale.summary.status === 'PENDING_REVIEW' && !!sale.allowedActions?.includes('APPROVE')
   })
+  const canConfirmReceipt = computed(() => {
+    const sale = detail.value
+    return !denied.value && accessible.value && store.can('after-sale:manage') && !!sale &&
+      sale.summary.id === selected.value && sale.summary.type === 'RETURN_REFUND' &&
+      sale.summary.status === 'PENDING_RECEIVE' && !!sale.allowedActions?.includes('CONFIRM_RECEIPT')
+  })
   const reason = ref('')
   const confirming = ref(false)
   const submitting = ref(false)
@@ -114,6 +120,9 @@ export function useAfterSales(options: UseAfterSalesOptions = {}) {
   const approveTouched = ref(false)
   const approveSubmitting = ref(false)
   const approveError = ref('')
+  const confirmReceiptDialogOpen = ref(false)
+  const confirmReceiptSubmitting = ref(false)
+  const confirmReceiptError = ref('')
   const notice = ref('')
   const noticeFailed = ref(false)
   const trimmedReason = computed(() => reason.value.trim())
@@ -129,6 +138,8 @@ export function useAfterSales(options: UseAfterSalesOptions = {}) {
   let operationVersion = 0
   let approveRetryKey = ''
   let approveVersion = 0
+  let confirmReceiptRetryKey = ''
+  let confirmReceiptVersion = 0
   let listVersion = 0
   let detailVersion = 0
   let applied: Pick<Schemas['Query'], 'orderNo' | 'afterSaleNo'> = {}
@@ -154,6 +165,14 @@ export function useAfterSales(options: UseAfterSalesOptions = {}) {
     approveError.value = ''
   }
 
+  function clearConfirmReceiptOperation() {
+    confirmReceiptVersion++
+    confirmReceiptRetryKey = ''
+    confirmReceiptDialogOpen.value = false
+    confirmReceiptSubmitting.value = false
+    confirmReceiptError.value = ''
+  }
+
   function clearOperation() {
     operationVersion++
     retryKey = ''
@@ -162,6 +181,7 @@ export function useAfterSales(options: UseAfterSalesOptions = {}) {
     submitting.value = false
     rejectError.value = ''
     clearApproveOperation()
+    clearConfirmReceiptOperation()
   }
 
   watch(action, clearOperation, { flush: 'sync' })
@@ -171,6 +191,49 @@ export function useAfterSales(options: UseAfterSalesOptions = {}) {
   watch(approveDialogOpen, (open) => {
     if (!open) clearApproveOperation()
   }, { flush: 'sync' })
+  watch(canConfirmReceipt, (allowed) => {
+    if (!allowed) clearConfirmReceiptOperation()
+  }, { flush: 'sync' })
+  watch(confirmReceiptDialogOpen, (open) => {
+    if (!open) clearConfirmReceiptOperation()
+  }, { flush: 'sync' })
+
+  function openConfirmReceiptDialog() {
+    if (!canConfirmReceipt.value) return
+    clearConfirmReceiptOperation()
+    confirmReceiptDialogOpen.value = true
+  }
+
+  function closeConfirmReceiptDialog() {
+    if (confirmReceiptSubmitting.value) return
+    clearConfirmReceiptOperation()
+  }
+
+  async function submitConfirmReceipt() {
+    if (!canConfirmReceipt.value || confirmReceiptSubmitting.value) return
+    const version = confirmReceiptVersion
+    const id = selected.value
+    confirmReceiptSubmitting.value = true
+    confirmReceiptError.value = ''
+    try {
+      confirmReceiptRetryKey ||= crypto.randomUUID()
+      await afterSaleApi.confirmReceipt(id, confirmReceiptRetryKey)
+      if (version !== confirmReceiptVersion) return
+      clearConfirmReceiptOperation()
+      await load(pageNo.value, { id, message: '已确认收货并触发退款' })
+    } catch (cause) {
+      if (version !== confirmReceiptVersion) return
+      confirmReceiptSubmitting.value = false
+      if (cause instanceof ApiError &&
+        ([401, 403, 404].includes(cause.httpStatus) || [163001, 163003].includes(cause.code))) {
+        denied.value = [401, 403].includes(cause.httpStatus)
+        clearConfirmReceiptOperation()
+        await load(pageNo.value, { id, message: cause.message || '提交失败，请重试', failed: true })
+        return
+      }
+      confirmReceiptError.value = cause instanceof ApiError && cause.message ? cause.message : '提交失败，请重试'
+    }
+  }
 
   function openApproveDialog() {
     if (!canApprove.value) return
@@ -329,5 +392,7 @@ export function useAfterSales(options: UseAfterSalesOptions = {}) {
     canApprove, approveDialogOpen, returnAddress, trimmedReturnAddress, validReturnAddress,
     approveTouched, approveValidationError, approveSubmitting, approveError,
     openApproveDialog, closeApproveDialog, submitApprove,
+    canConfirmReceipt, confirmReceiptDialogOpen, confirmReceiptSubmitting, confirmReceiptError,
+    openConfirmReceiptDialog, closeConfirmReceiptDialog, submitConfirmReceipt,
   }
 }

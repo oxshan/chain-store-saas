@@ -16,6 +16,11 @@ export const afterSaleApi = {
       silent: true, idempotent: true, idempotencyKey,
     })
   },
+  confirmReceipt(id: string, idempotencyKey: string) {
+    return merchantHttp.post<void>(`/after-sales/${encodeURIComponent(id)}/confirm-receipt`, undefined, {
+      silent: true, idempotent: true, idempotencyKey,
+    })
+  },
   reject(id: string, action: RejectAction, body: Schemas['Reject'], idempotencyKey: string) {
     const path = action === 'REJECT' ? 'reject' : 'reject-receipt'
     return merchantHttp.post<void>(`/after-sales/${encodeURIComponent(id)}/${path}`, body, {

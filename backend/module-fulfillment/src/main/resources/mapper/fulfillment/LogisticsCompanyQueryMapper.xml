@@ -3,7 +3,7 @@
 <!-- ful_logistics_company 为平台级字典表（在多租户忽略清单内） -->
 <mapper namespace="com.chainstore.fulfillment.mapper.LogisticsCompanyQueryMapper">
 
-    <resultMap id="BaseResultMap" type="com.chainstore.fulfillment.internal.logistics.LogisticsCompany">
+    <resultMap id="BaseResultMap" type="com.chainstore.fulfillment.model.LogisticsCompany">
         <id column="id" property="id"/>
         <result column="code" property="code"/>
         <result column="name" property="name"/>

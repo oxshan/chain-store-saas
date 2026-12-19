@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 多租户插件给 ful_freight_template 自动加 merchant_id 条件 -->
+<mapper namespace="com.chainstore.fulfillment.mapper.FreightTemplateMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.fulfillment.model.FreightTemplate">
+        <id column="id" property="id"/>
+        <result column="merchant_id" property="merchantId"/>
+        <result column="name" property="name"/>
+        <result column="charge_type" property="chargeType"/>
+        <result column="free_threshold_amount" property="freeThresholdAmount"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+        <result column="deleted" property="deleted"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, merchant_id, name, charge_type, free_threshold_amount, created_at, updated_at, created_by, updated_by, deleted
+    </sql>
+
+    <select id="selectTemplatePage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM ful_freight_template
+        WHERE deleted = 0
+    </select>
+
+    <update id="updateTemplate">
+        UPDATE ful_freight_template
+        SET name = #{name},
+            charge_type = #{chargeType},
+            free_threshold_amount = #{freeThresholdAmount},
+            updated_at = #{updatedAt}
+            <if test="updatedBy != null">, updated_by = #{updatedBy}</if>
+        WHERE id = #{id}
+          AND deleted = 0
+    </update>
+</mapper>

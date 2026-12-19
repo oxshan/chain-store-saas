@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.chainstore.mock.logistics.mapper.WaybillTraceMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.mock.logistics.model.WaybillTrace">
+        <id column="id" property="id"/>
+        <result column="waybill_id" property="waybillId"/>
+        <result column="trace_time" property="traceTime"/>
+        <result column="state_code" property="stateCode"/>
+        <result column="context" property="context"/>
+        <result column="created_at" property="createdAt"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">id, waybill_id, trace_time, state_code, context, created_at</sql>
+
+    <select id="selectByWaybillIdDesc" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM waybill_trace
+        WHERE waybill_id = #{waybillId}
+        ORDER BY id DESC
+    </select>
+</mapper>

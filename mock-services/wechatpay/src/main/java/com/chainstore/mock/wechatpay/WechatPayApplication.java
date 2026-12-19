@@ -1,7 +1,9 @@
 package com.chainstore.mock.wechatpay;
 
+import com.chainstore.mock.wechatpay.config.WechatPayProperties;
 import java.time.Clock;
 import java.time.ZoneId;
+import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -13,6 +15,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @SpringBootApplication
 @EnableScheduling
 @EnableConfigurationProperties(WechatPayProperties.class)
+@MapperScan("com.chainstore.mock.wechatpay.mapper")
 public class WechatPayApplication {
 
     public static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");

@@ -1,5 +1,6 @@
 package com.chainstore.mock.wechatpay;
 
+import com.chainstore.mock.wechatpay.service.impl.WechatPayCrypto;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
@@ -18,17 +19,17 @@ import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
 
 /** 测试用的密钥对 + 自签证书，每次运行时现生成，仓库里不放任何私钥。 */
-final class TestKeys {
+public final class TestKeys {
 
-    final PrivateKey privateKey;
-    final X509Certificate certificate;
+    public final PrivateKey privateKey;
+    public final X509Certificate certificate;
 
     private TestKeys(PrivateKey privateKey, X509Certificate certificate) {
         this.privateKey = privateKey;
         this.certificate = certificate;
     }
 
-    static TestKeys generate(String commonName) {
+    public static TestKeys generate(String commonName) {
         try {
             KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
             generator.initialize(2048);
@@ -45,11 +46,11 @@ final class TestKeys {
         }
     }
 
-    String privateKeyPem() {
+    public String privateKeyPem() {
         return pem("PRIVATE KEY", privateKey.getEncoded());
     }
 
-    String certificatePem() {
+    public String certificatePem() {
         try {
             return pem("CERTIFICATE", certificate.getEncoded());
         } catch (Exception e) {
@@ -57,12 +58,12 @@ final class TestKeys {
         }
     }
 
-    String serial() {
+    public String serial() {
         return WechatPayCrypto.serialOf(certificate);
     }
 
     /** SHA256-RSA 签名后 Base64。 */
-    String sign(String message) {
+    public String sign(String message) {
         try {
             Signature signer = Signature.getInstance("SHA256withRSA");
             signer.initSign(privateKey);
@@ -73,7 +74,7 @@ final class TestKeys {
         }
     }
 
-    boolean verify(String message, String signature) {
+    public boolean verify(String message, String signature) {
         try {
             Signature verifier = Signature.getInstance("SHA256withRSA");
             verifier.initVerify(certificate);

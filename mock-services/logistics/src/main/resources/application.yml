@@ -18,6 +18,11 @@ management:
       exposure:
         include: health
 
+mybatis-plus:
+  mapper-locations: classpath*:mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+
 mock-logistics:
   # 调用方凭证，对应快递 100 的 customer 与授权 key。没有默认值，缺失时启动失败
   customer: ${KUAIDI100_CUSTOMER:}

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.chainstore.mock.wechatpay.mapper.PayRefundMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.mock.wechatpay.model.PayRefund">
+        <id column="id" property="id"/>
+        <result column="refund_id" property="refundId"/>
+        <result column="sp_mchid" property="spMchid"/>
+        <result column="sub_mchid" property="subMchid"/>
+        <result column="out_refund_no" property="outRefundNo"/>
+        <result column="out_trade_no" property="outTradeNo"/>
+        <result column="transaction_id" property="transactionId"/>
+        <result column="reason" property="reason"/>
+        <result column="notify_url" property="notifyUrl"/>
+        <result column="refund" property="refund"/>
+        <result column="total" property="total"/>
+        <result column="status" property="status"/>
+        <result column="success_time" property="successTime"/>
+        <result column="created_at" property="createdAt"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">id, refund_id, sp_mchid, sub_mchid, out_refund_no, out_trade_no, transaction_id, reason, notify_url, refund, total, status, success_time, created_at</sql>
+
+    <select id="selectBySpMchidAndOutRefundNo" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM pay_refund
+        WHERE sp_mchid = #{spMchid} AND out_refund_no = #{outRefundNo}
+    </select>
+
+    <select id="selectRecent" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM pay_refund
+        ORDER BY id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectProcessingBefore" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM pay_refund
+        WHERE status = 'PROCESSING' AND created_at &lt;= #{before}
+        ORDER BY id
+        LIMIT #{limit}
+    </select>
+
+    <update id="markRefundSucceeded">
+        UPDATE pay_refund
+        SET status = 'SUCCESS',
+            success_time = #{now}
+        WHERE id = #{id}
+          AND status = 'PROCESSING'
+    </update>
+</mapper>

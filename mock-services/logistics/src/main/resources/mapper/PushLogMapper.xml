@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.chainstore.mock.logistics.mapper.PushLogMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.mock.logistics.model.PushLog">
+        <id column="id" property="id"/>
+        <result column="task_id" property="taskId"/>
+        <result column="waybill_id" property="waybillId"/>
+        <result column="attempt" property="attempt"/>
+        <result column="success" property="success"/>
+        <result column="http_status" property="httpStatus"/>
+        <result column="response_body" property="responseBody"/>
+        <result column="error" property="error"/>
+        <result column="created_at" property="createdAt"/>
+    </resultMap>
+
+    <resultMap id="DetailResultMap" type="com.chainstore.mock.logistics.bo.PushLogDetailBO">
+        <id column="id" property="id"/>
+        <result column="task_id" property="taskId"/>
+        <result column="waybill_id" property="waybillId"/>
+        <result column="trigger_type" property="triggerType"/>
+        <result column="task_status" property="taskStatus"/>
+        <result column="attempt" property="attempt"/>
+        <result column="success" property="success"/>
+        <result column="http_status" property="httpStatus"/>
+        <result column="response_body" property="responseBody"/>
+        <result column="error" property="error"/>
+        <result column="created_at" property="createdAt"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">id, task_id, waybill_id, attempt, success, http_status, response_body, error, created_at</sql>
+
+    <select id="selectDetailsByWaybillId" resultMap="DetailResultMap">
+        SELECT l.id, l.task_id, l.waybill_id, t.trigger_type, t.status AS task_status, l.attempt, l.success,
+               l.http_status, l.response_body, l.error, l.created_at
+        FROM push_log l
+        JOIN push_task t ON t.id = l.task_id
+        WHERE l.waybill_id = #{waybillId}
+        ORDER BY l.id DESC
+        LIMIT #{limit}
+    </select>
+</mapper>

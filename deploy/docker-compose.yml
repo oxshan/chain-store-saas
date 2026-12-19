@@ -116,6 +116,8 @@ services:
         topic order-paid
         # F14：支付成功后生成自提核销码与短信通知
         group order-paid-pickup
+        # F8 / F15：支付成功后按原 PAY 单幂等发放购物赠分
+        group order-paid-points
         # F14 / F16：包裹发货事件与物流轨迹订阅消费组
         topic shipment-created
         group shipment-created-track

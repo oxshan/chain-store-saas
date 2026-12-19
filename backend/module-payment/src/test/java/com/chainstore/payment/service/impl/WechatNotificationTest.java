@@ -1,4 +1,4 @@
-package com.chainstore.payment.internal.wechat;
+package com.chainstore.payment.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -11,6 +11,8 @@ import com.chainstore.payment.api.ChannelRefundStatus;
 import com.chainstore.payment.api.ChannelTradeStatus;
 import com.chainstore.payment.api.NotificationRequest;
 import com.chainstore.payment.api.PaymentErrorCode;
+import com.chainstore.payment.config.WechatPayProperties;
+import com.chainstore.payment.support.TestKeys;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;

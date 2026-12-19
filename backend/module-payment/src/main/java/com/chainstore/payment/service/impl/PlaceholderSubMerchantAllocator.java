@@ -1,4 +1,4 @@
-package com.chainstore.payment.internal;
+package com.chainstore.payment.service.impl;
 
 import com.chainstore.platform.api.SubMerchantAllocator;
 

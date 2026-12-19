@@ -1,7 +1,9 @@
-package com.chainstore.payment.internal.wechat;
+package com.chainstore.payment.service.impl;
 
 import com.chainstore.common.error.BizException;
 import com.chainstore.payment.api.PaymentErrorCode;
+import com.chainstore.payment.config.WechatPayProperties;
+import com.chainstore.payment.service.SubMerchantRegistrar;
 import com.chainstore.platform.api.SubMerchantAllocator;
 import java.io.IOException;
 import java.net.URI;

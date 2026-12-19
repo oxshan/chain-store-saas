@@ -1,4 +1,4 @@
-package com.chainstore.payment.internal.wechat;
+package com.chainstore.payment.support;
 
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
@@ -21,17 +21,17 @@ import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
 
 /** 测试用的密钥对 + 自签证书，每次运行时现生成，仓库里不放任何私钥。也提供"扮演微信支付"需要的签名和加密。 */
-final class TestKeys {
+public final class TestKeys {
 
-    final PrivateKey privateKey;
-    final X509Certificate certificate;
+    private final PrivateKey privateKey;
+    private final X509Certificate certificate;
 
     private TestKeys(PrivateKey privateKey, X509Certificate certificate) {
         this.privateKey = privateKey;
         this.certificate = certificate;
     }
 
-    static TestKeys generate(String commonName) {
+    public static TestKeys generate(String commonName) {
         try {
             KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
             generator.initialize(2048);
@@ -48,11 +48,11 @@ final class TestKeys {
         }
     }
 
-    String privateKeyPem() {
+    public String privateKeyPem() {
         return pem("PRIVATE KEY", privateKey.getEncoded());
     }
 
-    String certificatePem() {
+    public String certificatePem() {
         try {
             return pem("CERTIFICATE", certificate.getEncoded());
         } catch (Exception e) {
@@ -60,12 +60,12 @@ final class TestKeys {
         }
     }
 
-    String serial() {
+    public String serial() {
         return certificate.getSerialNumber().toString(16).toUpperCase();
     }
 
     /** SHA256-RSA 签名后 Base64。 */
-    String sign(String message) {
+    public String sign(String message) {
         try {
             Signature signer = Signature.getInstance("SHA256withRSA");
             signer.initSign(privateKey);
@@ -76,7 +76,7 @@ final class TestKeys {
         }
     }
 
-    boolean verify(String message, String signature) {
+    public boolean verify(String message, String signature) {
         try {
             Signature verifier = Signature.getInstance("SHA256withRSA");
             verifier.initVerify(certificate);
@@ -88,7 +88,7 @@ final class TestKeys {
     }
 
     /** AEAD_AES_256_GCM 加密（微信支付加密回调 resource 的方式）。 */
-    static String encrypt(String apiV3Key, String plaintext, String nonce, String associatedData) {
+    public static String encrypt(String apiV3Key, String plaintext, String nonce, String associatedData) {
         try {
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(apiV3Key.getBytes(StandardCharsets.UTF_8), "AES"),

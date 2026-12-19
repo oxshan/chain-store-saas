@@ -1,4 +1,4 @@
-package com.chainstore.payment.internal.wechat;
+package com.chainstore.payment.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -10,6 +10,8 @@ import com.chainstore.payment.api.PaymentChannel;
 import com.chainstore.payment.api.PrepayCommand;
 import com.chainstore.payment.api.PrepayResult;
 import com.chainstore.payment.api.RefundCommand;
+import com.chainstore.payment.service.impl.WechatPartnerChannel;
+import com.chainstore.payment.support.TestKeys;
 import java.time.Clock;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;

@@ -1,4 +1,4 @@
-package com.chainstore.payment.internal.wechat;
+package com.chainstore.payment.service;
 
 /**
  * 模拟子商户号登记契约（服务商模式，PRD M7）。

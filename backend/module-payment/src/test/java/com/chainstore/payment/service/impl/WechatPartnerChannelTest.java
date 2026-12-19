@@ -1,4 +1,4 @@
-package com.chainstore.payment.internal.wechat;
+package com.chainstore.payment.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -13,6 +13,8 @@ import com.chainstore.payment.api.PaymentErrorCode;
 import com.chainstore.payment.api.PrepayCommand;
 import com.chainstore.payment.api.PrepayResult;
 import com.chainstore.payment.api.RefundCommand;
+import com.chainstore.payment.config.WechatPayProperties;
+import com.chainstore.payment.support.TestKeys;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;

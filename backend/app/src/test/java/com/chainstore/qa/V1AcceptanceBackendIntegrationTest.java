@@ -30,7 +30,7 @@ import com.chainstore.payment.api.PaymentErrorCode;
 import com.chainstore.payment.api.PrepayCommand;
 import com.chainstore.payment.api.PrepayResult;
 import com.chainstore.payment.api.RefundCommand;
-import com.chainstore.payment.internal.wechat.SubMerchantRegistrar;
+import com.chainstore.payment.service.SubMerchantRegistrar;
 import com.chainstore.store.api.StoreErrorCode;
 import java.net.URI;
 import java.net.http.HttpClient;

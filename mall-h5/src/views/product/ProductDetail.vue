@@ -83,7 +83,7 @@ function back() {
     </van-empty>
 
     <template v-else-if="product">
-      <van-swipe v-if="images.length" class="gallery" indicator-color="white">
+      <van-swipe v-if="images.length" class="gallery" indicator-color="var(--on-brand)">
         <van-swipe-item v-for="url in images" :key="url"><img :src="url" alt="" /></van-swipe-item>
       </van-swipe>
       <div v-else class="gallery placeholder"><van-icon name="photo-o" /></div>

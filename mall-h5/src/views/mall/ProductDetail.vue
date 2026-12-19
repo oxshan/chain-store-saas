@@ -373,7 +373,7 @@ watch(
   height: 34px;
   border-radius: 17px;
   border: none;
-  background: rgba(0, 0, 0, 0.36);
+  background: var(--scrim-medium);
   color: var(--on-brand);
   display: flex;
   align-items: center;
@@ -385,7 +385,7 @@ watch(
   position: absolute;
   right: 12px;
   bottom: 12px;
-  background: rgba(0, 0, 0, 0.42);
+  background: var(--scrim-strong);
   color: var(--on-brand);
   font-size: 11px;
   padding: 2px 9px;

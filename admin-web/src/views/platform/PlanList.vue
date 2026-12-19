@@ -173,7 +173,7 @@ onMounted(load)
 }
 .unit {
   margin-left: 8px;
-  color: #969799;
+  color: var(--el-text-color-secondary);
 }
 .pager {
   margin-top: 16px;

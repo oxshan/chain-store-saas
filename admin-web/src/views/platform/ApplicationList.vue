@@ -135,18 +135,18 @@ onMounted(load)
 }
 .strong {
   font-weight: 600;
-  color: #323233;
+  color: var(--el-text-color-primary);
 }
 .link-text {
-  color: #155bd4;
+  color: var(--el-color-primary);
   font-size: 12px;
 }
 .muted {
-  color: #969799;
+  color: var(--el-text-color-secondary);
   font-size: 12px;
 }
 .action {
-  color: #155bd4;
+  color: var(--el-color-primary);
   font-weight: 600;
   text-decoration: none;
 }

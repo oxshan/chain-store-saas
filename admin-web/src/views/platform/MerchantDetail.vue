@@ -227,7 +227,7 @@ watch(() => props.id, load)
 }
 .card-title {
   padding-left: 10px;
-  border-left: 3px solid #155bd4;
+  border-left: 3px solid var(--el-color-primary);
   font-weight: 600;
 }
 .usage-row {
@@ -235,13 +235,13 @@ watch(() => props.id, load)
   justify-content: space-between;
   margin: 14px 0 6px;
   font-size: 13px;
-  color: #323233;
+  color: var(--el-text-color-primary);
 }
 .usage-row:first-child {
   margin-top: 0;
 }
 .over {
-  color: #d9730d;
+  color: var(--cs-warn-text);
   font-weight: 600;
 }
 .expired-alert {
@@ -252,6 +252,6 @@ watch(() => props.id, load)
 }
 .expired {
   margin-left: 6px;
-  color: #ee0a24;
+  color: var(--el-color-danger);
 }
 </style>

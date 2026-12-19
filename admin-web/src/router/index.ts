@@ -13,7 +13,7 @@ const platformRoutes: RouteRecordRaw[] = [
   },
   {
     path: '/platform',
-    component: () => import('@/views/platform/PlatformLayout.vue'),
+    component: () => import('@/layouts/PlatformLayout.vue'),
     meta: { portal: 'platform' },
     redirect: { name: 'platform-home' },
     children: [

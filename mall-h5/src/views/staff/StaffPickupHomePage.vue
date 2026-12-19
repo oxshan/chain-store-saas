@@ -294,8 +294,8 @@ onBeforeUnmount(() => {
 
 .logout-pill {
   flex-shrink: 0;
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid var(--on-brand-border);
+  background: var(--on-brand-fill);
   color: var(--on-brand);
   border-radius: 16px;
   padding: 5px 12px;

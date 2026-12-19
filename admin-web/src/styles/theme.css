@@ -9,17 +9,21 @@
   --el-color-primary-dark-2: #1149aa;
   --el-bg-color-page: #f7f8fa;
 
-  /* 商户后台自定义 token（颜色只在这里定义，页面里用变量） */
+  /* 后台自定义 token（颜色与阴影只在这里定义，页面里用变量） */
   --cs-brand-gradient: linear-gradient(135deg, #0f1f45 0%, #13306d 55%, #155bd4 100%);
+  --cs-login-card-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
   --cs-on-brand-fill: rgba(255, 255, 255, 0.08);
   --cs-on-brand-fill-strong: rgba(255, 255, 255, 0.12);
   --cs-on-brand-border: rgba(255, 255, 255, 0.16);
   --cs-on-brand-border-strong: rgba(255, 255, 255, 0.35);
   --cs-nav-bg: #1f2023;
   --cs-nav-text: #a6a8ad;
+  --cs-platform-nav-bg: #1a2238;
+  --cs-platform-nav-text: #c8cdd8;
 
   /* C 端手机预览（同步 mall-h5 wxshop 规范色调） */
   --cs-preview-bezel: #1d2129;
+  --cs-preview-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
   --cs-preview-bg: #f2f3f5;
   --cs-preview-brand: #e8432e;
   --cs-preview-brand-light: #f4664a;

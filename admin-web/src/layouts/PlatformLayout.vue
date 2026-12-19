@@ -54,13 +54,13 @@ function logout() {
 .layout {
   display: flex;
   min-height: 100vh;
-  background: #f7f8fa;
+  background: var(--el-bg-color-page);
 }
 .side {
   flex: none;
   width: 84px;
   padding: 14px 8px;
-  background: #1a2238;
+  background: var(--cs-platform-nav-bg);
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -72,8 +72,8 @@ function logout() {
   height: 40px;
   margin-bottom: 14px;
   border-radius: 10px;
-  background: #155bd4;
-  color: #fff;
+  background: var(--el-color-primary);
+  color: var(--el-color-white);
   font-size: 13px;
   font-weight: 700;
   display: flex;
@@ -83,17 +83,17 @@ function logout() {
 .nav {
   padding: 12px 0;
   border-radius: 6px;
-  color: #c8cdd8;
+  color: var(--cs-platform-nav-text);
   font-size: 13px;
   text-align: center;
   text-decoration: none;
 }
 .nav:hover {
-  color: #fff;
+  color: var(--el-color-white);
 }
 .nav.active {
-  background: #155bd4;
-  color: #fff;
+  background: var(--el-color-primary);
+  color: var(--el-color-white);
   font-weight: 600;
 }
 .main {
@@ -108,19 +108,19 @@ function logout() {
   gap: 12px;
   height: 56px;
   padding: 0 24px;
-  background: #fff;
-  border-bottom: 1px solid #ebedf0;
+  background: var(--el-color-white);
+  border-bottom: 1px solid var(--el-border-color-lighter);
 }
 .header h1 {
   margin: 0;
   font-size: 16px;
-  color: #323233;
+  color: var(--el-text-color-primary);
 }
 .tag {
   padding: 3px 10px;
   border-radius: 4px;
-  background: #1a2238;
-  color: #fff;
+  background: var(--cs-platform-nav-bg);
+  color: var(--el-color-white);
   font-size: 12px;
   font-weight: 600;
 }
@@ -128,7 +128,7 @@ function logout() {
   flex: 1;
 }
 .admin {
-  color: #646566;
+  color: var(--el-text-color-regular);
   font-size: 13px;
 }
 .content {

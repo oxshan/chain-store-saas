@@ -552,7 +552,7 @@ onMounted(() => {
   background: var(--cs-preview-bezel);
   border-radius: 34px;
   padding: 10px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+  box-shadow: var(--cs-preview-shadow);
   position: sticky;
   top: 16px;
 }
@@ -568,7 +568,7 @@ onMounted(() => {
 .p-header {
   background: linear-gradient(180deg, var(--cs-preview-brand) 0%, var(--cs-preview-brand-light) 100%);
   padding: 14px 12px 12px;
-  color: #ffffff;
+  color: var(--el-color-white);
 }
 
 .p-header-top {
@@ -601,7 +601,7 @@ onMounted(() => {
 
 .p-search {
   height: 30px;
-  background: #ffffff;
+  background: var(--el-color-white);
   border-radius: 15px;
   padding: 0 12px;
   display: flex;
@@ -632,7 +632,7 @@ onMounted(() => {
   overflow: hidden;
   display: flex;
   align-items: center;
-  color: #ffffff;
+  color: var(--el-color-white);
 }
 
 .p-banner-img {
@@ -664,7 +664,7 @@ onMounted(() => {
 }
 
 .p-cats {
-  background: #ffffff;
+  background: var(--el-color-white);
   border-radius: 12px;
   padding: 10px 6px;
   display: grid;
@@ -713,7 +713,7 @@ onMounted(() => {
 }
 
 .p-card {
-  background: #ffffff;
+  background: var(--el-color-white);
   border-radius: 10px;
   overflow: hidden;
 }
@@ -747,7 +747,7 @@ onMounted(() => {
 
 .p-empty-card {
   grid-column: 1 / -1;
-  background: #ffffff;
+  background: var(--el-color-white);
   border-radius: 10px;
   padding: 16px;
   text-align: center;

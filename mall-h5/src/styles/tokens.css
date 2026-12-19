@@ -56,7 +56,14 @@
   /* 输入框 / 表头底 */
   --fill: #f7f8fa;
   --line: #e5e6eb;
-  /* 遮罩 */
+  /* 品牌色上的半透明叠加层 */
+  --on-brand-fill: rgba(255, 255, 255, 0.16);
+  --on-brand-fill-strong: rgba(255, 255, 255, 0.22);
+  --on-brand-border: rgba(255, 255, 255, 0.35);
+  /* 浮层底色与遮罩 */
+  --scrim-soft: rgba(0, 0, 0, 0.16);
+  --scrim-medium: rgba(0, 0, 0, 0.36);
+  --scrim-strong: rgba(0, 0, 0, 0.42);
   --mask: rgba(0, 0, 0, 0.7);
 }
 

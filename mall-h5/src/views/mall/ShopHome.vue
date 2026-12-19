@@ -445,7 +445,7 @@ watch(() => route.query.tab, (tab) => {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  background: rgba(0, 0, 0, 0.16);
+  background: var(--scrim-soft);
   border: none;
   padding: 3px 9px;
   border-radius: 12px;

@@ -192,19 +192,19 @@ onMounted(async () => {
 }
 .strong {
   font-weight: 600;
-  color: #323233;
+  color: var(--el-text-color-primary);
 }
 .muted {
-  color: #969799;
+  color: var(--el-text-color-secondary);
   font-size: 12px;
 }
 .expired {
-  color: #ee0a24;
+  color: var(--el-color-danger);
   font-size: 12px;
 }
 .action {
   margin-right: 12px;
-  color: #155bd4;
+  color: var(--el-color-primary);
   text-decoration: none;
 }
 .pager {

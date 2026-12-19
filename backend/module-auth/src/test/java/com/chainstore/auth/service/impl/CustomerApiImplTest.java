@@ -8,10 +8,10 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.chainstore.auth.api.dto.CustomerAddressSnapshotDTO;
-import com.chainstore.auth.internal.customer.Customer;
-import com.chainstore.auth.internal.customer.CustomerAddress;
-import com.chainstore.auth.internal.customer.CustomerAddressMapper;
-import com.chainstore.auth.internal.customer.CustomerMapper;
+import com.chainstore.auth.mapper.CustomerAddressMapper;
+import com.chainstore.auth.mapper.CustomerMapper;
+import com.chainstore.auth.model.Customer;
+import com.chainstore.auth.model.CustomerAddress;
 import com.chainstore.common.region.Region;
 import com.chainstore.common.region.RegionService;
 import com.chainstore.common.region.RegionService.RegionPath;

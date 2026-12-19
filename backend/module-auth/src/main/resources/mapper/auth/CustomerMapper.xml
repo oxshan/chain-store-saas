@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <!-- 顾客（auth_customer，平台级表，不在多租户范围内）。 -->
-<mapper namespace="com.chainstore.auth.internal.customer.CustomerMapper">
+<mapper namespace="com.chainstore.auth.mapper.CustomerMapper">
 
-    <resultMap id="BaseResultMap" type="com.chainstore.auth.internal.customer.Customer">
+    <resultMap id="BaseResultMap" type="com.chainstore.auth.model.Customer">
         <id column="id" property="id"/>
         <result column="phone" property="phone"/>
         <result column="nickname" property="nickname"/>
@@ -18,6 +18,25 @@
     <sql id="Base_Column_List">
         id, phone, nickname, avatar_key, status, created_at, updated_at, created_by, updated_by
     </sql>
+
+    <select id="lockById" resultType="java.lang.Long">
+        SELECT id FROM auth_customer WHERE id = #{id} AND status = 'ACTIVE' FOR UPDATE
+    </select>
+
+    <select id="selectByPhone" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM auth_customer
+        WHERE phone = #{phone}
+    </select>
+
+    <update id="updateProfile">
+        UPDATE auth_customer
+        SET nickname = #{nickname},
+            avatar_key = #{avatarKey},
+            updated_at = #{updatedAt},
+            updated_by = #{updatedBy}
+        WHERE id = #{id}
+    </update>
 
     <select id="selectIdsByPhone" resultType="java.lang.Long">
         SELECT id FROM auth_customer WHERE phone = #{phone} AND deleted = 0

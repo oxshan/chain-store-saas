@@ -1,7 +1,9 @@
-package com.chainstore.auth.internal.customer;
+package com.chainstore.auth.controller;
 
-import com.chainstore.auth.internal.customer.CustomerDtos.CustomerView;
-import com.chainstore.auth.internal.customer.CustomerDtos.UpdateProfileRequest;
+import com.chainstore.auth.dto.CustomerProfileUpdateReqDTO;
+import com.chainstore.auth.dto.CustomerRspDTO;
+import com.chainstore.auth.service.CustomerService;
+import com.chainstore.auth.service.ShopAccessService;
 import com.chainstore.common.security.LoginUser;
 import com.chainstore.common.web.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -20,27 +22,27 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/mall/v1/{shopCode}/me")
 @PreAuthorize("hasAuthority('REALM_CUSTOMER')")
-public class CustomerProfileController {
+public class MallMeController {
 
-    private final ShopAccess shops;
+    private final ShopAccessService shops;
     private final CustomerService customers;
 
-    public CustomerProfileController(ShopAccess shops, CustomerService customers) {
+    public MallMeController(ShopAccessService shops, CustomerService customers) {
         this.shops = shops;
         this.customers = customers;
     }
 
     @Operation(summary = "当前顾客")
     @GetMapping
-    public ApiResponse<CustomerView> me(@PathVariable String shopCode, @AuthenticationPrincipal LoginUser user) {
+    public ApiResponse<CustomerRspDTO> me(@PathVariable String shopCode, @AuthenticationPrincipal LoginUser user) {
         shops.require(shopCode);
         return ApiResponse.ok(customers.profile(user.userId()));
     }
 
     @Operation(summary = "修改昵称、头像", description = "整体更新：avatarKey 传 null 表示不设置头像")
     @PutMapping
-    public ApiResponse<CustomerView> update(@PathVariable String shopCode, @AuthenticationPrincipal LoginUser user,
-            @Valid @RequestBody UpdateProfileRequest request) {
+    public ApiResponse<CustomerRspDTO> update(@PathVariable String shopCode, @AuthenticationPrincipal LoginUser user,
+            @Valid @RequestBody CustomerProfileUpdateReqDTO request) {
         shops.require(shopCode);
         return ApiResponse.ok(customers.updateProfile(user.userId(), request));
     }

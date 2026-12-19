@@ -1,6 +1,9 @@
-package com.chainstore.auth.internal.customer;
+package com.chainstore.auth.service.impl;
 
 import com.chainstore.auth.api.AuthErrorCode;
+import com.chainstore.auth.config.SmsCodeProperties;
+import com.chainstore.auth.enums.SmsScene;
+import com.chainstore.auth.service.VerificationCodeService;
 import com.chainstore.common.error.BizException;
 import com.chainstore.common.sms.SmsSendException;
 import com.chainstore.common.sms.SmsService;
@@ -34,7 +37,7 @@ import org.springframework.stereotype.Service;
  */
 @Service
 @EnableConfigurationProperties(SmsCodeProperties.class)
-public class VerificationCodeService {
+public class VerificationCodeServiceImpl implements VerificationCodeService {
 
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("yyyyMMdd");
     private static final DateTimeFormatter HOUR = DateTimeFormatter.ofPattern("yyyyMMddHH");
@@ -90,7 +93,7 @@ public class VerificationCodeService {
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
-    public VerificationCodeService(StringRedisTemplate redis, SmsService sms, SmsCodeProperties properties, Clock clock) {
+    public VerificationCodeServiceImpl(StringRedisTemplate redis, SmsService sms, SmsCodeProperties properties, Clock clock) {
         this.redis = redis;
         this.sms = sms;
         this.properties = properties;
@@ -103,6 +106,7 @@ public class VerificationCodeService {
      * @return 多少秒后可以再次发送
      * @throws BizException 超频（{@code 122001}–{@code 122003}）或短信通道失败（{@code 129001}）
      */
+    @Override
     public int send(SmsScene scene, String phone, String clientIp) {
         LocalDateTime now = LocalDateTime.now(clock);
         long nowMillis = clock.millis();
@@ -149,6 +153,7 @@ public class VerificationCodeService {
     }
 
     /** 校验验证码；通过后验证码即作废。不存在、已过期、不匹配都返回 false。 */
+    @Override
     public boolean verify(SmsScene scene, String phone, String code) {
         if (code == null || !code.matches("\\d{6}")) {
             return false;

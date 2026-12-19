@@ -4,9 +4,10 @@ import com.chainstore.auth.api.CustomerApi;
 import com.chainstore.auth.api.dto.CustomerAddressSnapshotDTO;
 import com.chainstore.auth.api.dto.CustomerBriefDTO;
 import com.chainstore.auth.convert.CustomerAddressConvert;
-import com.chainstore.auth.internal.customer.CustomerAddress;
-import com.chainstore.auth.internal.customer.CustomerAddressMapper;
-import com.chainstore.auth.internal.customer.CustomerMapper;
+import com.chainstore.auth.convert.CustomerConvert;
+import com.chainstore.auth.mapper.CustomerAddressMapper;
+import com.chainstore.auth.mapper.CustomerMapper;
+import com.chainstore.auth.model.CustomerAddress;
 import com.chainstore.common.region.RegionService;
 import java.util.Collection;
 import java.util.List;
@@ -44,7 +45,7 @@ public class CustomerApiImpl implements CustomerApi {
             return Map.of();
         }
         return mapper.selectBriefsByIds(customerIds).stream()
-                .map(c -> new CustomerBriefDTO(c.getId(), maskPhone(c.getPhone()), c.getNickname()))
+                .map(CustomerConvert::toBrief)
                 .collect(Collectors.toMap(CustomerBriefDTO::getId, Function.identity()));
     }
 
@@ -68,13 +69,4 @@ public class CustomerApiImpl implements CustomerApi {
                 .filter(phone -> phone != null && !phone.isBlank())
                 .findFirst();
     }
-
-    /** {@code 13988206620} → {@code 139****6620}（与顾客资料接口的脱敏规则一致）。 */
-    static String maskPhone(String phone) {
-        if (phone == null || phone.length() < 7) {
-            return "****";
-        }
-        return phone.substring(0, 3) + "****" + phone.substring(phone.length() - 4);
-    }
-
 }

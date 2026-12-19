@@ -1,25 +1,24 @@
-package com.chainstore.auth.internal.customer;
+package com.chainstore.auth.service.impl;
 
+import com.chainstore.auth.service.ShopAccessService;
 import com.chainstore.common.error.BizException;
 import com.chainstore.platform.api.PlatformErrorCode;
 import com.chainstore.platform.api.ShopDirectory;
 import com.chainstore.platform.api.ShopRef;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 /** C 端接口进入店铺：把路径里的 shopCode 解析成商户，只放行营业中的店铺。 */
-@Component
-class ShopAccess {
+@Service
+public class ShopAccessServiceImpl implements ShopAccessService {
 
     private final ShopDirectory shops;
 
-    ShopAccess(ShopDirectory shops) {
+    public ShopAccessServiceImpl(ShopDirectory shops) {
         this.shops = shops;
     }
 
-    /**
-     * @throws BizException {@code 113001} 店铺不存在；{@code 111001} 店铺暂停营业（已停用）
-     */
-    ShopRef require(String shopCode) {
+    @Override
+    public ShopRef require(String shopCode) {
         ShopRef shop = shops.findByShopCode(shopCode)
                 .orElseThrow(() -> new BizException(PlatformErrorCode.SHOP_NOT_FOUND));
         if (!shop.active()) {

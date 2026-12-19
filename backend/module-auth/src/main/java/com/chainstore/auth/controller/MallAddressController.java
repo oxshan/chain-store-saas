@@ -1,7 +1,9 @@
-package com.chainstore.auth.internal.customer;
+package com.chainstore.auth.controller;
 
-import com.chainstore.auth.internal.customer.CustomerDtos.AddressRequest;
-import com.chainstore.auth.internal.customer.CustomerDtos.AddressView;
+import com.chainstore.auth.dto.CustomerAddressReqDTO;
+import com.chainstore.auth.dto.CustomerAddressRspDTO;
+import com.chainstore.auth.service.CustomerAddressService;
+import com.chainstore.auth.service.ShopAccessService;
 import com.chainstore.common.security.LoginUser;
 import com.chainstore.common.web.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -24,42 +26,45 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/mall/v1/{shopCode}/addresses")
 @PreAuthorize("hasAuthority('REALM_CUSTOMER')")
-public class CustomerAddressController {
+public class MallAddressController {
 
-    private final ShopAccess shops;
+    private final ShopAccessService shops;
     private final CustomerAddressService addresses;
 
-    public CustomerAddressController(ShopAccess shops, CustomerAddressService addresses) {
+    public MallAddressController(ShopAccessService shops, CustomerAddressService addresses) {
         this.shops = shops;
         this.addresses = addresses;
     }
 
     @Operation(summary = "我的收货地址", description = "默认地址排在最前；最多 20 个，不分页")
     @GetMapping
-    public ApiResponse<List<AddressView>> list(@PathVariable String shopCode, @AuthenticationPrincipal LoginUser user) {
+    public ApiResponse<List<CustomerAddressRspDTO>> list(@PathVariable String shopCode,
+            @AuthenticationPrincipal LoginUser user) {
         shops.require(shopCode);
         return ApiResponse.ok(addresses.list(user.userId()));
     }
 
     @Operation(summary = "新增收货地址", description = "第一个地址自动成为默认地址；超过 20 个返回 122005")
     @PostMapping
-    public ApiResponse<AddressView> create(@PathVariable String shopCode, @AuthenticationPrincipal LoginUser user,
-            @Valid @RequestBody AddressRequest request) {
+    public ApiResponse<CustomerAddressRspDTO> create(@PathVariable String shopCode,
+            @AuthenticationPrincipal LoginUser user,
+            @Valid @RequestBody CustomerAddressReqDTO request) {
         shops.require(shopCode);
         return ApiResponse.ok(addresses.create(user.userId(), request));
     }
 
     @Operation(summary = "修改收货地址", description = "整体更新")
     @PutMapping("/{id}")
-    public ApiResponse<AddressView> update(@PathVariable String shopCode, @PathVariable long id,
-            @AuthenticationPrincipal LoginUser user, @Valid @RequestBody AddressRequest request) {
+    public ApiResponse<CustomerAddressRspDTO> update(@PathVariable String shopCode, @PathVariable long id,
+            @AuthenticationPrincipal LoginUser user, @Valid @RequestBody CustomerAddressReqDTO request) {
         shops.require(shopCode);
         return ApiResponse.ok(addresses.update(user.userId(), id, request));
     }
 
     @Operation(summary = "删除收货地址")
     @DeleteMapping("/{id}")
-    public ApiResponse<Void> delete(@PathVariable String shopCode, @PathVariable long id, @AuthenticationPrincipal LoginUser user) {
+    public ApiResponse<Void> delete(@PathVariable String shopCode, @PathVariable long id,
+            @AuthenticationPrincipal LoginUser user) {
         shops.require(shopCode);
         addresses.delete(user.userId(), id);
         return ApiResponse.ok();
@@ -67,7 +72,7 @@ public class CustomerAddressController {
 
     @Operation(summary = "设为默认地址", description = "原来的默认地址自动取消")
     @PatchMapping("/{id}/default")
-    public ApiResponse<AddressView> setDefault(@PathVariable String shopCode, @PathVariable long id,
+    public ApiResponse<CustomerAddressRspDTO> setDefault(@PathVariable String shopCode, @PathVariable long id,
             @AuthenticationPrincipal LoginUser user) {
         shops.require(shopCode);
         return ApiResponse.ok(addresses.setDefault(user.userId(), id));

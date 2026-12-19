@@ -10,12 +10,11 @@ import static org.mockito.Mockito.when;
 
 import com.chainstore.common.tenant.MerchantContext;
 import com.chainstore.fulfillment.api.TrackResult;
+import com.chainstore.fulfillment.config.Kuaidi100Properties;
 import com.chainstore.fulfillment.dto.Kuaidi100CallbackRspDTO;
-import com.chainstore.fulfillment.internal.logistics.Kuaidi100Properties;
-import com.chainstore.fulfillment.internal.logistics.Kuaidi100PushParser;
-import com.chainstore.fulfillment.internal.logistics.LogisticsCompany;
 import com.chainstore.fulfillment.mapper.LogisticsCompanyQueryMapper;
 import com.chainstore.fulfillment.mapper.ShipmentMapper;
+import com.chainstore.fulfillment.model.LogisticsCompany;
 import com.chainstore.fulfillment.model.Shipment;
 import com.chainstore.fulfillment.service.ShipmentTraceIngestionService;
 import com.chainstore.fulfillment.service.TrackNotifyLogService;

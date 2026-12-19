@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 多租户插件给 ful_freight_rule 自动加 merchant_id 条件 -->
+<mapper namespace="com.chainstore.fulfillment.mapper.FreightRuleMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.fulfillment.model.FreightRule">
+        <id column="id" property="id"/>
+        <result column="merchant_id" property="merchantId"/>
+        <result column="template_id" property="templateId"/>
+        <result column="region_codes" property="regionCodes"/>
+        <result column="is_default" property="isDefault"/>
+        <result column="first_unit" property="firstUnit"/>
+        <result column="first_fee" property="firstFee"/>
+        <result column="additional_unit" property="additionalUnit"/>
+        <result column="additional_fee" property="additionalFee"/>
+        <result column="deliverable" property="deliverable"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+        <result column="deleted" property="deleted"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, merchant_id, template_id, region_codes, is_default, first_unit, first_fee,
+        additional_unit, additional_fee, deliverable, created_at, updated_at, created_by, updated_by, deleted
+    </sql>
+
+    <select id="selectByTemplateIds" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM ful_freight_rule
+        WHERE deleted = 0
+          AND template_id IN
+          <foreach collection="templateIds" item="templateId" open="(" separator="," close=")">
+              #{templateId}
+          </foreach>
+        ORDER BY id ASC
+    </select>
+
+    <update id="softDeleteByTemplateId">
+        UPDATE ful_freight_rule
+        SET deleted = 1,
+            updated_at = #{updatedAt}
+            <if test="updatedBy != null">, updated_by = #{updatedBy}</if>
+        WHERE template_id = #{templateId}
+          AND deleted = 0
+    </update>
+</mapper>

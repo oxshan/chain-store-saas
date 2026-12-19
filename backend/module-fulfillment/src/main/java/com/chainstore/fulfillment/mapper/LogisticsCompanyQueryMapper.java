@@ -1,6 +1,6 @@
 package com.chainstore.fulfillment.mapper;
 
-import com.chainstore.fulfillment.internal.logistics.LogisticsCompany;
+import com.chainstore.fulfillment.model.LogisticsCompany;
 import java.util.Collection;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;

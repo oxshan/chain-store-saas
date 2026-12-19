@@ -10,6 +10,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.chainstore.app.demo.enums.DemoNoteStatus;
+import com.chainstore.app.demo.mapper.DemoNoteMapper;
+import com.chainstore.app.demo.model.DemoNote;
 import com.chainstore.app.support.IntegrationTest;
 import com.chainstore.common.tenant.MerchantContext;
 import com.chainstore.common.tenant.MissingMerchantContextException;

@@ -1,0 +1,27 @@
+# 生产环境配置（SPRING_PROFILES_ACTIVE=prod）：关闭 Swagger 与模拟子商户号、指向真实上游地址并收敛日志级别。
+# 敏感配置及商户凭证一律由环境变量注入，无硬编码默认值。
+springdoc:
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:false}
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:false}
+
+chainstore:
+  payment:
+    wechat:
+      base-url: ${WECHATPAY_BASE_URL:https://api.mch.weixin.qq.com}
+      sp-mchid: ${WECHATPAY_SP_MCHID:}
+      sp-appid: ${WECHATPAY_SP_APPID:}
+      mock-sub-merchant: ${WECHATPAY_MOCK_SUB_MERCHANT:false}
+  logistics:
+    kuaidi100:
+      base-url: ${KUAIDI100_URL:https://poll.kuaidi100.com}
+  geo:
+    amap:
+      base-url: ${AMAP_URL:https://restapi.amap.com}
+
+logging:
+  level:
+    root: INFO
+    com.chainstore: INFO
+    org.springframework.web: WARN

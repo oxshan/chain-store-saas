@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- ArchUnit 规则测试夹具：完全合规的 Mapper XML（验证注释中的 SELECT * 与 COUNT(*) 不误报）。 -->
+<mapper namespace="archfixture.order.mapper.GoodOrderMapper">
+    <resultMap id="BaseResultMap" type="archfixture.order.model.GoodOrderEntity">
+        <id column="id" property="id"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id
+    </sql>
+
+    <!-- 注释里的 SELECT * FROM ord_order 不应误报 -->
+    <select id="findById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM ord_order
+        WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <select id="countActive" resultType="long">
+        SELECT COUNT(*)
+        FROM ord_order
+        WHERE deleted = 0
+    </select>
+</mapper>

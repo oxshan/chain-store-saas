@@ -1,0 +1,29 @@
+# 本地开发配置（SPRING_PROFILES_ACTIVE=dev）：默认开启接口文档、对接本地模拟服务并输出调试日志。
+# 敏感配置仍全部由环境变量注入（见 application.yml），此处不提供任何默认密钥。
+springdoc:
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:true}
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:true}
+
+chainstore:
+  sms:
+    mock:
+      base-url: ${SMS_MOCK_URL:http://localhost:8092}
+  payment:
+    wechat:
+      base-url: ${WECHATPAY_BASE_URL:http://localhost:8091}
+      notify-url: ${WECHATPAY_NOTIFY_URL:http://localhost:8080/api/callback/v1/payments/wechat}
+      mock-sub-merchant: ${WECHATPAY_MOCK_SUB_MERCHANT:true}
+  logistics:
+    kuaidi100:
+      base-url: ${KUAIDI100_URL:http://localhost:8093}
+      callback-url: ${LOGISTICS_CALLBACK_URL:http://localhost:8080/api/callback/v1/logistics/kuaidi100}
+  geo:
+    amap:
+      base-url: ${AMAP_URL:http://localhost:8094}
+
+logging:
+  level:
+    root: INFO
+    com.chainstore: DEBUG

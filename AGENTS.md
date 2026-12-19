@@ -25,14 +25,14 @@
 
 后端是模块化单体：`backend/common`、`backend/module-*`、`backend/app`。
 
-- 每个业务模块的根包是 `com.chainstore.<模块>`，下面分两个包：
-  - `api`：对其他模块暴露的接口、DTO、事件、**错误码枚举**。只放别的模块需要的东西。
-  - `internal`：实体、Mapper、Service 实现、Controller 等一切实现。
-- **模块之间只能依赖对方的 `api` 包**。`api` 不能引用本模块的 `internal`（不要把实体暴露出去）。
+- 每个业务模块的根包是 `com.chainstore.<模块>`，按 `CONVENTIONS.md` §1.1 划分标准分层包，**彻底禁止**使用 `internal` 平铺包：
+  - `api`：对其他模块暴露的契约接口、跨模块 DTO、事件、**错误码枚举**。只放别的模块需要的东西。
+  - 实现分层：`controller`、`service` / `service.impl`、`mapper`、`model`、`dto`、`bo`、`enums`、`convert`、`config`、`job`、`mq`（用不到的包不建）。
+- **模块之间只能依赖对方的 `api` 包**。`api` 只能依赖本模块 `api` 与 `common`（不要把实体或实现类型暴露出去）。
 - **模块只能读写自己前缀的表**（前缀见数据模型第 0 节，例如 order → `ord_`）。需要别的模块的数据就调用它的 `api`，不要联表、不要写别人的表。
 - `common` 不依赖任何业务模块；业务模块不依赖 `app`。`common` 和 `app` 只用 `sys_` 前缀的表。
-- Mapper 必须放在本模块的 `mapper` 包里（CONVENTIONS 1.1）；已合并的旧代码在 `internal` 包里，重构 issue #33 完成前仍允许。
-- 以上由 `backend/app` 里的 `ModuleBoundaryTest`（ArchUnit）强制，违反会让 CI 失败。它检查包依赖、`@TableName`、Mapper 注解里的 SQL、`mapper/**/*.xml` 里的 SQL。**用 `JdbcClient` / `JdbcTemplate` 手写的 SQL 字符串检查不到**，靠自觉和代码审查——业务模块里请用 MyBatis-Plus，不要用 JdbcClient 访问表。
+- 模块内分层与 MyBatis 规范：`controller` 禁止直接依赖 `mapper` 且公共方法签名不暴露 `model` 实体；`mapper` 必须放在 `mapper` 包、以 `Mapper` 结尾，且仅允许本模块 `service.impl` / `job` / `mq` 使用；生产代码禁止 `Wrappers` / `*Wrapper` 与 MyBatis SQL 注解；`mapper/**/*.xml` 禁止 `SELECT *` 且含 SQL 的 XML 必须定义 `BaseResultMap` 与 `Base_Column_List`。
+- 以上由 `backend/app` 里的 `ModuleBoundaryTest` 与 `ConventionsArchTest`（ArchUnit + Mapper XML 巡检）在 CI 中全量强制，违反会让 CI 失败。**用 `JdbcClient` / `JdbcTemplate` 手写的 SQL 字符串检查不到**，靠自觉和代码审查——业务模块里请用 MyBatis-Plus + Mapper XML，不要用 JdbcClient 访问表。
 - 新增模块时：建 Maven 模块 → 加进 `backend/pom.xml` 和 `app` 的依赖 → 在 `ModuleRules.MODULE_TABLE_PREFIX` 登记表前缀 → 更新数据模型文档。
 
 ## 2. 商户隔离（最高优先级）
@@ -63,7 +63,7 @@
 - 取当前时间一律注入 `Clock`，不要直接 `LocalDateTime.now()`，否则没法写时间相关的测试。
 - 写操作防重：创建订单、支付、退款、核销等接口加 `@Idempotent`（要求请求头 `Idempotency-Key`，24 小时内同 key 返回同一结果）。这只是接口层防重，涉及资金、库存、积分的业务还必须有自己的业务唯一键（订单号、流水的 `biz_no` 唯一索引等）。
 - 鉴权：三端各一套 token。需要登录的 C 端接口加 `@PreAuthorize("hasAuthority('REALM_CUSTOMER')")`；角色用 `@PreAuthorize("hasRole('OWNER')")` 这类方法级注解。当前用户用 `@AuthenticationPrincipal LoginUser`。
-- Controller 放在所属模块的 `internal` 包里，加 springdoc 注解（`@Tag`、`@Operation`），接口会自动出现在对应端的文档分组里。
+- Controller 放在所属模块的 `controller` 包里（以 `Controller` 结尾），加 springdoc 注解（`@Tag`、`@Operation`），接口会自动出现在对应端的文档分组里。
 
 ## 4. 数据库
 

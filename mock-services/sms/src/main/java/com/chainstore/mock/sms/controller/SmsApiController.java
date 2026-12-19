@@ -1,6 +1,10 @@
-package com.chainstore.mock.sms;
+package com.chainstore.mock.sms.controller;
 
-import com.chainstore.mock.sms.SmsMessageStore.Message;
+import com.chainstore.mock.sms.dto.SmsErrorRspDTO;
+import com.chainstore.mock.sms.dto.SmsMessageRspDTO;
+import com.chainstore.mock.sms.dto.SmsSendRspDTO;
+import com.chainstore.mock.sms.service.SignatureVerifier;
+import com.chainstore.mock.sms.service.SmsMessageService;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -35,19 +39,13 @@ public class SmsApiController {
     private static final int MAX_PARAM_LENGTH = 200;
 
     private final SignatureVerifier verifier;
-    private final SmsMessageStore store;
+    private final SmsMessageService smsMessageService;
     private final JsonMapper json;
 
-    public SmsApiController(SignatureVerifier verifier, SmsMessageStore store, JsonMapper json) {
+    public SmsApiController(SignatureVerifier verifier, SmsMessageService smsMessageService, JsonMapper json) {
         this.verifier = verifier;
-        this.store = store;
+        this.smsMessageService = smsMessageService;
         this.json = json;
-    }
-
-    public record SendResponse(String messageId) {
-    }
-
-    public record ErrorResponse(String code, String message) {
     }
 
     @PostMapping(value = "/sms/send", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -61,7 +59,7 @@ public class SmsApiController {
         // 先验签再解析请求体：签名覆盖请求体原文
         String failure = verifier.verify(appKey, timestamp, nonce, signature, raw);
         if (failure != null) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(new ErrorResponse("SIGNATURE_INVALID", failure));
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(new SmsErrorRspDTO("SIGNATURE_INVALID", failure));
         }
         JsonNode root;
         try {
@@ -98,21 +96,21 @@ public class SmsApiController {
                 params.put(entry.getKey(), text);
             }
         }
-        Message saved = store.save(phone, templateCode, params);
-        return ResponseEntity.ok(new SendResponse(saved.messageId()));
+        SmsMessageRspDTO saved = smsMessageService.save(phone, templateCode, params);
+        return ResponseEntity.ok(new SmsSendRspDTO(saved.getMessageId()));
     }
 
     @GetMapping("/api/messages")
-    public List<Message> messages(@RequestParam(required = false) String phone,
+    public List<SmsMessageRspDTO> messages(@RequestParam(required = false) String phone,
             @RequestParam(defaultValue = "200") int limit) {
-        return store.recent(phone, limit);
+        return smsMessageService.recent(phone, limit);
     }
 
     @GetMapping("/api/messages/latest")
     public ResponseEntity<Object> latest(@RequestParam String phone) {
-        return store.latest(phone).<ResponseEntity<Object>>map(ResponseEntity::ok)
+        return smsMessageService.latest(phone).<ResponseEntity<Object>>map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND)
-                        .body(new ErrorResponse("NOT_FOUND", "这个手机号还没有收到短信")));
+                        .body(new SmsErrorRspDTO("NOT_FOUND", "这个手机号还没有收到短信")));
     }
 
     private static String text(JsonNode node) {
@@ -120,6 +118,6 @@ public class SmsApiController {
     }
 
     private static ResponseEntity<Object> badRequest(String message) {
-        return ResponseEntity.badRequest().body(new ErrorResponse("BAD_REQUEST", message));
+        return ResponseEntity.badRequest().body(new SmsErrorRspDTO("BAD_REQUEST", message));
     }
 }

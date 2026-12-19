@@ -1,6 +1,7 @@
-package com.chainstore.mock.sms;
+package com.chainstore.mock.sms.controller;
 
-import com.chainstore.mock.sms.SmsMessageStore.Message;
+import com.chainstore.mock.sms.dto.SmsMessageRspDTO;
+import com.chainstore.mock.sms.service.SmsMessageService;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import org.springframework.http.MediaType;
@@ -15,22 +16,22 @@ public class InboxPageController {
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
-    private final SmsMessageStore store;
+    private final SmsMessageService smsMessageService;
 
-    public InboxPageController(SmsMessageStore store) {
-        this.store = store;
+    public InboxPageController(SmsMessageService smsMessageService) {
+        this.smsMessageService = smsMessageService;
     }
 
     @GetMapping(value = "/", produces = MediaType.TEXT_HTML_VALUE + ";charset=UTF-8")
     public String inbox(@RequestParam(required = false) String phone) {
         String filter = phone == null ? "" : phone.trim();
-        List<Message> messages = store.recent(filter, SmsMessageStore.MAX_LIST_SIZE);
+        List<SmsMessageRspDTO> messages = smsMessageService.recent(filter, SmsMessageService.MAX_LIST_SIZE);
         StringBuilder rows = new StringBuilder();
-        for (Message m : messages) {
-            rows.append("<tr><td class=\"phone\">").append(esc(m.phone()))
-                    .append("</td><td>").append(esc(m.content()))
-                    .append("</td><td class=\"tpl\">").append(esc(m.templateCode()))
-                    .append("</td><td class=\"time\">").append(m.createdAt().format(TIME))
+        for (SmsMessageRspDTO m : messages) {
+            rows.append("<tr><td class=\"phone\">").append(esc(m.getPhone()))
+                    .append("</td><td>").append(esc(m.getContent()))
+                    .append("</td><td class=\"tpl\">").append(esc(m.getTemplateCode()))
+                    .append("</td><td class=\"time\">").append(m.getCreatedAt().format(TIME))
                     .append("</td></tr>\n");
         }
         if (messages.isEmpty()) {

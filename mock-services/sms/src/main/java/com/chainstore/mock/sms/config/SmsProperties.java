@@ -1,4 +1,4 @@
-package com.chainstore.mock.sms;
+package com.chainstore.mock.sms.config;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;

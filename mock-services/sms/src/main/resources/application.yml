@@ -18,6 +18,11 @@ management:
       exposure:
         include: health
 
+mybatis-plus:
+  mapper-locations: classpath*:mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+
 mock-sms:
   # 调用方凭证：AppKey + AppSecret（HMAC-SHA256 签名）。密钥没有默认值，缺失时启动失败
   app-key: ${SMS_MOCK_APP_KEY:chain-store}

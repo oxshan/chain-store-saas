@@ -1,8 +1,10 @@
-package com.chainstore.mock.sms;
+package com.chainstore.mock.sms.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.chainstore.mock.sms.config.SmsProperties;
+import com.chainstore.mock.sms.service.SignatureVerifier;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
@@ -17,7 +19,7 @@ class SignatureVerifierTest {
     private static final Instant NOW = Instant.parse("2026-12-15T10:00:00Z");
     private static final byte[] BODY = "{\"phone\":\"13800000000\"}".getBytes(StandardCharsets.UTF_8);
 
-    private final SignatureVerifier verifier = new SignatureVerifier(
+    private final SignatureVerifier verifier = new SignatureVerifierImpl(
             new SmsProperties("app", SECRET, Duration.ofMinutes(5), Map.of()), Clock.fixed(NOW, ZoneOffset.UTC));
 
     private String verifyAt(Instant timestamp) {

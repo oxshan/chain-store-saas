@@ -1,4 +1,4 @@
-package com.chainstore.mock.logistics;
+package com.chainstore.mock.logistics.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

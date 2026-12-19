@@ -10,6 +10,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.chainstore.mock.logistics.enums.TrackState;
+import com.chainstore.mock.logistics.job.LogisticsScheduler;
+import com.chainstore.mock.logistics.service.impl.Kuaidi100Sign;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;

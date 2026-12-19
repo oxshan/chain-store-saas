@@ -1,7 +1,8 @@
-package com.chainstore.mock.logistics;
+package com.chainstore.mock.logistics.service.impl;
 
-import com.chainstore.mock.logistics.WaybillStore.Trace;
-import com.chainstore.mock.logistics.WaybillStore.Waybill;
+import com.chainstore.mock.logistics.enums.TrackState;
+import com.chainstore.mock.logistics.model.Waybill;
+import com.chainstore.mock.logistics.model.WaybillTrace;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -15,7 +16,7 @@ import java.util.Map;
  * 4、8 = 再加高级物流状态值（statusCode）、位置、路由信息，此时顶层 state 也是高级物流状态值。
  * 预计到达时间、预估路线（resultv2=8）没有模拟。
  */
-public final class ResultBuilder {
+final class ResultBuilder {
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
@@ -23,18 +24,18 @@ public final class ResultBuilder {
     }
 
     /** @param tracesNewestFirst 全量轨迹，最新的在最前（快递 100 的默认顺序） */
-    public static Map<String, Object> lastResult(Waybill waybill, List<Trace> tracesNewestFirst, String resultv2, boolean ascending) {
+    static Map<String, Object> lastResult(Waybill waybill, List<WaybillTrace> tracesNewestFirst, String resultv2, boolean ascending) {
         boolean withArea = "1".equals(resultv2) || advanced(resultv2);
         boolean advanced = advanced(resultv2);
-        TrackState state = waybill.state();
+        TrackState state = waybill.resolveState();
 
         List<Map<String, Object>> data = new ArrayList<>();
-        for (Trace trace : tracesNewestFirst) {
-            TrackState traceState = trace.state();
+        for (WaybillTrace trace : tracesNewestFirst) {
+            TrackState traceState = trace.resolveState();
             Map<String, Object> item = new LinkedHashMap<>();
-            String time = trace.traceTime().format(TIME);
+            String time = trace.getTraceTime().format(TIME);
             item.put("time", time);
-            item.put("context", trace.context());
+            item.put("context", trace.getContext());
             item.put("ftime", time);
             if (withArea) {
                 item.put("areaCode", traceState.area().areaCode());
@@ -55,9 +56,9 @@ public final class ResultBuilder {
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("message", "ok");
-        result.put("nu", waybill.num());
+        result.put("nu", waybill.getNum());
         result.put("ischeck", state.signed() ? "1" : "0");
-        result.put("com", waybill.com());
+        result.put("com", waybill.getCom());
         result.put("status", "200");
         result.put("data", data);
         result.put("state", advanced ? state.code() : state.basicCode());
@@ -65,7 +66,7 @@ public final class ResultBuilder {
         if (advanced && !tracesNewestFirst.isEmpty()) {
             Map<String, Object> route = new LinkedHashMap<>();
             route.put("from", place(TrackState.COLLECTED.area()));
-            route.put("cur", place(tracesNewestFirst.getFirst().state().area()));
+            route.put("cur", place(tracesNewestFirst.getFirst().resolveState().area()));
             route.put("to", place(TrackState.SIGNED.area()));
             result.put("routeInfo", route);
             result.put("isLoop", false);
@@ -74,8 +75,8 @@ public final class ResultBuilder {
     }
 
     /** 推送的 param：监控状态 + 全量查询结果。 */
-    public static Map<String, Object> pushParam(Waybill waybill, List<Trace> tracesNewestFirst, String monitorStatus) {
-        TrackState state = waybill.state();
+    static Map<String, Object> pushParam(Waybill waybill, List<WaybillTrace> tracesNewestFirst, String monitorStatus) {
+        TrackState state = waybill.resolveState();
         Map<String, Object> param = new LinkedHashMap<>();
         param.put("status", monitorStatus);
         param.put("billstatus", state.signed() ? "check" : "got");
@@ -83,7 +84,7 @@ public final class ResultBuilder {
         param.put("autoCheck", "0");
         param.put("comOld", "");
         param.put("comNew", "");
-        param.put("lastResult", lastResult(waybill, tracesNewestFirst, waybill.resultv2(), false));
+        param.put("lastResult", lastResult(waybill, tracesNewestFirst, waybill.getResultv2(), false));
         return param;
     }
 

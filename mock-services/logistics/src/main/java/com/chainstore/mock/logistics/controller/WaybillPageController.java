@@ -1,10 +1,16 @@
-package com.chainstore.mock.logistics;
+package com.chainstore.mock.logistics.controller;
 
-import com.chainstore.mock.logistics.WaybillService.Advanced;
-import com.chainstore.mock.logistics.WaybillStore.PushLog;
-import com.chainstore.mock.logistics.WaybillStore.Trace;
-import com.chainstore.mock.logistics.WaybillStore.Waybill;
+import com.chainstore.mock.logistics.bo.AdvanceResultBO;
+import com.chainstore.mock.logistics.bo.PushLogDetailBO;
+import com.chainstore.mock.logistics.bo.WaybillPageBO;
+import com.chainstore.mock.logistics.bo.WaybillPageDetailBO;
+import com.chainstore.mock.logistics.bo.WaybillTracePageBO;
+import com.chainstore.mock.logistics.config.LogisticsProperties;
+import com.chainstore.mock.logistics.enums.TrackState;
+import com.chainstore.mock.logistics.service.PushService;
+import com.chainstore.mock.logistics.service.WaybillService;
 import java.net.URI;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -42,13 +48,11 @@ public class WaybillPageController {
             PushService.TRIGGER_SUBSCRIBE, "订阅后首次", PushService.TRIGGER_AUTO, "自动推进",
             PushService.TRIGGER_MANUAL, "手动推进", PushService.TRIGGER_RESEND, "手动重发");
 
-    private final WaybillStore store;
     private final WaybillService waybills;
     private final PushService pushes;
     private final LogisticsProperties properties;
 
-    public WaybillPageController(WaybillStore store, WaybillService waybills, PushService pushes, LogisticsProperties properties) {
-        this.store = store;
+    public WaybillPageController(WaybillService waybills, PushService pushes, LogisticsProperties properties) {
         this.waybills = waybills;
         this.pushes = pushes;
         this.properties = properties;
@@ -58,16 +62,16 @@ public class WaybillPageController {
     public String page(@RequestParam(required = false) Long id, @RequestParam(required = false) String q,
             @RequestParam(required = false) String notice) {
         String keyword = q == null ? "" : q.trim();
-        List<Waybill> list = store.recent(keyword, WaybillStore.MAX_LIST_SIZE);
-        Optional<Waybill> selected = id == null ? Optional.empty() : store.find(id);
+        List<WaybillPageBO> list = waybills.recentForPage(keyword, WaybillService.MAX_LIST_SIZE);
+        Optional<WaybillPageDetailBO> selected = id == null ? Optional.empty() : waybills.findPageDetail(id);
 
         StringBuilder rows = new StringBuilder();
-        for (Waybill w : list) {
-            boolean active = selected.isPresent() && selected.get().id() == w.id();
-            rows.append("<tr class=\"").append(active ? "active" : "").append("\"><td>").append(esc(companyName(w.com())))
-                    .append("</td><td class=\"mono\"><a href=\"").append(esc(link(w.id(), keyword, null))).append("\">")
-                    .append(esc(w.num())).append("</a></td><td>").append(badge(w.state()))
-                    .append("</td><td class=\"url\">").append(w.subscribed() ? esc(w.callbackUrl()) : "<span class=\"muted\">未订阅</span>")
+        for (WaybillPageBO w : list) {
+            boolean active = selected.isPresent() && selected.get().getWaybill().getId().equals(w.getId());
+            rows.append("<tr class=\"").append(active ? "active" : "").append("\"><td>").append(esc(companyName(w.getCom())))
+                    .append("</td><td class=\"mono\"><a href=\"").append(esc(link(w.getId(), keyword, null))).append("\">")
+                    .append(esc(w.getNum())).append("</a></td><td>").append(badge(w.getState()))
+                    .append("</td><td class=\"url\">").append(w.isSubscribed() ? esc(w.getCallbackUrl()) : "<span class=\"muted\">未订阅</span>")
                     .append("</td><td class=\"nowrap\">").append(autoText(w))
                     .append("</td></tr>\n");
         }
@@ -77,7 +81,7 @@ public class WaybillPageController {
                     .append("</td></tr>\n");
         }
 
-        String detail = selected.map(w -> detail(w, keyword))
+        String detail = selected.map(d -> detail(d, keyword))
                 .orElse("<div class=\"panel placeholder\">在左边选一个运单，查看轨迹并手动推进</div>");
         return PAGE.replace("{{keyword}}", esc(keyword))
                 .replace("{{count}}", Integer.toString(list.size()))
@@ -90,15 +94,15 @@ public class WaybillPageController {
     @PostMapping("/waybills/{id}/advance")
     public ResponseEntity<Void> advance(@PathVariable long id, @RequestParam String state,
             @RequestParam(required = false) String context, @RequestParam(required = false) String q) {
-        Optional<TrackState> target = WaybillApiController.parseState(state);
+        Optional<TrackState> target = TrackState.parse(state);
         if (target.isEmpty()) {
             return redirect(id, q, "状态不正确");
         }
-        Optional<Advanced> advanced = waybills.advance(id, target.get(), context);
+        Optional<AdvanceResultBO> advanced = waybills.advance(id, target.get(), context);
         if (advanced.isEmpty()) {
             return redirect(id, q, "运单不存在或已结束，不能再推进");
         }
-        Long taskId = advanced.get().pushTaskId();
+        Long taskId = advanced.get().getPushTaskId();
         if (taskId == null) {
             return redirect(id, q, "已推进到「" + target.get().displayName() + "」。运单未订阅，没有推送");
         }
@@ -126,19 +130,20 @@ public class WaybillPageController {
         return redirect(id, q, enabled ? "已开启自动推进" : "已关闭自动推进");
     }
 
-    private String detail(Waybill w, String keyword) {
+    private String detail(WaybillPageDetailBO detail, String keyword) {
+        WaybillPageBO w = detail.getWaybill();
         StringBuilder html = new StringBuilder();
-        html.append("<div class=\"panel\"><div class=\"title\">").append(esc(companyName(w.com()))).append(" <span class=\"mono\">")
-                .append(esc(w.num())).append("</span> ").append(badge(w.state())).append("</div>");
+        html.append("<div class=\"panel\"><div class=\"title\">").append(esc(companyName(w.getCom()))).append(" <span class=\"mono\">")
+                .append(esc(w.getNum())).append("</span> ").append(badge(w.getState())).append("</div>");
         html.append("<dl>");
-        html.append("<dt>公司编码</dt><dd class=\"mono\">").append(esc(w.com())).append("</dd>");
-        html.append("<dt>监控状态</dt><dd>").append(w.finished() ? "shutdown（已结束）" : "polling（监控中）").append("</dd>");
+        html.append("<dt>公司编码</dt><dd class=\"mono\">").append(esc(w.getCom())).append("</dd>");
+        html.append("<dt>监控状态</dt><dd>").append(w.isFinished() ? "shutdown（已结束）" : "polling（监控中）").append("</dd>");
         html.append("<dt>订阅</dt><dd>");
-        if (w.subscribed()) {
-            html.append("<span class=\"url\">").append(esc(w.callbackUrl())).append("</span><br><span class=\"muted\">")
-                    .append(w.subscribedAt() == null ? "" : w.subscribedAt().format(TIME) + " 订阅 · ")
-                    .append(w.salt() == null || w.salt().isEmpty() ? "未提供 salt，推送不带 sign" : "推送带 sign")
-                    .append(" · resultv2=").append(esc(w.resultv2() == null ? "空" : w.resultv2())).append("</span>");
+        if (w.isSubscribed()) {
+            html.append("<span class=\"url\">").append(esc(w.getCallbackUrl())).append("</span><br><span class=\"muted\">")
+                    .append(w.getSubscribedAt() == null ? "" : w.getSubscribedAt().format(TIME) + " 订阅 · ")
+                    .append(w.getSalt() == null || w.getSalt().isEmpty() ? "未提供 salt，推送不带 sign" : "推送带 sign")
+                    .append(" · resultv2=").append(esc(w.getResultv2() == null ? "空" : w.getResultv2())).append("</span>");
         } else {
             html.append("<span class=\"muted\">未订阅（由实时查询创建），推进时不推送</span>");
         }
@@ -147,55 +152,56 @@ public class WaybillPageController {
         // 操作
         String hidden = "<input type=\"hidden\" name=\"q\" value=\"" + esc(keyword) + "\">";
         html.append("<div class=\"actions\">");
-        if (!w.finished()) {
-            html.append("<form method=\"post\" action=\"/waybills/").append(w.id()).append("/advance\" class=\"advance\">").append(hidden)
+        if (!w.isFinished()) {
+            html.append("<form method=\"post\" action=\"/waybills/").append(w.getId()).append("/advance\" class=\"advance\">").append(hidden)
                     .append("<select name=\"state\" aria-label=\"推进到的状态\">");
-            TrackState suggested = w.state().nextAuto().orElse(TrackState.DELIVERING);
+            TrackState suggested = w.getState().nextAuto().orElse(TrackState.DELIVERING);
             for (TrackState state : TrackState.values()) {
                 html.append("<option value=\"").append(state.code()).append("\"").append(state == suggested ? " selected" : "")
                         .append(">").append(esc(optionLabel(state))).append("</option>");
             }
             html.append("</select><input type=\"text\" name=\"context\" maxlength=\"500\" placeholder=\"轨迹内容（留空用默认文案）\" autocomplete=\"off\">")
                     .append("<button type=\"submit\">手动推进</button></form>");
-            html.append("<form method=\"post\" action=\"/waybills/").append(w.id()).append("/auto\">").append(hidden)
-                    .append("<input type=\"hidden\" name=\"enabled\" value=\"").append(!w.autoAdvance()).append("\">")
-                    .append("<button type=\"submit\" class=\"plain\">").append(w.autoAdvance() ? "关闭自动推进" : "开启自动推进")
+            html.append("<form method=\"post\" action=\"/waybills/").append(w.getId()).append("/auto\">").append(hidden)
+                    .append("<input type=\"hidden\" name=\"enabled\" value=\"").append(!w.isAutoAdvance()).append("\">")
+                    .append("<button type=\"submit\" class=\"plain\">").append(w.isAutoAdvance() ? "关闭自动推进" : "开启自动推进")
                     .append("</button></form>");
         }
-        if (w.subscribed()) {
-            html.append("<form method=\"post\" action=\"/waybills/").append(w.id()).append("/resend\">").append(hidden)
+        if (w.isSubscribed()) {
+            html.append("<form method=\"post\" action=\"/waybills/").append(w.getId()).append("/resend\">").append(hidden)
                     .append("<button type=\"submit\" class=\"plain\">重发推送</button></form>");
         }
         html.append("</div></div>");
 
         // 轨迹
-        List<Trace> traces = store.traces(w.id());
+        List<WaybillTracePageBO> traces = detail.getTraces();
         html.append("<div class=\"panel\"><div class=\"subtitle\">轨迹明细（").append(traces.size()).append(" 条，最新在前）</div><ol class=\"timeline\">");
-        for (Trace t : traces) {
-            html.append("<li><div class=\"when\">").append(t.traceTime().format(TIME)).append(" ").append(badge(t.state()))
-                    .append("</div><div>").append(esc(t.context())).append("</div><div class=\"muted\">")
-                    .append(esc(t.state().area().areaName())).append("</div></li>");
+        for (WaybillTracePageBO t : traces) {
+            html.append("<li><div class=\"when\">").append(t.getTraceTime().format(TIME)).append(" ").append(badge(t.getState()))
+                    .append("</div><div>").append(esc(t.getContext())).append("</div><div class=\"muted\">")
+                    .append(esc(t.getState().area().areaName())).append("</div></li>");
         }
         html.append("</ol></div>");
 
         // 推送记录
-        List<PushLog> logs = store.logs(w.id());
+        List<PushLogDetailBO> logs = detail.getPushLogs();
         html.append("<div class=\"panel\"><div class=\"subtitle\">推送记录（").append(logs.size()).append(" 次请求，最新在前）</div>");
         html.append("<table class=\"logs\"><thead><tr><th>时间</th><th>触发</th><th>次数</th><th>结果</th><th>回调响应</th></tr></thead><tbody>");
-        for (PushLog l : logs) {
-            html.append("<tr><td class=\"nowrap\">").append(l.createdAt().format(SHORT_TIME)).append("</td><td class=\"nowrap\">")
-                    .append(esc(TRIGGER_NAMES.getOrDefault(l.triggerType(), l.triggerType()))).append("</td><td>第 ")
-                    .append(l.attempt()).append(" 次</td><td class=\"nowrap\">")
-                    .append(l.success() ? "<span class=\"ok\">成功</span>" : "<span class=\"fail\">失败</span>")
-                    .append(l.success() ? "" : "<br><span class=\"muted\">" + esc(taskStatusText(l.taskStatus())) + "</span>")
-                    .append("</td><td class=\"resp\">").append(l.httpStatus() == null ? "" : "HTTP " + l.httpStatus() + " ")
-                    .append(esc(l.success() ? abbreviate(l.responseBody()) : l.error()))
-                    .append(l.success() || l.responseBody() == null || l.responseBody().isBlank() ? ""
-                            : "<br><span class=\"muted\">" + esc(abbreviate(l.responseBody())) + "</span>")
+        for (PushLogDetailBO l : logs) {
+            boolean ok = Boolean.TRUE.equals(l.getSuccess());
+            html.append("<tr><td class=\"nowrap\">").append(l.getCreatedAt().format(SHORT_TIME)).append("</td><td class=\"nowrap\">")
+                    .append(esc(TRIGGER_NAMES.getOrDefault(l.getTriggerType(), l.getTriggerType()))).append("</td><td>第 ")
+                    .append(l.getAttempt()).append(" 次</td><td class=\"nowrap\">")
+                    .append(ok ? "<span class=\"ok\">成功</span>" : "<span class=\"fail\">失败</span>")
+                    .append(ok ? "" : "<br><span class=\"muted\">" + esc(taskStatusText(l.getTaskStatus())) + "</span>")
+                    .append("</td><td class=\"resp\">").append(l.getHttpStatus() == null ? "" : "HTTP " + l.getHttpStatus() + " ")
+                    .append(esc(ok ? abbreviate(l.getResponseBody()) : l.getError()))
+                    .append(ok || l.getResponseBody() == null || l.getResponseBody().isBlank() ? ""
+                            : "<br><span class=\"muted\">" + esc(abbreviate(l.getResponseBody())) + "</span>")
                     .append("</td></tr>");
         }
         if (logs.isEmpty()) {
-            html.append("<tr><td colspan=\"5\" class=\"empty\">").append(w.subscribed() ? "还没有推送" : "运单未订阅，不会推送").append("</td></tr>");
+            html.append("<tr><td colspan=\"5\" class=\"empty\">").append(w.isSubscribed() ? "还没有推送" : "运单未订阅，不会推送").append("</td></tr>");
         }
         html.append("</tbody></table></div>");
         return html.toString();
@@ -216,14 +222,14 @@ public class WaybillPageController {
         return builder.encode().build().toUriString();
     }
 
-    private String autoText(Waybill w) {
-        if (w.finished()) {
+    private String autoText(WaybillPageBO w) {
+        if (w.isFinished()) {
             return "<span class=\"muted\">已结束</span>";
         }
-        if (!w.autoAdvance()) {
+        if (!w.isAutoAdvance()) {
             return "<span class=\"muted\">关</span>";
         }
-        LocalDateTime next = w.nextAdvanceAt();
+        LocalDateTime next = w.getNextAdvanceAt();
         return "开" + (next == null ? "" : "<span class=\"muted\"> · 下一步 " + next.format(SHORT_TIME) + "</span>");
     }
 
@@ -248,10 +254,10 @@ public class WaybillPageController {
 
     private static String taskStatusText(String status) {
         return switch (status) {
-            case WaybillStore.TASK_PENDING -> "等待重试";
-            case WaybillStore.TASK_ABANDONED -> "已放弃";
-            case WaybillStore.TASK_SUPERSEDED -> "已被新推送取代";
-            case WaybillStore.TASK_SUCCESS -> "之后重试成功";
+            case PushService.TASK_PENDING -> "等待重试";
+            case PushService.TASK_ABANDONED -> "已放弃";
+            case PushService.TASK_SUPERSEDED -> "已被新推送取代";
+            case PushService.TASK_SUCCESS -> "之后重试成功";
             default -> "";
         };
     }
@@ -260,7 +266,7 @@ public class WaybillPageController {
         return COMPANY_NAMES.getOrDefault(com, com);
     }
 
-    private static String humanize(java.time.Duration duration) {
+    private static String humanize(Duration duration) {
         long seconds = duration.toSeconds();
         if (seconds >= 60 && seconds % 60 == 0) {
             return seconds / 60 + " 分钟";

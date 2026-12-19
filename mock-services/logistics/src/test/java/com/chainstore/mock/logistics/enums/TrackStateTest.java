@@ -1,4 +1,4 @@
-package com.chainstore.mock.logistics;
+package com.chainstore.mock.logistics.enums;
 
 import static org.assertj.core.api.Assertions.assertThat;
 

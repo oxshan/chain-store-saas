@@ -1,6 +1,7 @@
-package com.chainstore.mock.logistics;
+package com.chainstore.mock.logistics.enums;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 /**
@@ -87,6 +88,23 @@ public enum TrackState {
             }
         }
         return Optional.empty();
+    }
+
+    /** 支持按高级物流状态值（如 301、6、14）或枚举名（如 SIGNED）解析。 */
+    public static Optional<TrackState> parse(String state) {
+        if (state == null || state.isBlank()) {
+            return Optional.empty();
+        }
+        String text = state.trim();
+        Optional<TrackState> byCode = ofCode(text);
+        if (byCode.isPresent()) {
+            return byCode;
+        }
+        try {
+            return Optional.of(valueOf(text.toUpperCase(Locale.ROOT)));
+        } catch (IllegalArgumentException e) {
+            return Optional.empty();
+        }
     }
 
     /** 轨迹所在的行政区域（resultv2 开启时返回）。 */

@@ -1,7 +1,11 @@
-package com.chainstore.mock.logistics;
+package com.chainstore.mock.logistics.service.impl;
 
-import com.chainstore.mock.logistics.WaybillService.SubscribeOutcome;
-import com.chainstore.mock.logistics.WaybillStore.Waybill;
+import com.chainstore.mock.logistics.config.LogisticsProperties;
+import com.chainstore.mock.logistics.enums.SubscribeOutcome;
+import com.chainstore.mock.logistics.mapper.WaybillTraceMapper;
+import com.chainstore.mock.logistics.model.Waybill;
+import com.chainstore.mock.logistics.service.Kuaidi100Service;
+import com.chainstore.mock.logistics.service.WaybillService;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
@@ -9,25 +13,14 @@ import java.security.MessageDigest;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.regex.Pattern;
-import org.springframework.http.MediaType;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.stereotype.Service;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/**
- * 仿快递 100 的两个接口（路径、表单字段、签名、返回结构、错误码与官方文档一致）：
- *
- * <ul>
- *   <li>{@code POST /poll/query.do} 实时查询；</li>
- *   <li>{@code POST /poll} 订阅。</li>
- * </ul>
- * 和快递 100 一样，出错时也是 HTTP 200，靠响应体里的 {@code returnCode} 区分。
- */
-@RestController
-public class Kuaidi100ApiController {
+/** {@link Kuaidi100Service} 实现。 */
+@Service
+public class Kuaidi100ServiceImpl implements Kuaidi100Service {
 
     private static final Pattern COMPANY = Pattern.compile("^[a-z0-9]{2,32}$");
     private static final int MIN_NUMBER_LENGTH = 6;
@@ -36,24 +29,20 @@ public class Kuaidi100ApiController {
     private static final int MAX_SALT_LENGTH = 128;
 
     private final LogisticsProperties properties;
-    private final WaybillService waybills;
-    private final WaybillStore store;
+    private final WaybillService waybillService;
+    private final WaybillTraceMapper traceMapper;
     private final JsonMapper json;
 
-    public Kuaidi100ApiController(LogisticsProperties properties, WaybillService waybills, WaybillStore store, JsonMapper json) {
+    public Kuaidi100ServiceImpl(LogisticsProperties properties, WaybillService waybillService, WaybillTraceMapper traceMapper,
+            JsonMapper json) {
         this.properties = properties;
-        this.waybills = waybills;
-        this.store = store;
+        this.waybillService = waybillService;
+        this.traceMapper = traceMapper;
         this.json = json;
     }
 
-    /** 实时查询。{@code sign} = MD5(param + key + customer) 转大写。运单不存在时自动创建，带一条「已揽收」轨迹。 */
-    @PostMapping(value = "/poll/query.do", consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE,
-            produces = MediaType.APPLICATION_JSON_VALUE)
-    public Map<String, Object> query(@RequestParam(required = false) String customer,
-            @RequestParam(required = false) String sign,
-            @RequestParam(required = false) String signType,
-            @RequestParam(required = false) String param) {
+    @Override
+    public Map<String, Object> query(String customer, String sign, String signType, String param) {
         if (isBlank(customer) || isBlank(sign) || isBlank(param)) {
             return failure("400", "数据不完整");
         }
@@ -82,16 +71,14 @@ public class Kuaidi100ApiController {
         if (!validNumber(num)) {
             return failure("500", "查询无结果，请隔段时间再查");
         }
-        Waybill waybill = waybills.findOrCreate(com, num);
+        Waybill waybill = waybillService.findOrCreate(com, num);
         boolean ascending = "asc".equalsIgnoreCase(text(root, "order"));
-        return ResultBuilder.lastResult(waybill, store.traces(waybill.id()), text(root, "resultv2"), ascending);
+        return ResultBuilder.lastResult(waybill, traceMapper.selectByWaybillIdDesc(waybill.getId()), text(root, "resultv2"),
+                ascending);
     }
 
-    /** 订阅。授权 key 放在 param 里；成功后马上向 callbackurl 推送一次当前的全量轨迹，之后每次状态推进都推送。 */
-    @PostMapping(value = "/poll", consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE,
-            produces = MediaType.APPLICATION_JSON_VALUE)
-    public Map<String, Object> subscribe(@RequestParam(required = false) String schema,
-            @RequestParam(required = false) String param) {
+    @Override
+    public Map<String, Object> subscribe(String schema, String param) {
         JsonNode root = isBlank(param) ? null : parseObject(param);
         if (root == null) {
             return failure("701", "订阅方的订阅数据存在错误");
@@ -112,7 +99,7 @@ public class Kuaidi100ApiController {
                 || (salt != null && salt.length() > MAX_SALT_LENGTH)) {
             return failure("701", "订阅方的订阅数据存在错误");
         }
-        SubscribeOutcome outcome = waybills.subscribe(company, number, callbackUrl, salt,
+        SubscribeOutcome outcome = waybillService.subscribe(company, number, callbackUrl, salt,
                 text(parameters, "resultv2"), text(parameters, "phone"));
         if (outcome == SubscribeOutcome.DUPLICATE) {
             return failure("501", "重复订阅");

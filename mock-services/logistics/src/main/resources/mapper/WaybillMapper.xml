@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.chainstore.mock.logistics.mapper.WaybillMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.mock.logistics.model.Waybill">
+        <id column="id" property="id"/>
+        <result column="com" property="com"/>
+        <result column="num" property="num"/>
+        <result column="state_code" property="stateCode"/>
+        <result column="monitor_status" property="monitorStatus"/>
+        <result column="auto_advance" property="autoAdvance"/>
+        <result column="next_advance_at" property="nextAdvanceAt"/>
+        <result column="subscribed" property="subscribed"/>
+        <result column="callback_url" property="callbackUrl"/>
+        <result column="salt" property="salt"/>
+        <result column="resultv2" property="resultv2"/>
+        <result column="phone" property="phone"/>
+        <result column="subscribed_at" property="subscribedAt"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">id, com, num, state_code, monitor_status, auto_advance, next_advance_at, subscribed, callback_url, salt, resultv2, phone, subscribed_at, created_at, updated_at</sql>
+
+    <select id="selectByComAndNum" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM waybill
+        WHERE com = #{com} AND num = #{num}
+    </select>
+
+    <select id="selectByIdForUpdate" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM waybill
+        WHERE id = #{id}
+        FOR UPDATE
+    </select>
+
+    <select id="selectRecent" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM waybill
+        <where>
+            <if test="keywordPattern != null and keywordPattern != ''">num LIKE #{keywordPattern}</if>
+        </where>
+        ORDER BY updated_at DESC, id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectDueForAdvance" resultType="java.lang.Long">
+        SELECT id
+        FROM waybill
+        WHERE auto_advance = 1
+          AND monitor_status = #{monitorStatus}
+          AND next_advance_at &lt;= #{now}
+        ORDER BY next_advance_at
+        LIMIT #{limit}
+    </select>
+
+    <update id="updateState">
+        UPDATE waybill
+        SET state_code = #{stateCode},
+            monitor_status = #{monitorStatus},
+            auto_advance = #{autoAdvance},
+            next_advance_at = #{nextAdvanceAt},
+            updated_at = #{now}
+        WHERE id = #{id}
+    </update>
+
+    <update id="updateAutoAdvance">
+        UPDATE waybill
+        SET auto_advance = #{autoAdvance},
+            next_advance_at = #{nextAdvanceAt},
+            updated_at = #{now}
+        WHERE id = #{id}
+    </update>
+
+    <update id="updateSubscription">
+        UPDATE waybill
+        SET subscribed = 1,
+            callback_url = #{callbackUrl},
+            salt = #{salt},
+            resultv2 = #{resultv2},
+            phone = #{phone},
+            subscribed_at = #{now},
+            updated_at = #{now}
+        WHERE id = #{id}
+    </update>
+</mapper>

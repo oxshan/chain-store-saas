@@ -1,4 +1,4 @@
-package com.chainstore.mock.logistics;
+package com.chainstore.mock.logistics.service.impl;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -30,7 +30,7 @@ public final class Kuaidi100Sign {
                 actual.trim().toUpperCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8));
     }
 
-    static String md5Upper(String text) {
+    public static String md5Upper(String text) {
         try {
             byte[] digest = MessageDigest.getInstance("MD5").digest(text.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().withUpperCase().formatHex(digest);

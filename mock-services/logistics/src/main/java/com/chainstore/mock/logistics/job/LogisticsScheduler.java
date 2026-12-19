@@ -1,7 +1,8 @@
-package com.chainstore.mock.logistics;
+package com.chainstore.mock.logistics.job;
 
-import java.time.Clock;
-import java.time.LocalDateTime;
+import com.chainstore.mock.logistics.config.LogisticsProperties;
+import com.chainstore.mock.logistics.service.PushService;
+import com.chainstore.mock.logistics.service.WaybillService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -18,18 +19,13 @@ public class LogisticsScheduler implements SmartLifecycle {
 
     private final WaybillService waybills;
     private final PushService pushes;
-    private final WaybillStore store;
     private final LogisticsProperties properties;
-    private final Clock clock;
     private volatile ScheduledExecutorService executor;
 
-    public LogisticsScheduler(WaybillService waybills, PushService pushes, WaybillStore store, LogisticsProperties properties,
-            Clock clock) {
+    public LogisticsScheduler(WaybillService waybills, PushService pushes, LogisticsProperties properties) {
         this.waybills = waybills;
         this.pushes = pushes;
-        this.store = store;
         this.properties = properties;
-        this.clock = clock;
     }
 
     /** 跑一轮：先推进，再推送。测试里直接调用。 */
@@ -52,7 +48,7 @@ public class LogisticsScheduler implements SmartLifecycle {
             return;
         }
         // 上次进程退出时正在发送的任务放回待推送
-        store.releaseSending(LocalDateTime.now(clock));
+        pushes.releaseSending();
         long millis = properties.tick().toMillis();
         executor = Executors.newSingleThreadScheduledExecutor(
                 Thread.ofPlatform().name("logistics-scheduler").daemon(true).factory());

@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.chainstore.mock.logistics.mapper.PushTaskMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.mock.logistics.model.PushTask">
+        <id column="id" property="id"/>
+        <result column="waybill_id" property="waybillId"/>
+        <result column="trigger_type" property="triggerType"/>
+        <result column="callback_url" property="callbackUrl"/>
+        <result column="param" property="param"/>
+        <result column="sign" property="sign"/>
+        <result column="status" property="status"/>
+        <result column="attempts" property="attempts"/>
+        <result column="next_attempt_at" property="nextAttemptAt"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">id, waybill_id, trigger_type, callback_url, param, sign, status, attempts, next_attempt_at, created_at, updated_at</sql>
+
+    <update id="supersedePending">
+        UPDATE push_task
+        SET status = #{supersededStatus},
+            updated_at = #{now}
+        WHERE waybill_id = #{waybillId}
+          AND status = #{pendingStatus}
+    </update>
+
+    <select id="selectDueTaskIds" resultType="java.lang.Long">
+        SELECT id
+        FROM push_task
+        WHERE status = #{pendingStatus}
+          AND next_attempt_at &lt;= #{now}
+        ORDER BY id
+        LIMIT #{limit}
+    </select>
+
+    <update id="claimTask">
+        UPDATE push_task
+        SET status = #{sendingStatus},
+            updated_at = #{now}
+        WHERE id = #{id}
+          AND status = #{pendingStatus}
+    </update>
+
+    <select id="selectByWaybillIdDesc" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM push_task
+        WHERE waybill_id = #{waybillId}
+        ORDER BY id DESC
+        LIMIT #{limit}
+    </select>
+
+    <update id="finishAttempt">
+        UPDATE push_task
+        SET status = #{status},
+            attempts = #{attempts},
+            next_attempt_at = #{nextAttemptAt},
+            updated_at = #{now}
+        WHERE id = #{id}
+          AND status = #{sendingStatus}
+    </update>
+
+    <update id="releaseSending">
+        UPDATE push_task
+        SET status = #{pendingStatus},
+            updated_at = #{now}
+        WHERE status = #{sendingStatus}
+    </update>
+</mapper>

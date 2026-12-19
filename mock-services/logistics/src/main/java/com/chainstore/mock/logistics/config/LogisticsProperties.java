@@ -1,4 +1,4 @@
-package com.chainstore.mock.logistics;
+package com.chainstore.mock.logistics.config;
 
 import java.time.Duration;
 import java.util.List;

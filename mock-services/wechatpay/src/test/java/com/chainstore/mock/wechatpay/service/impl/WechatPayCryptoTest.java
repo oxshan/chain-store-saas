@@ -1,8 +1,10 @@
-package com.chainstore.mock.wechatpay;
+package com.chainstore.mock.wechatpay.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.chainstore.mock.wechatpay.TestKeys;
+import com.chainstore.mock.wechatpay.config.WechatPayProperties;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import javax.crypto.AEADBadTagException;

@@ -9,6 +9,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.chainstore.mock.wechatpay.convert.WechatPayConvert;
+import com.chainstore.mock.wechatpay.enums.PayResult;
+import com.chainstore.mock.wechatpay.service.NotificationService;
+import com.chainstore.mock.wechatpay.service.PayService;
 import com.sun.net.httpserver.HttpServer;
 import java.net.InetSocketAddress;
 import java.net.URI;
@@ -503,7 +507,7 @@ class WechatPayApplicationTest {
 
     @Test
     void expiredOrdersCannotBePaid() throws Exception {
-        String expire = ApiSupport.rfc3339(java.time.LocalDateTime.now(CLOCK).plusMinutes(10));
+        String expire = WechatPayConvert.rfc3339(java.time.LocalDateTime.now(CLOCK).plusMinutes(10));
         String body = h5Body(subMchid, "PAY20261215000011", 100, notifyUrl("/pay")).replace("\"attach\"", "\"time_expire\":\"" + expire + "\",\"attach\"");
         String h5Url = call(signed("POST", "/v3/pay/partner/transactions/h5", body), 200).get("h5_url").asString();
         String prepayId = h5Url.substring(h5Url.indexOf('=') + 1);
@@ -799,7 +803,7 @@ class WechatPayApplicationTest {
         ExecutorService pool = Executors.newFixedThreadPool(threads);
         try {
             CountDownLatch start = new CountDownLatch(1);
-            List<Future<PayService.PayResult>> futures = new ArrayList<>();
+            List<Future<PayResult>> futures = new ArrayList<>();
             for (int i = 0; i < threads; i++) {
                 futures.add(pool.submit(() -> {
                     start.await();
@@ -807,12 +811,12 @@ class WechatPayApplicationTest {
                 }));
             }
             start.countDown();
-            List<PayService.PayResult> results = new ArrayList<>();
-            for (Future<PayService.PayResult> future : futures) {
+            List<PayResult> results = new ArrayList<>();
+            for (Future<PayResult> future : futures) {
                 results.add(future.get(30, TimeUnit.SECONDS));
             }
-            assertThat(results).filteredOn(r -> r == PayService.PayResult.PAID).hasSize(1);
-            assertThat(results).filteredOn(r -> r == PayService.PayResult.ALREADY_PAID).hasSize(threads - 1);
+            assertThat(results).filteredOn(r -> r == PayResult.PAID).hasSize(1);
+            assertThat(results).filteredOn(r -> r == PayResult.ALREADY_PAID).hasSize(threads - 1);
         } finally {
             pool.shutdownNow();
         }

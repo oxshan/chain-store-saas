@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.chainstore.mock.wechatpay.mapper.NotifyAttemptMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.mock.wechatpay.model.NotifyAttempt">
+        <id column="id" property="id"/>
+        <result column="notification_id" property="notificationId"/>
+        <result column="manual" property="manual"/>
+        <result column="request_headers" property="requestHeaders"/>
+        <result column="response_status" property="responseStatus"/>
+        <result column="response_body" property="responseBody"/>
+        <result column="error" property="error"/>
+        <result column="success" property="success"/>
+        <result column="duration_ms" property="durationMs"/>
+        <result column="created_at" property="createdAt"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">id, notification_id, manual, request_headers, response_status, response_body, error, success, duration_ms, created_at</sql>
+
+    <select id="selectByNotificationId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM notify_attempt
+        WHERE notification_id = #{notificationId}
+        ORDER BY id
+    </select>
+</mapper>

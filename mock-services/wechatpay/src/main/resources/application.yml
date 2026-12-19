@@ -18,6 +18,11 @@ management:
       exposure:
         include: health
 
+mybatis-plus:
+  mapper-locations: classpath*:mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+
 mock-wechatpay:
   # 浏览器访问本服务的地址，用来拼收银台地址（h5_url）
   public-url: ${WECHATPAY_MOCK_PUBLIC_URL:http://localhost:8091}

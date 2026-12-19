@@ -1,11 +1,12 @@
-package com.chainstore.mock.wechatpay;
+package com.chainstore.mock.wechatpay.controller;
 
-import com.chainstore.mock.wechatpay.PayService.PayResult;
-import com.chainstore.mock.wechatpay.PayStore.Order;
-import com.chainstore.mock.wechatpay.PayStore.SubMerchant;
+import com.chainstore.mock.wechatpay.dto.CashierOrderRspDTO;
+import com.chainstore.mock.wechatpay.enums.PayResult;
+import com.chainstore.mock.wechatpay.service.PayService;
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.time.LocalDateTime;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -31,41 +32,35 @@ public class CashierController {
 
     private static final String HTML = MediaType.TEXT_HTML_VALUE + ";charset=UTF-8";
 
-    private final PayStore store;
     private final PayService service;
-    private final ApiSupport api;
 
-    public CashierController(PayStore store, PayService service, ApiSupport api) {
-        this.store = store;
+    public CashierController(PayService service) {
         this.service = service;
-        this.api = api;
     }
 
     @GetMapping(value = "/cashier", produces = HTML)
     public ResponseEntity<String> cashier(@RequestParam(name = "prepay_id", required = false) String prepayId,
             @RequestParam(name = "redirect_url", required = false) String redirectUrl) {
-        Optional<Order> found = prepayId == null ? Optional.empty() : store.findOrderByPrepayId(prepayId);
+        Optional<CashierOrderRspDTO> found = service.findCashierOrder(prepayId);
         if (found.isEmpty()) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(result("订单不存在", "支付链接无效，请回到商户页面重新下单。", "fail", null));
         }
-        Order order = found.get();
+        CashierOrderRspDTO order = found.get();
         String back = safeRedirect(redirectUrl);
-        if (!"NOTPAY".equals(order.tradeState())) {
-            boolean closed = "CLOSED".equals(order.tradeState());
+        if (!"NOTPAY".equals(order.getTradeState())) {
+            boolean closed = "CLOSED".equals(order.getTradeState());
             return ResponseEntity.ok(result(closed ? "订单已关闭" : "订单已支付",
                     closed ? "这笔订单已经关闭，不能再支付。" : "这笔订单已经支付过了。", closed ? "fail" : "ok", back));
         }
-        LocalDateTime now = api.now();
-        if (order.timeExpire() != null && now.isAfter(order.timeExpire())) {
+        if (order.isExpired()) {
             return ResponseEntity.ok(result("订单已超过支付时间", "请回到商户页面重新下单。", "fail", back));
         }
-        String merchantName = store.findSubMerchant(order.subMchid()).map(SubMerchant::name).orElse(order.subMchid());
-        return ResponseEntity.ok(PAGE.replace("{{merchant}}", esc(merchantName))
-                .replace("{{yuan}}", yuan(order.total()))
-                .replace("{{description}}", esc(order.description()))
-                .replace("{{outTradeNo}}", esc(order.outTradeNo()))
-                .replace("{{subMchid}}", esc(order.subMchid()))
-                .replace("{{prepayId}}", esc(order.prepayId()))
+        return ResponseEntity.ok(PAGE.replace("{{merchant}}", esc(order.getMerchantName()))
+                .replace("{{yuan}}", yuan(order.getTotalAmount()))
+                .replace("{{description}}", esc(order.getDescription()))
+                .replace("{{outTradeNo}}", esc(order.getOutTradeNo()))
+                .replace("{{subMchid}}", esc(order.getSubMchid()))
+                .replace("{{prepayId}}", esc(order.getPrepayId()))
                 .replace("{{redirectUrl}}", esc(back == null ? "" : back)));
     }
 
@@ -122,7 +117,7 @@ public class CashierController {
     }
 
     private static String enc(String text) {
-        return java.net.URLEncoder.encode(text, java.nio.charset.StandardCharsets.UTF_8);
+        return URLEncoder.encode(text, StandardCharsets.UTF_8);
     }
 
     private static String esc(String text) {

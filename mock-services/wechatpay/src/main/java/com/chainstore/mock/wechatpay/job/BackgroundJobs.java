@@ -1,5 +1,7 @@
-package com.chainstore.mock.wechatpay;
+package com.chainstore.mock.wechatpay.job;
 
+import com.chainstore.mock.wechatpay.service.NotificationService;
+import com.chainstore.mock.wechatpay.service.PayService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;

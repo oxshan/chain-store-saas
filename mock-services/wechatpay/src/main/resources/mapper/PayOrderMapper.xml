@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.chainstore.mock.wechatpay.mapper.PayOrderMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.mock.wechatpay.model.PayOrder">
+        <id column="id" property="id"/>
+        <result column="sp_mchid" property="spMchid"/>
+        <result column="sp_appid" property="spAppid"/>
+        <result column="sub_mchid" property="subMchid"/>
+        <result column="sub_appid" property="subAppid"/>
+        <result column="out_trade_no" property="outTradeNo"/>
+        <result column="transaction_id" property="transactionId"/>
+        <result column="prepay_id" property="prepayId"/>
+        <result column="trade_type" property="tradeType"/>
+        <result column="trade_state" property="tradeState"/>
+        <result column="description" property="description"/>
+        <result column="attach" property="attach"/>
+        <result column="total" property="total"/>
+        <result column="refunded" property="refunded"/>
+        <result column="notify_url" property="notifyUrl"/>
+        <result column="payer_openid" property="payerOpenid"/>
+        <result column="time_expire" property="timeExpire"/>
+        <result column="success_time" property="successTime"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">id, sp_mchid, sp_appid, sub_mchid, sub_appid, out_trade_no, transaction_id, prepay_id, trade_type, trade_state, description, attach, total, refunded, notify_url, payer_openid, time_expire, success_time, created_at, updated_at</sql>
+
+    <select id="selectBySpMchidAndOutTradeNo" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM pay_order
+        WHERE sp_mchid = #{spMchid} AND out_trade_no = #{outTradeNo}
+    </select>
+
+    <select id="selectBySpMchidAndTransactionId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM pay_order
+        WHERE sp_mchid = #{spMchid} AND transaction_id = #{transactionId}
+    </select>
+
+    <select id="selectByPrepayId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM pay_order
+        WHERE prepay_id = #{prepayId}
+    </select>
+
+    <select id="selectRecent" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM pay_order
+        ORDER BY id DESC
+        LIMIT #{limit}
+    </select>
+
+    <update id="markPaid">
+        UPDATE pay_order
+        SET trade_state = 'SUCCESS',
+            transaction_id = #{transactionId},
+            payer_openid = COALESCE(payer_openid, #{payerOpenid}),
+            success_time = #{now},
+            updated_at = #{now}
+        WHERE id = #{id}
+          AND trade_state = 'NOTPAY'
+    </update>
+
+    <update id="markClosed">
+        UPDATE pay_order
+        SET trade_state = 'CLOSED',
+            updated_at = #{now}
+        WHERE id = #{id}
+          AND trade_state = 'NOTPAY'
+    </update>
+
+    <update id="reserveRefund">
+        UPDATE pay_order
+        SET refunded = refunded + #{amount},
+            trade_state = 'REFUND',
+            updated_at = #{now}
+        WHERE id = #{id}
+          AND trade_state IN ('SUCCESS', 'REFUND')
+          AND refunded + #{amount} &lt;= total
+    </update>
+</mapper>

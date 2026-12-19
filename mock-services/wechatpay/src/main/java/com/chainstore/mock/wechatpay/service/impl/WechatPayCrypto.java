@@ -1,5 +1,6 @@
-package com.chainstore.mock.wechatpay;
+package com.chainstore.mock.wechatpay.service.impl;
 
+import com.chainstore.mock.wechatpay.config.WechatPayProperties;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;

@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.chainstore.mock.wechatpay.mapper.NotificationMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.mock.wechatpay.model.Notification">
+        <id column="id" property="id"/>
+        <result column="notify_id" property="notifyId"/>
+        <result column="event_type" property="eventType"/>
+        <result column="biz_no" property="bizNo"/>
+        <result column="sub_mchid" property="subMchid"/>
+        <result column="notify_url" property="notifyUrl"/>
+        <result column="body" property="body"/>
+        <result column="plain_resource" property="plainResource"/>
+        <result column="status" property="status"/>
+        <result column="auto_attempts" property="autoAttempts"/>
+        <result column="next_attempt_at" property="nextAttemptAt"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">id, notify_id, event_type, biz_no, sub_mchid, notify_url, body, plain_resource, status, auto_attempts, next_attempt_at, created_at, updated_at</sql>
+
+    <select id="selectDue" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM notification
+        WHERE status = 'PENDING' AND next_attempt_at &lt;= #{now}
+        ORDER BY id
+        LIMIT #{limit}
+    </select>
+
+    <update id="claimDue">
+        UPDATE notification
+        SET auto_attempts = auto_attempts + 1,
+            next_attempt_at = #{leaseUntil},
+            updated_at = #{now}
+        WHERE id = #{id}
+          AND status = 'PENDING'
+          AND next_attempt_at &lt;= #{now}
+    </update>
+
+    <update id="finishPending">
+        UPDATE notification
+        SET status = #{status},
+            next_attempt_at = #{nextAttemptAt},
+            updated_at = #{now}
+        WHERE id = #{id}
+          AND status = 'PENDING'
+    </update>
+
+    <update id="markSucceededIfNotSuccess">
+        UPDATE notification
+        SET status = 'SUCCESS',
+            next_attempt_at = NULL,
+            updated_at = #{now}
+        WHERE id = #{id}
+          AND status &lt;&gt; 'SUCCESS'
+    </update>
+
+    <select id="selectByNotifyId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM notification
+        WHERE notify_id = #{notifyId}
+    </select>
+
+    <select id="selectRecent" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM notification
+        ORDER BY id DESC
+        LIMIT #{limit}
+    </select>
+</mapper>

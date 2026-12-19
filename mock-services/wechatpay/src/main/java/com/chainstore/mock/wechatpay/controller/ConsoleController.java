@@ -1,11 +1,13 @@
-package com.chainstore.mock.wechatpay;
+package com.chainstore.mock.wechatpay.controller;
 
-import com.chainstore.mock.wechatpay.ApiSupport.ApiException;
-import com.chainstore.mock.wechatpay.NotificationService.Attempt;
-import com.chainstore.mock.wechatpay.NotificationService.Notification;
-import com.chainstore.mock.wechatpay.PayStore.Order;
-import com.chainstore.mock.wechatpay.PayStore.Refund;
-import com.chainstore.mock.wechatpay.PayStore.SubMerchant;
+import com.chainstore.mock.wechatpay.dto.NotificationRspDTO;
+import com.chainstore.mock.wechatpay.dto.NotifyAttemptRspDTO;
+import com.chainstore.mock.wechatpay.dto.PayOrderRspDTO;
+import com.chainstore.mock.wechatpay.dto.PayRefundRspDTO;
+import com.chainstore.mock.wechatpay.dto.SubMerchantRspDTO;
+import com.chainstore.mock.wechatpay.service.ApiException;
+import com.chainstore.mock.wechatpay.service.NotificationService;
+import com.chainstore.mock.wechatpay.service.PayService;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -34,40 +36,38 @@ public class ConsoleController {
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("MM-dd HH:mm:ss");
 
-    private final PayStore store;
     private final PayService service;
     private final NotificationService notifications;
 
-    public ConsoleController(PayStore store, PayService service, NotificationService notifications) {
-        this.store = store;
+    public ConsoleController(PayService service, NotificationService notifications) {
         this.service = service;
         this.notifications = notifications;
     }
 
     @GetMapping(value = "/", produces = MediaType.TEXT_HTML_VALUE + ";charset=UTF-8")
     public String index(@RequestParam(required = false) String msg) {
-        List<SubMerchant> merchants = store.recentSubMerchants();
+        List<SubMerchantRspDTO> merchants = service.recentSubMerchants();
         Map<String, String> names = new HashMap<>();
-        merchants.forEach(m -> names.put(m.subMchid(), m.name()));
-        List<Order> orders = store.recentOrders();
-        List<Refund> refunds = store.recentRefunds();
-        List<Notification> notificationList = notifications.recent();
+        merchants.forEach(m -> names.put(m.getSubMchid(), m.getName()));
+        List<PayOrderRspDTO> orders = service.recentOrders();
+        List<PayRefundRspDTO> refunds = service.recentRefunds();
+        List<NotificationRspDTO> notificationList = notifications.recent();
 
         StringBuilder orderRows = new StringBuilder();
-        for (Order o : orders) {
-            orderRows.append("<tr><td>").append(merchant(names, o.subMchid()))
-                    .append("</td><td class=\"mono\">").append(esc(o.outTradeNo()))
-                    .append("<div class=\"sub\">").append(esc(o.description())).append("</div>")
-                    .append("</td><td class=\"num\">¥").append(CashierController.yuan(o.total()));
-            if (o.refunded() > 0) {
-                orderRows.append("<div class=\"sub\">已退 ¥").append(CashierController.yuan(o.refunded())).append("</div>");
+        for (PayOrderRspDTO o : orders) {
+            orderRows.append("<tr><td>").append(merchant(names, o.getSubMchid()))
+                    .append("</td><td class=\"mono\">").append(esc(o.getOutTradeNo()))
+                    .append("<div class=\"sub\">").append(esc(o.getDescription())).append("</div>")
+                    .append("</td><td class=\"num\">¥").append(CashierController.yuan(o.getTotalAmount()));
+            if (o.getRefundedAmount() > 0) {
+                orderRows.append("<div class=\"sub\">已退 ¥").append(CashierController.yuan(o.getRefundedAmount())).append("</div>");
             }
-            orderRows.append("</td><td>").append(badge(o.tradeState())).append("<div class=\"sub\">").append(esc(o.tradeType())).append("</div>")
-                    .append("</td><td class=\"mono\">").append(esc(o.transactionId() == null ? "—" : o.transactionId()))
-                    .append("</td><td class=\"time\">").append(time(o.createdAt()))
+            orderRows.append("</td><td>").append(badge(o.getTradeState())).append("<div class=\"sub\">").append(esc(o.getTradeType())).append("</div>")
+                    .append("</td><td class=\"mono\">").append(esc(o.getTransactionId() == null ? "—" : o.getTransactionId()))
+                    .append("</td><td class=\"time\">").append(time(o.getCreatedAt()))
                     .append("</td><td>");
-            if ("NOTPAY".equals(o.tradeState())) {
-                orderRows.append("<a class=\"link\" target=\"_blank\" href=\"/cashier?prepay_id=").append(esc(o.prepayId())).append("\">打开收银台</a>");
+            if ("NOTPAY".equals(o.getTradeState())) {
+                orderRows.append("<a class=\"link\" target=\"_blank\" href=\"/cashier?prepay_id=").append(esc(o.getPrepayId())).append("\">打开收银台</a>");
             }
             orderRows.append("</td></tr>\n");
         }
@@ -76,15 +76,15 @@ public class ConsoleController {
         }
 
         StringBuilder refundRows = new StringBuilder();
-        for (Refund r : refunds) {
-            refundRows.append("<tr><td>").append(merchant(names, r.subMchid()))
-                    .append("</td><td class=\"mono\">").append(esc(r.outRefundNo()))
-                    .append("<div class=\"sub\">").append(esc(r.reason() == null ? "" : r.reason())).append("</div>")
-                    .append("</td><td class=\"mono\">").append(esc(r.outTradeNo()))
-                    .append("</td><td class=\"num\">¥").append(CashierController.yuan(r.refund()))
-                    .append("<div class=\"sub\">订单 ¥").append(CashierController.yuan(r.total())).append("</div>")
-                    .append("</td><td>").append(badge(r.status()))
-                    .append("</td><td class=\"time\">").append(time(r.createdAt()))
+        for (PayRefundRspDTO r : refunds) {
+            refundRows.append("<tr><td>").append(merchant(names, r.getSubMchid()))
+                    .append("</td><td class=\"mono\">").append(esc(r.getOutRefundNo()))
+                    .append("<div class=\"sub\">").append(esc(r.getReason() == null ? "" : r.getReason())).append("</div>")
+                    .append("</td><td class=\"mono\">").append(esc(r.getOutTradeNo()))
+                    .append("</td><td class=\"num\">¥").append(CashierController.yuan(r.getRefundAmount()))
+                    .append("<div class=\"sub\">订单 ¥").append(CashierController.yuan(r.getTotalAmount())).append("</div>")
+                    .append("</td><td>").append(badge(r.getStatus()))
+                    .append("</td><td class=\"time\">").append(time(r.getCreatedAt()))
                     // 退款异常（ABNORMAL / CLOSED）这一期不模拟，先留出按钮位置
                     .append("</td><td><button class=\"small\" type=\"button\" disabled title=\"这一期不模拟退款异常\">模拟退款异常</button></td></tr>\n");
         }
@@ -93,30 +93,30 @@ public class ConsoleController {
         }
 
         StringBuilder notifyRows = new StringBuilder();
-        for (Notification n : notificationList) {
-            List<Attempt> attempts = notifications.attempts(n.id());
-            notifyRows.append("<tr><td>").append(esc(n.eventType())).append("<div class=\"sub\">").append(merchant(names, n.subMchid())).append("</div>")
-                    .append("</td><td class=\"mono\">").append(esc(n.bizNo()))
-                    .append("</td><td>").append(badge(n.status()));
-            if ("PENDING".equals(n.status()) && n.nextAttemptAt() != null) {
-                notifyRows.append("<div class=\"sub\">下次 ").append(time(n.nextAttemptAt())).append("</div>");
+        for (NotificationRspDTO n : notificationList) {
+            List<NotifyAttemptRspDTO> attempts = notifications.attempts(n.getId());
+            notifyRows.append("<tr><td>").append(esc(n.getEventType())).append("<div class=\"sub\">").append(merchant(names, n.getSubMchid())).append("</div>")
+                    .append("</td><td class=\"mono\">").append(esc(n.getBizNo()))
+                    .append("</td><td>").append(badge(n.getStatus()));
+            if ("PENDING".equals(n.getStatus()) && n.getNextAttemptAt() != null) {
+                notifyRows.append("<div class=\"sub\">下次 ").append(time(n.getNextAttemptAt())).append("</div>");
             }
             notifyRows.append("</td><td class=\"num\">").append(attempts.size())
-                    .append("</td><td class=\"time\">").append(time(n.createdAt()))
+                    .append("</td><td class=\"time\">").append(time(n.getCreatedAt()))
                     .append("</td><td><details><summary>查看 ").append(attempts.size()).append(" 次推送</summary>")
-                    .append("<div class=\"label\">通知报文（每次推送都一样）</div><pre>").append(esc(n.body())).append("</pre>")
-                    .append("<div class=\"label\">resource 解密后的内容</div><pre>").append(esc(n.plainResource())).append("</pre>");
+                    .append("<div class=\"label\">通知报文（每次推送都一样）</div><pre>").append(esc(n.getBody())).append("</pre>")
+                    .append("<div class=\"label\">resource 解密后的内容</div><pre>").append(esc(n.getPlainResource())).append("</pre>");
             for (int i = 0; i < attempts.size(); i++) {
-                Attempt a = attempts.get(i);
-                notifyRows.append("<div class=\"label\">第 ").append(i + 1).append(" 次 · ").append(time(a.createdAt()))
-                        .append(a.manual() ? " · 手动重发" : " · 自动").append(" · ").append(a.durationMs()).append(" ms · ")
-                        .append(a.success() ? "<span class=\"ok\">成功</span>" : "<span class=\"bad\">失败</span>")
-                        .append("</div><pre>").append(esc(a.requestHeaders())).append("\n→ ")
-                        .append(a.responseStatus() != null ? "HTTP " + a.responseStatus() : esc(a.error()))
-                        .append(a.responseBody() == null || a.responseBody().isEmpty() ? "" : "\n" + esc(a.responseBody()))
+                NotifyAttemptRspDTO a = attempts.get(i);
+                notifyRows.append("<div class=\"label\">第 ").append(i + 1).append(" 次 · ").append(time(a.getCreatedAt()))
+                        .append(a.isManual() ? " · 手动重发" : " · 自动").append(" · ").append(a.getDurationMs()).append(" ms · ")
+                        .append(a.isSuccess() ? "<span class=\"ok\">成功</span>" : "<span class=\"bad\">失败</span>")
+                        .append("</div><pre>").append(esc(a.getRequestHeaders())).append("\n→ ")
+                        .append(a.getResponseStatus() != null ? "HTTP " + a.getResponseStatus() : esc(a.getError()))
+                        .append(a.getResponseBody() == null || a.getResponseBody().isEmpty() ? "" : "\n" + esc(a.getResponseBody()))
                         .append("</pre>");
             }
-            notifyRows.append("</details></td><td><form method=\"post\" action=\"/console/notifications/").append(esc(n.notifyId()))
+            notifyRows.append("</details></td><td><form method=\"post\" action=\"/console/notifications/").append(esc(n.getNotifyId()))
                     .append("/resend\"><button class=\"small\" type=\"submit\">重发回调</button></form></td></tr>\n");
         }
         if (notificationList.isEmpty()) {
@@ -124,9 +124,9 @@ public class ConsoleController {
         }
 
         StringBuilder merchantRows = new StringBuilder();
-        for (SubMerchant m : merchants) {
-            merchantRows.append("<tr><td class=\"mono\">").append(esc(m.subMchid())).append("</td><td>").append(esc(m.name()))
-                    .append("</td><td class=\"time\">").append(time(m.createdAt())).append("</td></tr>\n");
+        for (SubMerchantRspDTO m : merchants) {
+            merchantRows.append("<tr><td class=\"mono\">").append(esc(m.getSubMchid())).append("</td><td>").append(esc(m.getName()))
+                    .append("</td><td class=\"time\">").append(time(m.getCreatedAt())).append("</td></tr>\n");
         }
         if (merchants.isEmpty()) {
             merchantRows.append(empty(3, "还没有子商户"));
@@ -147,8 +147,8 @@ public class ConsoleController {
     public ResponseEntity<Void> createSubMerchant(@RequestParam(required = false) String name,
             @RequestParam(name = "sub_mchid", required = false) String subMchid) {
         try {
-            SubMerchant created = service.createSubMerchant(subMchid, name);
-            return redirect("子商户号 " + created.subMchid() + " 已登记");
+            SubMerchantRspDTO created = service.createSubMerchant(subMchid, name);
+            return redirect("子商户号 " + created.getSubMchid() + " 已登记");
         } catch (ApiException e) {
             return redirect("登记失败：" + e.getMessage());
         }

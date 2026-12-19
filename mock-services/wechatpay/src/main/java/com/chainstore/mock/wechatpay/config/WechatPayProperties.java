@@ -1,4 +1,4 @@
-package com.chainstore.mock.wechatpay;
+package com.chainstore.mock.wechatpay.config;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;

@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 示例表（sys_demo_note，商户业务表，由多租户插件自动注入 merchant_id 条件）。 -->
+<mapper namespace="com.chainstore.app.demo.mapper.DemoNoteMapper">
+
+    <resultMap id="BaseResultMap" type="com.chainstore.app.demo.model.DemoNote">
+        <id column="id" property="id"/>
+        <result column="merchant_id" property="merchantId"/>
+        <result column="title" property="title"/>
+        <result column="status" property="status"/>
+        <result column="price_amount" property="priceAmount"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+        <result column="created_by" property="createdBy"/>
+        <result column="updated_by" property="updatedBy"/>
+        <result column="deleted" property="deleted"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, merchant_id, title, status, price_amount, created_at, updated_at, created_by, updated_by, deleted
+    </sql>
+
+    <select id="selectNotePage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_demo_note
+        WHERE deleted = 0
+        <if test="status != null">
+            AND status = #{status}
+        </if>
+    </select>
+
+    <select id="selectFeedAfterId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_demo_note
+        WHERE deleted = 0
+        <if test="cursorId != null">
+            AND id &lt; #{cursorId}
+        </if>
+        ORDER BY id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="countAll" resultType="long">
+        SELECT COUNT(*)
+        FROM sys_demo_note
+        WHERE deleted = 0
+    </select>
+
+    <select id="idsWithAlwaysTrueOr" resultType="long">
+        SELECT id
+        FROM sys_demo_note
+        WHERE deleted = 0 AND (title = #{title} OR 1 = 1)
+        ORDER BY id
+    </select>
+
+    <update id="moveToMerchant">
+        UPDATE sys_demo_note
+        SET merchant_id = #{merchantId}
+        WHERE id = #{id}
+    </update>
+
+    <update id="renameById">
+        UPDATE sys_demo_note
+        SET title = #{title}
+        WHERE id = #{id}
+    </update>
+</mapper>

@@ -1,7 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<!-- ArchUnit 规则的测试夹具：订单模块的 XML 里访问了库存模块的表。不在 mapper/ 目录下，不会被 MyBatis 加载。 -->
-<mapper namespace="com.chainstore.app.arch.fixture.order.internal.OrderFixtureMapper">
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- ArchUnit 规则测试夹具：订单模块的 XML 越界访问库存模块表（其他规范保持合规以隔离断言）。 -->
+<mapper namespace="archfixture.order.mapper.GoodOrderMapper">
+    <resultMap id="BaseResultMap" type="archfixture.order.model.GoodOrderEntity">
+        <id column="id" property="id"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id
+    </sql>
+
     <select id="ledger" resultType="long">
         SELECT o.id
         FROM ord_order o

@@ -1,3 +1,5 @@
+# 公共配置（所有环境生效；本地开发与生产差异见 application-dev.yml / application-prod.yml，测试覆写见 application-test.yml）。
+# 敏感配置一律来自环境变量（${ENV_NAME:}），严禁在此写入任何默认密钥或密码。
 spring:
   application:
     name: chain-store-app
@@ -80,9 +82,9 @@ chainstore:
     # 支付渠道：目前只有 wechat（微信支付 APIv3 服务商模式）
     provider: ${PAYMENT_PROVIDER:wechat}
     wechat:
-      # 本地和测试环境指向 mock-services/wechatpay；真实微信是 https://api.mch.weixin.qq.com
+      # 本地和测试环境指向 mock-services/wechatpay；生产环境见 application-prod.yml
       base-url: ${WECHATPAY_BASE_URL:http://localhost:8091}
-      # 服务商商户号和服务商 APPID；默认值是模拟服务用的
+      # 服务商商户号和服务商 APPID；生产环境见 application-prod.yml（不带模拟默认值）
       sp-mchid: ${WECHATPAY_SP_MCHID:1900000001}
       sp-appid: ${WECHATPAY_SP_APPID:wxmock0000000000}
       # 以下都没有默认值，缺失时启动失败。PEM 可以给原文，也可以给 PEM 文件内容的 Base64（单行）
@@ -95,7 +97,7 @@ chainstore:
       platform-certificate: ${WECHATPAY_PLATFORM_CERT:}
       # 微信支付 / 退款异步回调地址
       notify-url: ${WECHATPAY_NOTIFY_URL:http://localhost:8080/api/callback/v1/payments/wechat}
-      # 是否使用模拟服务分配/补登记子商户号（生产对接真实微信设 false）
+      # 是否使用模拟服务分配/补登记子商户号（生产环境由 application-prod.yml 默认设为 false）
       mock-sub-merchant: ${WECHATPAY_MOCK_SUB_MERCHANT:true}
     reconcile:
       # 定时查单补偿开关（防回调丢包）
@@ -107,8 +109,7 @@ chainstore:
       batch-size: ${ORDER_TIMER_BATCH_SIZE:100}
       fixed-delay-ms: ${ORDER_TIMER_FIXED_DELAY_MS:60000}
   logistics:
-    # 物流轨迹：快递 100 协议。第一期对接物流模拟服务（mock-services/logistics）；换成真实快递 100 时
-    # base-url 改为 https://poll.kuaidi100.com，并填真实的 customer / key
+    # 物流轨迹：快递 100 协议。第一期对接物流模拟服务（mock-services/logistics）；生产环境见 application-prod.yml
     kuaidi100:
       base-url: ${KUAIDI100_URL:http://localhost:8093}
       # 授权信息与授权 key；没有默认值，缺失时启动失败
@@ -118,8 +119,7 @@ chainstore:
       callback-url: ${LOGISTICS_CALLBACK_URL:http://localhost:8080/api/callback/v1/logistics/kuaidi100}
       callback-salt: ${LOGISTICS_CALLBACK_SALT:}
   geo:
-    # 地图服务：高德 Web 服务 API 协议。第一期对接地图模拟服务（mock-services/map）；换成真实高德时
-    # base-url 改为 https://restapi.amap.com，并填真实的 Web 服务 Key（开启了数字签名时再填私钥）
+    # 地图服务：高德 Web 服务 API 协议。第一期对接地图模拟服务（mock-services/map）；生产环境见 application-prod.yml
     amap:
       base-url: ${AMAP_URL:http://localhost:8094}
       # Web 服务 Key；为空 = 地图服务未启用（调用时报"地图服务未启用"，不影响启动）

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- ArchUnit 规则测试夹具：包含 SQL 语句但缺少 BaseResultMap 与 Base_Column_List（注释里的定义不算）。 -->
+<mapper namespace="archfixture.order.mapper.GoodOrderMapper">
+    <!--
+    <resultMap id="BaseResultMap" type="archfixture.order.model.GoodOrderEntity"/>
+    <sql id="Base_Column_List">id</sql>
+    -->
+    <select id="findId" resultType="long">
+        SELECT id FROM ord_order WHERE deleted = 0
+    </select>
+</mapper>

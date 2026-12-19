@@ -13,7 +13,7 @@
 | **场景 5** | 优惠叠加计价（满减 + 券 + 积分 + 运费）与金额一致性、售后部分/整单退款试算 | **通过** | 新增 `V1AcceptanceBackendIntegrationTest#scenario5_stackedDiscountsAndAfterSalePreviewAmountConsistency`<br>既有 `MallOrderPreviewTest`、`MallOrderCreateTest`、`MallAfterSalePreviewIntegrationTest` | 全链路金额与分摊分毫不差，零舍入误差 |
 | **场景 6** | 超时未支付取消、库存 / 券 / 积分 / 自提时段全量回退与二次复用 | **通过** | 新增 `V1AcceptanceBackendIntegrationTest#scenario6_unpaidTimeoutCancelReleasesAllResourcesAndAllowsReuse`<br>既有 `OrderCancelIntegrationTest`、`MallOrderCreateCancelTest`、`OrderTimerWiringIntegrationTest` | 4 类资源与流水精确回退，同券与同时段二次下单核销通过 |
 | **场景 8** | 多商户隔离、店长权限边界、停用 / 套餐到期商户拦截与恢复 | **通过** | 新增 `V1AcceptanceBackendIntegrationTest#scenario8a_crossMerchantIsolationAcrossMerchantAndMallEndpoints`、`#scenario8b_storeManagerScopeAndPermissionBoundaries`、`#scenario8c_suspendedAndExpiredMerchantInterceptAndRecovery`<br>既有 `MerchantLifecycleTest`、`MerchantDashboardIntegrationTest`、`OrderQueryIntegrationTest`、`AfterSaleQueryIntegrationTest`、`MerchantInventoryApiTest`、`ProductIsolationTest`、`StoreLocationControllerTest`、`StaffPermissionTest` | 跨商户与门店隔离、403/401 权限边界、停用/到期拦截（`111001`）与恢复均符合规范 |
-| **场景 9** | 6 并发抢最后 1 件库存、6 并发抢最后 1 个自提时段、6 并发支付/退款重复回调幂等 | **修复 2 处真实并发 Bug 后通过** | 新增 `V1AcceptanceBackendIntegrationTest#scenario9a_sixThreadsRacingForLastStockUnitProducesExactlyOneWinner`、`#scenario9b_sixThreadsRacingForLastPickupSlotProducesExactlyOneWinner`、`#scenario9c_concurrentPaymentAndRefundCallbacksAreStrictlyIdempotent`<br>新增单测 `PaymentSettlementServiceImplTest`、更新 `PickupCodeApiImplTest`<br>既有 `MallOrderCapacityRaceTest`、`PaymentCoreIntegrationTest`、`AfterSaleRefundSettlementIntegrationTest` | 发现并最小化修复 2 处 MySQL `REPEATABLE READ` 并发幂等 Bug（详见第三节）；另记录 1 项需架构师确认的 `OrderPaidPointsService` 生产 MQ 消费接线遗留风险（详见第四节） |
+| **场景 9** | 6 并发抢最后 1 件库存、6 并发抢最后 1 个自提时段、6 并发支付/退款重复回调幂等 | **修复 2 处真实并发 Bug 后通过** | 新增 `V1AcceptanceBackendIntegrationTest#scenario9a_sixThreadsRacingForLastStockUnitProducesExactlyOneWinner`、`#scenario9b_sixThreadsRacingForLastPickupSlotProducesExactlyOneWinner`、`#scenario9c_concurrentPaymentAndRefundCallbacksAreStrictlyIdempotent`<br>新增单测 `PaymentSettlementServiceImplTest`、`OrderPaidPointsConsumerTest`，更新 `PickupCodeApiImplTest`、`RocketMqEndToEndTest`<br>既有 `MallOrderCapacityRaceTest`、`PaymentCoreIntegrationTest`、`AfterSaleRefundSettlementIntegrationTest` | 发现并最小化修复 2 处 MySQL `REPEATABLE READ` 并发幂等 Bug（详见第三节）；原记录的 `OrderPaidPointsService` 生产 MQ 消费接线遗留风险已通过独立消费组 `order-paid-points` 完成生产接线、`docker-compose` 登记及真实 RocketMQ 端到端验证，已闭环消除（详见第四节） |
 
 ---
 
@@ -114,15 +114,20 @@
 
 ---
 
-## 四、遗留风险（需架构师决策，本 PR 未擅自改动）
+## 四、遗留风险与闭环记录（已消除）
 
-### 风险：`OrderPaidPointsService` 尚未接入生产 RocketMQ `order-paid` 消费者
+### 风险：`OrderPaidPointsService` 尚未接入生产 RocketMQ `order-paid` 消费者（已闭环消除）
 
-- **现象与复现路径**：
+- **原现象与根因**：
   1. 订单支付成功后，`OrderPayApiImpl#markPaid` 在事务内仅向 `sys_mq_outbox` 写入 `order-paid` 事件，不直接同步调用 `PointsApi#earn`。
-  2. 当前仓库内订阅 `order-paid` 主题的唯一消费者 `OrderPaidConsumer`（消费组 `order-paid-pickup`）仅调用 `OrderPaidFulfillmentService#handleOrderPaid(event)`（生成自提码与短信），**未调用 `OrderPaidPointsService#handleOrderPaid(event)`**；全仓生产代码中无任何地方调用 `OrderPaidPointsService`（仅测试代码调用，见提交 `c0b5e6b` 备注“生产消费接入待另行确认”）。
-  3. **对联调与生产的影响**：在开启 RocketMQ 的完整部署环境中，正实付订单支付后不会自动发放购物赠分（`mbr_points_ledger` 无 `EARN` 流水）；而后续一旦对该订单发起售后退款结算，`AfterSaleRefundSettlementServiceImpl` 调用 `RefundEarnedPointsServiceImpl#revoke` 会校验 `require(originalEarned.isPresent())`，因缺少原 `EARN` 流水将直接抛出 `163003 (ORDER_STATUS_CONFLICT)` 导致退款结算回滚失败。
-- **处理状态**：因接入方案涉及消费组拓扑选择（复用 `OrderPaidConsumer` 还是新增独立消费组 `order-paid-points` 并同步更新 `deploy/docker-compose.yml` 与 `RocketMqEndToEndTest`），属于架构决策且涉及本任务禁止修改的 `deploy/` 目录，故严格按验收规则暂停改动并上报协调者转软件架构师决策。
+  2. V1-QA-1 初次验收时，订阅 `order-paid` 主题的唯一消费者 `OrderPaidConsumer`（消费组 `order-paid-pickup`）仅调用 `OrderPaidFulfillmentService#handleOrderPaid(event)`（生成自提码与短信），全仓生产代码中无消费者调用 `OrderPaidPointsService#handleOrderPaid(event)`。
+  3. 在开启 RocketMQ 的完整部署环境中，正实付订单支付后不会自动发放购物赠分（`mbr_points_ledger` 无 `EARN` 流水）；后续一旦对该订单发起售后退款结算，`AfterSaleRefundSettlementServiceImpl` 调用 `RefundEarnedPointsServiceImpl#revoke` 会因缺少原 `EARN` 流水抛出 `163003 (ORDER_STATUS_CONFLICT)` 导致退款结算回滚失败。
+- **闭环处理与验证（分支 `fix/order-paid-points-consumer`）**：
+  1. **架构决策与生产消费接线**：按架构师决策采用独立消费组 `order-paid-points`（与履约消费组 `order-paid-pickup` 解耦），新增 `backend/module-order/src/main/java/com/chainstore/order/mq/OrderPaidPointsConsumer.java` 订阅 `order-paid` 并调用 `OrderPaidPointsService#handleOrderPaid(event)`；对不可解析消息与确定性 `BizException` 返回 `ConsumeResult.SUCCESS` 避免毒消息死循环重试，对其他瞬态 `RuntimeException` 返回 `ConsumeResult.FAILURE` 交由 RocketMQ 重试。
+  2. **单元测试**：新增 `OrderPaidPointsConsumerTest`（4 用例全部通过），覆盖正常消费、非法/空载荷丢弃、`BizException`（`ORDER_NOT_FOUND` / `ORDER_STATUS_CONFLICT`）确定性拒收及瞬态 `RuntimeException` 重试路径。
+  3. **部署登记**：在 `deploy/docker-compose.yml` 的 `rocketmq-init` 中紧邻 `group order-paid-pickup` 登记 `group order-paid-points`，并通过 `docker compose -f deploy/docker-compose.yml config` 校验通过。
+  4. **真实 RocketMQ 端到端验证**：更新并补强 `RocketMqEndToEndTest`，核对全部监听容器 `(topic, consumerGroup)` 订阅对（含 `order-paid` 下的 `order-paid-pickup` 与 `order-paid-points`）均处于 `isRunning()` 状态，并新增端到端用例 `orderPaidEventAwardsPointsThroughRealRocketMqIdempotentlyAndEnablesRefundRevoke`，走通 `OrderPayApi#markPaid` → `sys_mq_outbox` → `OutboxRelay` → 真实 RocketMQ `order-paid` → `OrderPaidPointsConsumer` 自动写入 `EARN` 流水 → 重复投递严格幂等 → `RefundEarnedPointsService#revoke` 正常读取原赠分流水并扣回全额赠分。
+  5. **结论**：该遗留风险已闭环消除。
 
 ---
 

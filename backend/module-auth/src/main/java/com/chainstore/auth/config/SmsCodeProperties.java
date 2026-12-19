@@ -1,4 +1,4 @@
-package com.chainstore.auth.internal.customer;
+package com.chainstore.auth.config;
 
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;

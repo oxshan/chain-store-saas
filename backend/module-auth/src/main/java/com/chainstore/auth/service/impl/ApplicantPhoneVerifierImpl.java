@@ -1,17 +1,19 @@
-package com.chainstore.auth.internal.customer;
+package com.chainstore.auth.service.impl;
 
 import com.chainstore.auth.api.AuthErrorCode;
+import com.chainstore.auth.enums.SmsScene;
+import com.chainstore.auth.service.VerificationCodeService;
 import com.chainstore.common.error.BizException;
 import com.chainstore.platform.api.ApplicantPhoneVerifier;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 /** 入驻申请人的手机号验证：用同一套验证码规则（{@link VerificationCodeService}），场景独立，登录验证码不能拿来查申请。 */
-@Component
-class ApplicantPhoneVerifierImpl implements ApplicantPhoneVerifier {
+@Service
+public class ApplicantPhoneVerifierImpl implements ApplicantPhoneVerifier {
 
     private final VerificationCodeService codes;
 
-    ApplicantPhoneVerifierImpl(VerificationCodeService codes) {
+    public ApplicantPhoneVerifierImpl(VerificationCodeService codes) {
         this.codes = codes;
     }
 

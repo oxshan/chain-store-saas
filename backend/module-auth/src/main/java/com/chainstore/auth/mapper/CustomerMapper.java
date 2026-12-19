@@ -1,11 +1,12 @@
-package com.chainstore.auth.internal.customer;
+package com.chainstore.auth.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.chainstore.auth.model.Customer;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
-import org.apache.ibatis.annotations.Select;
 
 @Mapper
 public interface CustomerMapper extends BaseMapper<Customer> {
@@ -15,8 +16,15 @@ public interface CustomerMapper extends BaseMapper<Customer> {
      *
      * @return 顾客 ID；不存在或已停用为 null
      */
-    @Select("SELECT id FROM auth_customer WHERE id = #{id} AND status = 'ACTIVE' FOR UPDATE")
     Long lockById(@Param("id") long id);
+
+    Customer selectByPhone(@Param("phone") String phone);
+
+    int updateProfile(@Param("id") long id,
+            @Param("nickname") String nickname,
+            @Param("avatarKey") String avatarKey,
+            @Param("updatedAt") LocalDateTime updatedAt,
+            @Param("updatedBy") Long updatedBy);
 
     // 以下给 CustomerApi（F8 会员列表）用，SQL 在 resources/mapper/auth/CustomerMapper.xml
 

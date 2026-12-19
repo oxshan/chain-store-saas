@@ -1,4 +1,4 @@
-package com.chainstore.auth.internal.customer;
+package com.chainstore.auth.enums;
 
 import com.chainstore.common.sms.SmsTemplate;
 

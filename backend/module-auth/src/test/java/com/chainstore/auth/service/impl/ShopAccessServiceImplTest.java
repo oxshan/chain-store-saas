@@ -1,4 +1,4 @@
-package com.chainstore.auth.internal.customer;
+package com.chainstore.auth.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -10,13 +10,14 @@ import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
-class ShopAccessTest {
+class ShopAccessServiceImplTest {
 
     private static final Map<String, ShopRef> SHOPS = Map.of(
             "open", new ShopRef(1L, "open", "营业中", true),
             "closed", new ShopRef(2L, "closed", "已停用", false));
 
-    private final ShopAccess access = new ShopAccess(shopCode -> Optional.ofNullable(SHOPS.get(shopCode)));
+    private final ShopAccessServiceImpl access = new ShopAccessServiceImpl(
+            shopCode -> Optional.ofNullable(SHOPS.get(shopCode)));
 
     @Test
     void returnsAnActiveShop() {

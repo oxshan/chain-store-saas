@@ -339,10 +339,10 @@ describe('OrderDetailPage 06 快递详情 & 07 自提详情', () => {
     expect(view.host.querySelector('[data-testid="verified-stamp"]')).toBeNull()
   })
 
-  it('自提单（已核销）：展示已核销印章与核销时间', async () => {
+  it('自提单（已核销）：展示已核销印章与核销时间（兼容后端 PickupCodeStatus.USED）', async () => {
     const view = await mountDetail(
       makeExpressDetail({
-        status: 'COMPLETED',
+        status: 'RECEIVED',
         fulfillmentType: 'PICKUP',
         pickupLocationName: '静安寺烘焙坊',
         shippingAddress: null,
@@ -350,7 +350,7 @@ describe('OrderDetailPage 06 快递详情 & 07 自提详情', () => {
         pickupCode: {
           code: '849261053318',
           qrPayload: 'PICKUP:849261053318',
-          status: 'VERIFIED',
+          status: 'USED',
           verifiedAt: '2026-12-16T10:35:00+08:00',
         },
       }),
@@ -361,6 +361,7 @@ describe('OrderDetailPage 06 快递详情 & 07 自提详情', () => {
     })
     expect(view.host.textContent).toContain('已核销')
     expect(view.host.textContent).toContain('2026-12-16 10:35')
+    expect(view.host.textContent).not.toContain('待核销')
   })
 
   it('快递多包裹：支持逐个包裹独立展开物流轨迹、刷新轨迹与异常态高亮', async () => {

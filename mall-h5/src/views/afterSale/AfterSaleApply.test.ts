@@ -360,7 +360,7 @@ describe('AfterSaleApply 09a 申请售后页', () => {
         pickupCode: {
           code: '849261053318',
           qrPayload: 'PICKUP:849261053318',
-          status: 'VERIFIED',
+          status: 'USED',
           verifiedAt: '2026-12-16T10:35:00+08:00',
         },
       }),

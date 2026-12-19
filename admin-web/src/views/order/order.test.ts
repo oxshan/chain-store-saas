@@ -364,6 +364,8 @@ describe('seller remark, labels, progress, and abnormal shipment', () => {
     expect(summarizeOrderItems([makeItem()])).toBe('柑橘伯爵鲜奶生日蛋糕（6寸） ×3')
     expect(pickupCodeStatusLabel('UNUSED')).toBe('待核销')
     expect(operateTypeLabel('PARTIAL_SHIP')).toBe('分包发货')
+    expect(operateTypeLabel('SIGNED_SHORTEN_CONFIRM')).toBe('签收缩短确认收货')
+    expect(operateTypeLabel('AUTO_CONFIRM_RECEIVE')).toBe('自动确认收货')
     expect(operatorTypeLabel('STAFF')).toBe('商家员工')
   })
 })

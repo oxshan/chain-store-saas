@@ -53,6 +53,7 @@ watch(
       resetForm()
     }
   },
+  { immediate: true },
 )
 
 watch(

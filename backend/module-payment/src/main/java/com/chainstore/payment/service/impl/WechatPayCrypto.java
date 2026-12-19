@@ -1,5 +1,6 @@
-package com.chainstore.payment.internal.wechat;
+package com.chainstore.payment.service.impl;
 
+import com.chainstore.payment.config.WechatPayProperties;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;

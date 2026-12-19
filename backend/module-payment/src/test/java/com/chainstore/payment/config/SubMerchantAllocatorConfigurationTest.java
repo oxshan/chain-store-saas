@@ -1,9 +1,12 @@
-package com.chainstore.payment.internal.wechat;
+package com.chainstore.payment.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
-import com.chainstore.payment.internal.PlaceholderSubMerchantAllocator;
+import com.chainstore.payment.service.SubMerchantRegistrar;
+import com.chainstore.payment.service.impl.PlaceholderSubMerchantAllocator;
+import com.chainstore.payment.service.impl.WechatMockSubMerchantAllocator;
+import com.chainstore.payment.support.TestKeys;
 import com.chainstore.platform.api.SubMerchantAllocator;
 import java.time.Clock;
 import org.junit.jupiter.api.Test;

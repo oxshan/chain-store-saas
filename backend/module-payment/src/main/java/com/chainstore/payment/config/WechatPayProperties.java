@@ -1,4 +1,4 @@
-package com.chainstore.payment.internal.wechat;
+package com.chainstore.payment.config;
 
 import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;

@@ -1,4 +1,4 @@
-package com.chainstore.payment.internal.wechat;
+package com.chainstore.payment.service.impl;
 
 import com.chainstore.common.error.BizException;
 import com.chainstore.payment.api.ChannelNotification;
@@ -13,6 +13,7 @@ import com.chainstore.payment.api.PaymentErrorCode;
 import com.chainstore.payment.api.PrepayCommand;
 import com.chainstore.payment.api.PrepayResult;
 import com.chainstore.payment.api.RefundCommand;
+import com.chainstore.payment.config.WechatPayProperties;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;

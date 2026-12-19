@@ -1,6 +1,8 @@
-package com.chainstore.payment.internal.wechat;
+package com.chainstore.payment.config;
 
-import com.chainstore.payment.internal.PlaceholderSubMerchantAllocator;
+import com.chainstore.payment.service.SubMerchantRegistrar;
+import com.chainstore.payment.service.impl.PlaceholderSubMerchantAllocator;
+import com.chainstore.payment.service.impl.WechatMockSubMerchantAllocator;
 import com.chainstore.platform.api.SubMerchantAllocator;
 import java.time.Clock;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;

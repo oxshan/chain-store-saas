@@ -1,8 +1,9 @@
-package com.chainstore.payment.internal.wechat;
+package com.chainstore.payment.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
+import com.chainstore.payment.config.WechatPayProperties;
 import java.time.Clock;
 import java.time.Duration;
 import org.junit.jupiter.api.BeforeEach;

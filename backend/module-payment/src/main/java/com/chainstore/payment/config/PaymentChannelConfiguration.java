@@ -1,6 +1,7 @@
-package com.chainstore.payment.internal.wechat;
+package com.chainstore.payment.config;
 
 import com.chainstore.payment.api.PaymentChannel;
+import com.chainstore.payment.service.impl.WechatPartnerChannel;
 import java.time.Clock;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;

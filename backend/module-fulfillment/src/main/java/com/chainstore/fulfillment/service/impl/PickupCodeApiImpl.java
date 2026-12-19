@@ -75,7 +75,8 @@ public class PickupCodeApiImpl implements PickupCodeApi {
                 return PickupCodeConvert.toDto(entity);
             } catch (DuplicateKeyException ex) {
                 lastCollision = ex;
-                PickupCode concurrent = pickupCodeMapper.selectByShopOrderId(shopOrderId);
+                // 绕过 MySQL REPEATABLE READ 事务快照与 MyBatis 一级缓存，当前读确认是否为同订单并发创建
+                PickupCode concurrent = pickupCodeMapper.selectByShopOrderIdForUpdate(shopOrderId);
                 if (concurrent != null) {
                     return PickupCodeConvert.toDto(concurrent);
                 }

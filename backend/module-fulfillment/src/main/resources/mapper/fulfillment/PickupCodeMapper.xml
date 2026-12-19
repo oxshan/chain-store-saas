@@ -30,6 +30,13 @@
         WHERE shop_order_id = #{shopOrderId}
     </select>
 
+    <select id="selectByShopOrderIdForUpdate" resultMap="BaseResultMap" flushCache="true">
+        SELECT <include refid="Base_Column_List"/>
+        FROM ful_pickup_code
+        WHERE shop_order_id = #{shopOrderId}
+        FOR UPDATE
+    </select>
+
     <select id="selectByCode" resultMap="BaseResultMap">
         SELECT <include refid="Base_Column_List"/>
         FROM ful_pickup_code
